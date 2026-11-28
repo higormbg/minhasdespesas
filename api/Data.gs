@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.8'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.9'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -128,7 +128,8 @@ function handleAccounts_() {
 }
 
 function handleInvestments_() {
-  var itens = rows_('Investimentos').filter(function (r) { return r['ID']; }).map(function (r) {
+  // Aplicação zerada (resgatada por inteiro) some da carteira; a linha fica na planilha como histórico.
+  var itens = rows_('Investimentos').filter(function (r) { return r['ID'] && num_(r['Saldo bruto']) > 0; }).map(function (r) {
     var eq = numOrNull_(r['Equivalente tributado (% CDI)']);
     return {
       id: str_(r['ID']), instituicao: str_(r['Instituicao']), produto: str_(r['Produto']), titular: str_(r['Titular']),
