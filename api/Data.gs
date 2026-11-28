@@ -4,6 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
+var API_CODE_VERSION = '1.8.1'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -281,5 +282,6 @@ function handleSnapshot_(params) {
   var v = dataVersion_();
   if (params && params.since && String(params.since) === v) return { unchanged: true, version: v };
   var fmt = params && Number(params.fmt) === 2 ? 2 : 1;
-  return cachedJson_('snap' + fmt + ':' + v, 21600, function () { return buildSnapshot_(fmt); });
+  // A versão do código entra na chave: depois de implantar, nada do código antigo fica no cache.
+  return cachedJson_('snap' + fmt + ':' + API_CODE_VERSION + ':' + v, 21600, function () { return buildSnapshot_(fmt); });
 }

@@ -31,10 +31,11 @@
 
 1. Abra o projeto da API no editor do Apps Script.
 2. Substitua o conteúdo dos arquivos alterados pelo da pasta `api/` do repositório.
-3. **Implantar › Gerenciar implantações › lápis › Versão: Nova versão › Implantar.**
+3. Se mudou algo na API, suba `API_CODE_VERSION` no topo do `Data.gs` (limpa o cache do servidor).
+4. **Implantar › Gerenciar implantações › lápis › Versão: Nova versão › Implantar.**
    Editar a implantação existente mantém a mesma URL (não crie uma implantação nova).
-4. Se a versão trouxer gatilhos novos, rode `instalarGatilhos` uma vez no editor.
-5. Se o `appsscript.json` ganhou permissão nova (ex.: 1.4.0, envio de e-mail), rode qualquer
+5. Se a versão trouxer gatilhos novos, rode `instalarGatilhos` uma vez no editor.
+6. Se o `appsscript.json` ganhou permissão nova (ex.: 1.4.0, envio de e-mail), rode qualquer
    função no editor (ex.: `testarAlerta`, que também manda um e-mail de teste) e aceite a autorização **antes** de implantar.
 
 ### Ordem segura de publicação
