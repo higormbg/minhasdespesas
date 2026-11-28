@@ -20,8 +20,9 @@
 - Referências usadas (em `web/js/analise.js`, objeto `REFS`): meta de poupança 20%, reserva de
   6 meses do essencial (CLT) e 12 de folga, seguro-desemprego 2026 (teto R$ 2.518,65, 5 parcelas).
   Atualizar o teto do seguro todo janeiro.
-- Seguro-desemprego por pessoa: linhas **Admissão <nome>** e **Seguro-desemprego já pedido (vezes) · <nome>**
-  na aba **Parametros**. Trocou de emprego? Atualize a data de admissão.
+- Seguro-desemprego por pessoa (aba **Parametros**): **Admissão <nome>**, **Seguro-desemprego já pedido (vezes) · <nome>**,
+  **Emprego anterior início/fim · <nome>** e **Último seguro-desemprego (data da dispensa) · <nome>**.
+  Trocou de emprego? Atualize a admissão e o emprego anterior.
 
 ## Pastas no Google Drive
 

@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.1'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.2'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -168,22 +168,33 @@ function handleForecast_() {
 }
 
 /**
- * Dados de emprego para a aba Análise (Parametros): data de admissão de cada um e quantas vezes
- * já pediu seguro-desemprego. Linhas "Admissão <nome>" e "Seguro-desemprego já pedido (vezes) · <nome>".
+ * Dados de emprego para a aba Análise (Parametros), por pessoa: admissão no emprego atual,
+ * emprego anterior (início e fim), quantas vezes já pediu seguro-desemprego e a data da
+ * dispensa que gerou o último seguro. O nome vem no fim do rótulo ("Admissão Higor", "… · Ângela").
  */
 function handlePerfil_() {
-  var out = { admissao: {}, pedidosSeguro: {} };
+  var out = { admissao: {}, pedidosSeguro: {}, anteriorInicio: {}, anteriorFim: {}, ultimoSeguro: {} };
+  var data = function (v) {
+    if (v instanceof Date) return iso_(v);
+    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str_(v).trim());
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : null;
+  };
+  var regras = [
+    [/^Admiss[aã]o\s+(.+)$/i, 'admissao', data],
+    [/^Seguro-desemprego j[aá] pedido.*·\s*(.+)$/i, 'pedidosSeguro', function (v) { return v !== '' && isFinite(Number(v)) ? Number(v) : null; }],
+    [/^Emprego anterior in[ií]cio\s*·\s*(.+)$/i, 'anteriorInicio', data],
+    [/^Emprego anterior fim\s*·\s*(.+)$/i, 'anteriorFim', data],
+    [/^[ÚU]ltimo seguro-desemprego.*·\s*(.+)$/i, 'ultimoSeguro', data],
+  ];
   rows_('Parametros').forEach(function (r) {
     var p = str_(r['Parametro']).trim();
-    var v = r['Valor'];
-    var m = /^Admiss[aã]o\s+(.+)$/i.exec(p);
-    if (m) {
-      var iso = v instanceof Date ? iso_(v) : (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str_(v)) || []).slice(1).reverse().join('-');
-      if (iso) out.admissao[m[1].trim()] = iso;
-      return;
-    }
-    m = /^Seguro-desemprego j[aá] pedido.*·\s*(.+)$/i.exec(p);
-    if (m && v !== '' && isFinite(Number(v))) out.pedidosSeguro[m[1].trim()] = Number(v);
+    regras.some(function (g) {
+      var m = g[0].exec(p);
+      if (!m) return false;
+      var v = g[2](r['Valor']);
+      if (v !== null) out[g[1]][m[1].trim()] = v;
+      return true;
+    });
   });
   return out;
 }
