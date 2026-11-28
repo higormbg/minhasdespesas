@@ -410,3 +410,4 @@ body.is-syncing .topbar::after { opacity: .9; animation: sync 1.1s ease-in-out i
   .av8 { --av-bg: #26301a; --av-fg: #b5d27a; }
   .av9 { --av-bg: #2a2925; --av-fg: #c9c6bd; }
 }
+.btn-retry { margin-top: 14px; }

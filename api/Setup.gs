@@ -32,7 +32,7 @@ function revokeAllSessions() {
 
 /** Mantém o cache do snapshot sempre pronto: abrir o app fica rápido mesmo depois de uma carga nova. */
 function warmCache() {
-  handleSnapshot_();
+  handleSnapshot_({ fmt: 2 });
 }
 
 /** Rodar uma vez no editor: cria o gatilho que aquece o cache a cada 30 minutos. */

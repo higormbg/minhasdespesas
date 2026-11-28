@@ -35,3 +35,11 @@
    Editar a implantação existente mantém a mesma URL (não crie uma implantação nova).
 4. Se a versão trouxer gatilhos novos, rode `instalarGatilhos` uma vez no editor.
 
+### Ordem segura de publicação
+
+O celular pode continuar com a versão anterior do app em cache por uma abertura. Por isso:
+
+- Mudança de formato na API sempre **compatível com a versão anterior do app** (o app pede o
+  formato novo por parâmetro; sem o parâmetro, a API responde no formato antigo).
+- Quando houver as duas coisas, publique **primeiro o app** (GitHub) e só depois atualize a API.
+
