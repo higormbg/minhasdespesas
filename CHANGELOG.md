@@ -3,6 +3,17 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.12 · 28/11/2026
+
+- Análise: card **Fase de usufruir**. Depois de parar, compara viver só da renda com gastar o
+  patrimônio aos poucos até a idade do horizonte (Parametros › "Planejar até", padrão 95),
+  guardando uma reserva para saúde e cuidados (Parametros › "Reserva para cuidados", padrão 36
+  meses do essencial). Mostra também a opção de gastar mais nos anos ativos e menos depois.
+
+## API 1.9.10 · 28/11/2026
+
+- Perfil lê "Planejar até" e "Reserva para cuidados" da aba Parametros.
+
 ## 1.9.11 · 28/11/2026
 
 - Versão de teste da atualização pela barra (sem mudanças no app).

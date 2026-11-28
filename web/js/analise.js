@@ -293,10 +293,53 @@ export function analisar(d, today) {
     opcoes: [idadeAlvo - 5, idadeAlvo, idadeAlvo + 5].map(planoPara),
   };
 
+  // Fase de usufruir: em vez de viver só da renda e deixar o patrimônio inteiro, gastar parte
+  // dele até a idade do horizonte, guardando uma reserva para saúde e cuidados.
+  const usufruir = nasc.Higor ? (() => {
+    const alvo = plano.opcoes[1];
+    const inicio = addMeses(nasc.Higor, idadeAlvo * 12);
+    const horizonte = ap.horizonte || 95;
+    const fim = addMeses(nasc.Higor, horizonte * 12);
+    const reservaCuidados = ap.reservaCuidados != null ? ap.reservaCuidados : essencial * 36;
+    const idadesInss = { Higor: 65, 'Ângela': 62 };
+    const inssEm = (dia) => soma(Object.keys(idadesInss).filter((p) => nasc[p] && inss[p] && dia >= addMeses(nasc[p], idadesInss[p] * 12)).map((p) => inss[p]));
+    const lenta = addMeses(nasc.Higor, 75 * 12);
+    const marcosIdade = [65, 80, horizonte];
+    // gasto(dia) devolve o gasto do mês; o patrimônio rende rm e paga o que o INSS não cobre.
+    const simula = (gasto) => {
+      let pat = alvo.meta;
+      const marcos = {};
+      for (let m = 0; ; m++) {
+        const dia = addMeses(inicio, m);
+        if (dia >= fim) break;
+        marcosIdade.forEach((i) => { if (marcos[i] == null && dia >= addMeses(nasc.Higor, i * 12)) marcos[i] = pat; });
+        pat = pat * (1 + rm) - Math.max(0, gasto(dia) - inssEm(dia));
+      }
+      marcos[horizonte] = pat;
+      return { fim: pat, marcos };
+    };
+    const busca = (fator) => {
+      let lo = alvo.gasto;
+      let hi = alvo.gasto * 4;
+      for (let k = 0; k < 40; k++) {
+        const g = (lo + hi) / 2;
+        if (simula((dia) => (dia >= lenta ? g * fator : g)).fim >= reservaCuidados) lo = g; else hi = g;
+      }
+      return { gasto: lo, depois: lo * fator, ...simula((dia) => (dia >= lenta ? lo * fator : lo)) };
+    };
+    return {
+      alvo, horizonte, reservaCuidados, reservaPadrao: ap.reservaCuidados == null,
+      renda: { gasto: alvo.gasto, ...simula(() => alvo.gasto) },
+      igual: busca(1),
+      fases: busca(0.8),
+      idadeAngela: idadeEm(fim)['Ângela'],
+    };
+  })() : null;
+
   const gastoAposentado = ap.gastoMensal || null;
   const vinte = rendaMes * (1 - REFS.META_POUPANCA);
   const independencia = {
-    patrimonio, decimo, retorno, retirada, rendaMes, gastoAposentado, plano,
+    patrimonio, decimo, retorno, retirada, rendaMes, gastoAposentado, plano, usufruir,
     temIdade: Boolean(nasc.Higor || nasc['Ângela']), temInss: Boolean(inss.Higor || inss['Ângela']),
     cenarios: [
       { nome: 'No ritmo de hoje', gasto: custo, depois: gastoAposentado || custo, ...fi(custo, gastoAposentado || custo) },
@@ -545,6 +588,36 @@ function planoCard(a) {
   `<span class="fine">alvo: ${alvo.idade} anos</span>`);
 }
 
+function usufruirCard(a) {
+  const u = a.independencia.usufruir;
+  if (!u) return '';
+  const x = a.independencia;
+  const linha = (nome, s, sub) => `<li class="row"><div><strong>${esc(nome)}</strong><span class="sub">${sub}</span></div>
+    <span class="row-value">${fmtMoney(s.gasto)}<em class="row-pct">por mês</em></span></li>`;
+  const curto = (v) => (v >= 1e6 ? `R$ ${(v / 1e6).toFixed(1).replace('.', ',')} mi` : `R$ ${Math.round(v / 1e3)} mil`);
+  const marcos = (s) => [65, 80, u.horizonte].map((i) => `${i}: ${curto(s.marcos[i] || 0)}`).join(' · ');
+  return card('Fase de usufruir', `
+    <p class="lead">Parando com o Higor aos <b>${u.alvo.idade} (${u.alvo.ano})</b> com a meta de <b>${fmtMoney(u.alvo.meta)}</b>: viver só da renda dá ${fmtMoney(u.renda.gasto)} por mês e deixa uns <b>${fmtMoney(u.renda.fim)}</b> aos ${u.horizonte}. Usando o patrimônio aos poucos até lá, e guardando ${fmtMoney(u.reservaCuidados)} para saúde e cuidados, dá para gastar <b class="pos">${fmtMoney(u.igual.gasto)} por mês</b>.</p>
+    <div class="kpis">
+      <div class="kpi"><span>Viver de renda</span><strong>${fmtMoney(u.renda.gasto)}</strong><em class="kpi-hint">deixa ${fmtMoney(u.renda.fim)}</em></div>
+      <div class="kpi"><span>Usufruir</span><strong class="pos">${fmtMoney(u.igual.gasto)}</strong><em class="kpi-hint">+${fmtMoney(u.igual.gasto - u.renda.gasto)} por mês</em></div>
+    </div>
+    <h3 class="sub-h">Três jeitos de usar</h3>
+    <ul class="list">
+      ${linha('Viver de renda', u.renda, `patrimônio do Higor aos ${marcos(u.renda)}`)}
+      ${linha('Usufruir, gasto igual', u.igual, `sobra a reserva de cuidados · patrimônio aos ${marcos(u.igual)}`)}
+      ${linha('Usufruir mais nos anos ativos', u.fases, `até os 75 do Higor; depois ${fmtMoney(u.fases.depois)} (−20%) · patrimônio aos ${marcos(u.fases)}`)}
+    </ul>
+    <ul class="tips">
+      <li>${icon('check', 'ico ico-sm')}<div><strong>A diferença é pequena num horizonte longo</strong><span>Com ${u.horizonte - u.alvo.idade} anos pela frente, gastar o patrimônio rende só ${fmtMoney(u.igual.gasto - u.renda.gasto)} a mais por mês. O que mais muda o padrão é chegar com uma meta maior ou concentrar o gasto nos anos ativos.</span></div></li>
+      <li>${icon('check', 'ico ico-sm')}<div><strong>Primeiro a meta, depois usufruir</strong><span>Até parar, o plano é o da Meta de aporte. O que passar da meta já pode virar padrão de vida.</span></div></li>
+      <li>${icon('check', 'ico ico-sm')}<div><strong>Revisar a cada 5 anos</strong><span>Retorno, saúde e INSS mudam; o gasto possível sobe ou desce junto. A reserva de cuidados é a última a ser usada.</span></div></li>
+      <li>${icon('check', 'ico ico-sm')}<div><strong>Quem fica com o que sobrar</strong><span>Sem testamento, a herança vai também para os pais de quem morrer. Testamento e previdência privada com o outro como beneficiário (fora do inventário e sem imposto de herança) garantem o destino.</span></div></li>
+    </ul>
+    <p class="fine">Valores de hoje, retorno de ${fmtPct(x.retorno)} ao ano acima da inflação e INSS dos dois a partir dos 65 (Higor) e 62 (Ângela). Horizonte: Higor com ${u.horizonte}${u.idadeAngela ? ` (Ângela com ${u.idadeAngela})` : ''}, em Parametros › "Planejar até". Reserva de cuidados ${u.reservaPadrao ? '= 36 meses do essencial (ajuste em Parametros › Reserva para cuidados)' : 'da aba Parametros'}. Patrimônio por idade do Higor. Viver mais que o horizonte: sobram o INSS e a reserva.</p>`,
+  `<span class="fine">até os ${u.horizonte}</span>`);
+}
+
 function moradiaCard(a) {
   const m = a.moradia;
   if (!m) return '';
@@ -589,6 +662,6 @@ function praticasCard() {
 
 export function analiseHtml(a) {
   if (!a.janela.length) return card('Análise', '<p class="muted">A análise aparece depois do primeiro mês fechado.</p>');
-  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), planoCard(a), moradiaCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
+  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), planoCard(a), usufruirCard(a), moradiaCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
 }
 
