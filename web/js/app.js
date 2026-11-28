@@ -931,7 +931,21 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     bar.textContent = 'Nova versão disponível · toque para atualizar';
     document.body.appendChild(bar);
   });
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* sem SW */ });
+  const aberto = Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // Versão nova chegou logo na abertura: recarrega sozinho, antes de a pessoa começar a usar.
+    if (tinhaVersao && Date.now() - aberto < 8000 && !sessionStorage.getItem('md_auto_reload')) {
+      try { sessionStorage.setItem('md_auto_reload', '1'); } catch { /* sem storage */ }
+      location.reload();
+    }
+  });
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    // No iPhone o app fica em segundo plano e não recarrega: procura versão nova ao voltar para ele.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(() => { /* sem SW */ });
 }
 // Bloqueio: ao sair do app esconde o conteúdo (prévia do seletor de apps) e,
 // se voltar depois de 5 minutos, pede Face ID de novo.
