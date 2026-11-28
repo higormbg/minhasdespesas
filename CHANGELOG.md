@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.7.1 · 28/11/2026
+
+- Previsto: o mês corrente aparece como "até o fim do mês" (só o que ainda falta) e sai do
+  gráfico de despesas fixas; corrige "Despesas −R$ 0,00".
+
 ## 1.7.0 · 28/11/2026
 
 - **Contas a pagar** no topo do Início: o que vence nos próximos 7 dias e o que atrasou

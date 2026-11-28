@@ -539,13 +539,16 @@ async function viewPrevisto() {
   const rows = await api.forecast();
   const data = rows.map((r) => {
     const rec = r.itens.filter((i) => i.valor > 0).reduce((s, i) => s + i.valor, 0);
-    const desp = -r.itens.filter((i) => i.valor < 0).reduce((s, i) => s + i.valor, 0);
+    const desp = Math.abs(r.itens.filter((i) => i.valor < 0).reduce((s, i) => s + i.valor, 0));
     return { ...r, rec, desp, saldo: rec - desp };
   });
-  const maxDesp = Math.max(...data.map((d) => d.desp));
+  // O mês corrente só tem o que ainda falta (o resto já está nos lançamentos): fora do gráfico.
+  const mesAtual = state.today.slice(0, 7);
+  const cheios = data.filter((d) => d.mes > mesAtual);
+  const maxDesp = Math.max(...cheios.map((d) => d.desp));
   mount(`
-    ${card('Despesas fixas previstas', vBars(data.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: data.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
-    ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}</strong><span class="sub">Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
+    ${card('Despesas fixas previstas', vBars(cheios.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: cheios.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
+    ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
       <ul class="list">${previstoItens(d).join('')}</ul></details>`).join('')}
     <p class="fine">Contas variáveis usam a média dos últimos meses. Quando a conta real chega, o previsto do mês é trocado pelo valor real.</p>`);
 }
