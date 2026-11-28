@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.11 · 28/11/2026
+
+- Versão de teste da atualização pela barra (sem mudanças no app).
+
 ## 1.9.10 · 28/11/2026
 
 - Corrige o app abrir na versão anterior depois de atualizar (era preciso fechar e abrir de novo):
