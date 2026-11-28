@@ -2,7 +2,7 @@
 
 ## Rotina mensal
 
-1. Dia 1: lembrete no iPhone.
+1. Dia 1: chega o e-mail com o resumo do mês que fechou e o checklist dos extratos (arquivador).
 2. Salvar extratos, faturas e prints na pasta **Minhas Despesas / 01 - Entrada** do Google Drive.
 3. Pedir ao Claude (Projeto "Minhas Despesas"): "processa a Entrada".
 4. O Claude padroniza, categoriza, marca uso e reembolsos, confere saldos e grava na planilha.
@@ -25,7 +25,7 @@
   Trocou de emprego? Atualize a admissão e o emprego anterior.
 - Aposentadoria (aba **Parametros**): **Nascimento · <nome>**, **INSS estimado · <nome>** (simulação do Meu INSS),
   **Gasto mensal desejado na aposentadoria**, **Retorno real esperado**, **Taxa de retirada**,
-  **Parar de trabalhar (idade do Higor)** e **Bem · <nome>** (valor FIPE de carro, moto etc., só informativo).
+  **Parar de trabalhar (idade)** e **Bem · <nome>** (valor FIPE de carro, moto etc., só informativo).
 
 ## Pastas no Google Drive
 

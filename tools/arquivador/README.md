@@ -6,7 +6,7 @@ Apps Script separado da API que cuida das rotinas no Google Drive:
 |---|---|---|
 | `arquivarProcessados` | de hora em hora | Renomeia (`AAAA-MM_Conta_tipo_periodo.ext`) e move para `02 - Processados/AAAA-MM` os arquivos marcados como `Processado` na aba **Arquivos** |
 | `backupMensal` | dia 1, 3h | Copia a planilha para `03 - Backups` (uma cópia por mês; nada é apagado) |
-| `verificarLembretes` | todo dia, 8h | No dia 1, e-mail lembrando dos extratos. 365 dias depois da última troca do `SESSION_SECRET`, e-mail + aviso no app |
+| `verificarLembretes` | todo dia, 8h | No dia 1, e-mail com o resumo do mês que fechou (receitas, despesas, aporte x meta, maiores gastos, contas do mês, patrimônio, insights) e o checklist dos extratos. 365 dias depois da última troca do `SESSION_SECRET`, e-mail + aviso no app |
 
 ## Por que um projeto separado
 
@@ -27,7 +27,9 @@ por gatilho, na conta do dono da planilha.
 
 - **Última troca da chave de sessão (SESSION_SECRET)**: data; base do lembrete anual.
 - **Lembrete mensal de extratos (e-mail no dia 1)**: `Sim` ou `Não`.
-- **E-mails do lembrete de extratos**: lista separada por vírgula (vazio = só o dono).
+- **E-mails do lembrete de extratos**: lista separada por vírgula (vazio = só o dono). Recebem o resumo do dia 1.
+- **Meta de aporte mensal**: valor que o resumo compara com o aporte do mês.
+- **Enviar resumo agora**: `Sim` manda o resumo do mês corrente na próxima rodada do `arquivarProcessados` (até 1 hora); a célula vira "Enviado …" ou "Erro: …".
 
 ## Instalar ou atualizar (uns 3 minutos)
 
