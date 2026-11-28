@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.6.1 · 28/11/2026
+
+- Evolução do patrimônio marca como **parcial** (barra hachurada e `*`) o mês que tem menos
+  investimentos com saldo do que hoje, com explicação: a diferença não é rendimento.
+  A API passa a mandar `n` (quantos investimentos) por mês.
+- Espaço extra no fim das telas com o botão "+", para ele não cobrir o último valor.
+
 ## 1.6.0 · 28/11/2026
 
 - **Lançamento manual**: botão "+" no Início, Relatórios e Lançamentos abre o formulário

@@ -139,11 +139,16 @@ function handleInvestments_() {
       classe: str_(r['Classe']), alertaFgc: str_(r['Alerta FGC']), situacao: str_(r['Situacao vencimento']),
     };
   });
-  var byMonth = {};
+  // Por mês: total e quantos investimentos têm saldo naquele mês (o app marca meses incompletos).
+  var byMonth = {}, nByMonth = {};
   rows_('Historico Invest').forEach(function (r) {
-    if (r['Data referencia'] instanceof Date) { var m = ym_(r['Data referencia']); byMonth[m] = (byMonth[m] || 0) + num_(r['Saldo bruto']); }
+    if (r['Data referencia'] instanceof Date) {
+      var m = ym_(r['Data referencia']);
+      byMonth[m] = (byMonth[m] || 0) + num_(r['Saldo bruto']);
+      nByMonth[m] = (nByMonth[m] || 0) + 1;
+    }
   });
-  var patrimonio = Object.keys(byMonth).sort().slice(-12).map(function (m) { return { mes: m, valor: byMonth[m] }; });
+  var patrimonio = Object.keys(byMonth).sort().slice(-12).map(function (m) { return { mes: m, valor: byMonth[m], n: nByMonth[m] }; });
   return { itens: itens, patrimonio: patrimonio };
 }
 

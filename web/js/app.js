@@ -408,9 +408,19 @@ async function viewInvestimentos() {
     ${card('Agenda de vencimentos · 90 dias', agenda.length
       ? `<ul class="list">${agenda.map((i) => { const d = daysBetween(state.today, i.vencimento); return `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · ${fmtDate(i.vencimento)} · ${fmtMoney(i.saldo)}</span></div>${badge(d < 0 ? 'Vencido' : d === 0 ? 'Hoje' : `${d} dias`, d <= 30 ? 'bad' : 'warn')}</li>`; }).join('')}</ul>`
       : '<p class="muted">Nada vence nos próximos 90 dias.</p>')}
-    ${!patrimonio.length ? card('Evolução do patrimônio', '<p class="muted">O histórico começa a ser montado com os extratos de investimento.</p>') : card('Evolução do patrimônio', vBars(patrimonio.map((p) => ({ key: p.mes, label: fmtMonthShort(p.mes), valor: p.valor })), { highlight: patrimonio[patrimonio.length - 1]?.mes }) + '<p class="fine">Os meses anteriores só têm os bancos já carregados naquela data.</p>')}
+    ${evolucaoCard(patrimonio, itens.length)}
     ${card(`Carteira · ${itens.length}`, itens.length ? `<ul class="invest-list">${itens.map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}
     <p class="fine">Valores líquidos estimados descontam IOF e IR. A análise compara manter com resgatar e reaplicar; a decisão é de vocês.</p>`);
+}
+
+/** Evolução: meses com menos investimentos do que hoje aparecem como "parcial" (falta banco carregado). */
+function evolucaoCard(patrimonio, totalItens) {
+  if (!patrimonio.length) return card('Evolução do patrimônio', '<p class="muted">O histórico começa a ser montado com os extratos de investimento.</p>');
+  const parcial = (p) => p.n != null && p.n < totalItens;
+  const pts = patrimonio.map((p) => ({ key: p.mes, label: fmtMonthShort(p.mes) + (parcial(p) ? '*' : ''), valor: p.valor, partial: parcial(p) }));
+  const algum = pts.some((p) => p.partial);
+  return card('Evolução do patrimônio', vBars(pts, { highlight: patrimonio[patrimonio.length - 1]?.mes })
+    + (algum ? '<p class="fine">* Mês parcial: ainda faltam saldos de alguns investimentos naquela data, então a diferença não é rendimento. Fica completo conforme os extratos mensais chegam.</p>' : ''));
 }
 
 function investItem(i) {
@@ -706,6 +716,7 @@ async function route({ keepScroll = false } = {}) {
 
 function toggleFab(show) {
   let fab = document.getElementById('fab');
+  document.body.classList.toggle('has-fab', Boolean(show));
   if (!show) { if (fab) fab.hidden = true; return; }
   if (!fab) {
     fab = document.createElement('a');

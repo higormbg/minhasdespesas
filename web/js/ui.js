@@ -75,7 +75,7 @@ export function vBars(points, { highlight, href } = {}) {
     const inner = `<span class="vbar-value">${fmtCompact(p.valor)}</span>
       <div class="vbar-track"><div class="vbar-fill" data-h="${h.toFixed(1)}"></div></div>
       <span class="vbar-label">${esc(p.label)}</span>`;
-    const cls = `vbar ${p.key === highlight ? 'is-current' : ''}`;
+    const cls = `vbar ${p.key === highlight ? 'is-current' : ''} ${p.partial ? 'is-partial' : ''}`;
     return href ? `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: ${fmtMoney(p.valor)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`;
   }).join('')}</div>`;
 }
