@@ -27,5 +27,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
+      # O GitHub às vezes demora para registrar o pacote enviado; sem a espera, o deploy não o encontra.
+      - name: Aguardar registro do pacote
+        run: sleep 20
       - id: deployment
         uses: actions/deploy-pages@v5
