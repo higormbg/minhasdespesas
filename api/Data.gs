@@ -184,3 +184,51 @@ function audit_(email, acao, aba, linha, anterior, novo) {
     lock.releaseLock();
   }
 }
+
+// ---------- Snapshot (uma chamada por abertura do app) ----------
+
+/** Versão dos dados: célula Parametros!E9, incrementada pelo Claude a cada carga. Muda a chave do cache. */
+function dataVersion_() {
+  var v = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Parametros').getRange('E9').getValue();
+  return String(v || '0');
+}
+
+function buildSnapshot_() {
+  var m = handleMonths_();
+  var tx = lancamentos_()
+    .filter(function (r) { return r['Tipo'] === 'Receita' || r['Tipo'] === 'Despesa'; })
+    .map(function (r) {
+      return { d: iso_(r['Data']), s: str_(r['Descricao']), v: Math.round(num_(r['Valor liquido']) * 100) / 100,
+        t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum' };
+    });
+  return {
+    months: m.months, current: m.current, tx: tx,
+    accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
+    reimbursements: handleReimbursements_(), insights: handleInsights_(),
+  };
+}
+
+/** Cache no servidor (CacheService), em pedaços de até ~50 mil caracteres (limite de 100 KB por chave). */
+function cachedJson_(key, ttlSeconds, builder) {
+  var cache = CacheService.getScriptCache();
+  var n = Number(cache.get(key + ':n') || 0);
+  if (n > 0) {
+    var keys = [];
+    for (var i = 0; i < n; i++) keys.push(key + ':' + i);
+    var parts = cache.getAll(keys);
+    if (keys.every(function (k) { return parts[k] !== undefined && parts[k] !== null; })) {
+      return JSON.parse(keys.map(function (k) { return parts[k]; }).join(''));
+    }
+  }
+  var obj = builder();
+  var json = JSON.stringify(obj);
+  var size = 50000, chunks = {}, count = Math.ceil(json.length / size);
+  for (var j = 0; j < count; j++) chunks[key + ':' + j] = json.slice(j * size, (j + 1) * size);
+  chunks[key + ':n'] = String(count);
+  try { cache.putAll(chunks, ttlSeconds); } catch (e) { console.warn('Cache não gravado: ' + e); }
+  return obj;
+}
+
+function handleSnapshot_() {
+  return cachedJson_('snap:' + dataVersion_(), 21600, buildSnapshot_);
+}
