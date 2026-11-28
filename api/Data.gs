@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.2'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.4'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -173,21 +173,33 @@ function handleForecast_() {
  * dispensa que gerou o último seguro. O nome vem no fim do rótulo ("Admissão Higor", "… · Ângela").
  */
 function handlePerfil_() {
-  var out = { admissao: {}, pedidosSeguro: {}, anteriorInicio: {}, anteriorFim: {}, ultimoSeguro: {} };
+  var out = { admissao: {}, pedidosSeguro: {}, anteriorInicio: {}, anteriorFim: {}, ultimoSeguro: {}, nascimento: {}, inss: {}, aposentadoria: {} };
   var data = function (v) {
     if (v instanceof Date) return iso_(v);
     var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str_(v).trim());
     return m ? m[3] + '-' + m[2] + '-' + m[1] : null;
   };
+  var numero = function (v) { return v !== '' && v !== null && isFinite(Number(v)) ? Number(v) : null; };
   var regras = [
     [/^Admiss[aã]o\s+(.+)$/i, 'admissao', data],
-    [/^Seguro-desemprego j[aá] pedido.*·\s*(.+)$/i, 'pedidosSeguro', function (v) { return v !== '' && isFinite(Number(v)) ? Number(v) : null; }],
+    [/^Seguro-desemprego j[aá] pedido.*·\s*(.+)$/i, 'pedidosSeguro', numero],
     [/^Emprego anterior in[ií]cio\s*·\s*(.+)$/i, 'anteriorInicio', data],
     [/^Emprego anterior fim\s*·\s*(.+)$/i, 'anteriorFim', data],
     [/^[ÚU]ltimo seguro-desemprego.*·\s*(.+)$/i, 'ultimoSeguro', data],
+    [/^Nascimento\s*·\s*(.+)$/i, 'nascimento', data],
+    [/^INSS estimado\s*·\s*(.+)$/i, 'inss', numero],
+  ];
+  // Parâmetros da aposentadoria (um valor só cada).
+  var simples = [
+    [/^Gasto mensal desejado na aposentadoria/i, 'gastoMensal'],
+    [/^Retorno real esperado/i, 'retornoReal'],
+    [/^Taxa de retirada/i, 'taxaRetirada'],
   ];
   rows_('Parametros').forEach(function (r) {
     var p = str_(r['Parametro']).trim();
+    simples.forEach(function (g) {
+      if (g[0].test(p)) { var n = numero(r['Valor']); if (n !== null) out.aposentadoria[g[1]] = n; }
+    });
     regras.some(function (g) {
       var m = g[0].exec(p);
       if (!m) return false;

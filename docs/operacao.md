@@ -23,6 +23,8 @@
 - Seguro-desemprego por pessoa (aba **Parametros**): **Admissão <nome>**, **Seguro-desemprego já pedido (vezes) · <nome>**,
   **Emprego anterior início/fim · <nome>** e **Último seguro-desemprego (data da dispensa) · <nome>**.
   Trocou de emprego? Atualize a admissão e o emprego anterior.
+- Aposentadoria (aba **Parametros**): **Nascimento · <nome>**, **INSS estimado · <nome>** (simulação do Meu INSS),
+  **Gasto mensal desejado na aposentadoria**, **Retorno real esperado** e **Taxa de retirada**.
 
 ## Pastas no Google Drive
 

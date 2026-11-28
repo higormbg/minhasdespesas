@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.4 · 28/11/2026
+
+- Análise › **Quando dá para parar de trabalhar**: patrimônio de hoje (com FGTS), quanto ele já
+  sustenta por mês sem acabar (saque de 4% ao ano) e em quantos anos o patrimônio paga o padrão
+  de vida em três cenários (ritmo de hoje, guardando 20%, só o essencial). Projeção em valores de
+  hoje com retorno real de 4% a.a.; conta o INSS a partir dos 65/62 anos quando a data de
+  nascimento e o valor estimado estiverem na aba Parametros (API 1.9.4).
+
 ## 1.9.3 · 28/11/2026
 
 - Insights de **previsão** (etiqueta "Previsão"): o Claude passa a gravar projeções a partir do

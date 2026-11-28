@@ -679,3 +679,4 @@ body.has-fab .view { padding-bottom: 88px; }
 .tips .ico { color: var(--pos); margin-top: 2px; }
 .tips strong { display: block; font-size: 14px; }
 .tips span { font-size: 13px; color: var(--muted); }
+.kpi strong.kpi-long { font-size: 16px; }

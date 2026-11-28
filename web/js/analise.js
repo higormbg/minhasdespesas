@@ -223,12 +223,48 @@ export function analisar(d, today) {
   const grandes = d.tx.filter((t) => t.t === 'Despesa' && janela.includes(t.d.slice(0, 7)) && -t.v >= 1000)
     .sort((a, b) => a.v - b.v).slice(0, 5);
 
+  // Independência financeira: quando o patrimônio paga o padrão de vida sozinho.
+  const patrimonio = soma(inv.map((i) => i.saldo || 0))
+    + soma(accs.filter((a) => !['Investimento', 'Conta de investimento'].includes(a.tipo)).map((a) => a.saldo));
+  const decimo = soma((d.forecast || []).filter((f) => f.mes > atual).slice(0, 12)
+    .flatMap((f) => f.itens.filter((i) => i.valor > 0 && /13º|d[ée]cimo/i.test(i.descricao || '')).map((i) => i.valor)));
+  const ap = d.perfil?.aposentadoria || {};
+  const pct = (v, padrao) => (v == null ? padrao : v > 1 ? v / 100 : v);
+  const retorno = pct(ap.retornoReal, 0.04);
+  const retirada = pct(ap.taxaRetirada, 0.04);
+  const nasc = d.perfil?.nascimento || {};
+  const inss = d.perfil?.inss || {};
+  const rendaMes = rendaFixa + decimo / 12;
+  const fi = (gastoHoje, gastoDepois) => {
+    const rm = (1 + retorno) ** (1 / 12) - 1;
+    let pat = patrimonio;
+    for (let m = 0; m <= 600; m++) {
+      const dia = addMeses(today, m);
+      const inssAtivo = soma(Object.entries({ Higor: 65, 'Ângela': 62 }).map(([p, idade]) => (nasc[p] && inss[p] && addMeses(nasc[p], idade * 12) <= dia ? inss[p] : 0)));
+      const meta = Math.max(0, gastoDepois - inssAtivo) * 12 / retirada;
+      if (pat >= meta) return { meses: m, ano: Number(dia.slice(0, 4)), meta, idade: Object.fromEntries(Object.keys(nasc).map((p) => [p, Math.floor((t(dia) - t(nasc[p])) / (365.25 * DIA))])) };
+      pat += pat * rm + (rendaMes - gastoHoje);
+    }
+    return { meses: Infinity, meta: gastoDepois * 12 / retirada };
+  };
+  const gastoAposentado = ap.gastoMensal || null;
+  const vinte = rendaMes * (1 - REFS.META_POUPANCA);
+  const independencia = {
+    patrimonio, decimo, retorno, retirada, rendaMes, gastoAposentado,
+    temIdade: Boolean(nasc.Higor || nasc['Ângela']), temInss: Boolean(inss.Higor || inss['Ângela']),
+    cenarios: [
+      { nome: 'No ritmo de hoje', gasto: custo, depois: gastoAposentado || custo, ...fi(custo, gastoAposentado || custo) },
+      { nome: `Guardando ${Math.round(REFS.META_POUPANCA * 100)}% da renda`, gasto: vinte, depois: gastoAposentado || vinte, ...fi(vinte, gastoAposentado || vinte) },
+      { nome: 'Só com o essencial', gasto: essencial, depois: gastoAposentado || essencial, ...fi(essencial, gastoAposentado || essencial) },
+    ],
+  };
+
   return {
     janela, ano, cats, custo, essencial, opcional, mediaReal, salarioReal, rendimentos, outras,
     renda, rendaFixa, reserva, aplicRapida, emConta, faturas, longo, fgts,
     cenarios: [cenario('Higor'), cenario('Ângela'), cenario('os dois')],
     serie: ano.map((m) => ({ mes: m, total: totalMes[m] || 0 })),
-    subindo, caindo, grandes,
+    subindo, caindo, grandes, independencia,
   };
 }
 
@@ -387,6 +423,36 @@ function oportunidadesCard(a) {
     <p class="fine">O corte de 10% é só uma régua para comparar categorias; o que vale cortar vocês decidem. Para mudar o que é essencial ou opcional, edite a coluna Natureza na aba Categorias da planilha.</p>`);
 }
 
+function independenciaCard(a) {
+  const x = a.independencia;
+  const passiva = x.patrimonio * x.retirada / 12;
+  const quando = (c) => {
+    if (c.meses === Infinity) return { v: 'mais de 50 anos', sub: '' };
+    if (c.meses === 0) return { v: 'já', sub: '' };
+    const anos = c.meses / 12;
+    const idades = Object.entries(c.idade || {}).map(([p, i]) => `${esc(p)} com ${i}`).join(', ');
+    return { v: anos < 1 ? `${c.meses} meses` : `${anos.toFixed(anos < 10 ? 1 : 0).replace('.', ',')} anos`, sub: `em ${c.ano}${idades ? ` · ${idades}` : ''}` };
+  };
+  const linha = (c) => {
+    const q = quando(c);
+    const guarda = x.rendaMes - c.gasto;
+    return `<li class="row"><div><strong>${esc(c.nome)}</strong><span class="sub">gasta ${fmtMoney(c.gasto)}/mês · ${guarda >= 0 ? `guarda ${fmtMoney(guarda)}` : `tira ${fmtMoney(-guarda)} dos investimentos`}/mês · meta ${fmtMoney(c.meta)}</span></div>
+      <span class="row-value">${q.v}<em class="row-pct">${q.sub}</em></span></li>`;
+  };
+  const faltam = [];
+  if (!x.temIdade) faltam.push('datas de nascimento');
+  if (!x.temInss) faltam.push('aposentadoria estimada do INSS (app Meu INSS)');
+  return card('Quando dá para parar de trabalhar', `
+    <div class="kpis">
+      <div class="kpi"><span>Patrimônio hoje</span><strong class="kpi-long">${fmtMoney(x.patrimonio)}</strong><em class="kpi-hint">investimentos, contas e FGTS</em></div>
+      <div class="kpi"><span>Já sustenta por mês</span><strong class="pos">${fmtMoney(passiva)}</strong><em class="kpi-hint">${fmtPct(a.custo ? passiva / a.custo : 0)} do mês típico, sem acabar</em></div>
+    </div>
+    <h3 class="sub-h">Em quanto tempo o patrimônio paga tudo</h3>
+    <ul class="list">${x.cenarios.map(linha).join('')}</ul>
+    ${faltam.length ? `<p class="lead">Para contar o INSS a partir dos 65 (Higor) e 62 (Ângela), preencha na aba Parametros: ${esc(faltam.join(' e '))}.</p>` : ''}
+    <p class="fine">Independência financeira: quando o patrimônio, sacando ${fmtPct(x.retirada)} ao ano (meta = ${Math.round(12 / x.retirada)} vezes o gasto mensal; com 4%, é a regra dos 300), paga o padrão de vida sem acabar. Projeção em valores de hoje, com retorno de ${fmtPct(x.retorno)} ao ano acima da inflação, aportando a cada mês a renda do trabalho com 13º (${fmtMoney(x.rendaMes)}) menos o gasto do cenário. PLR, férias e aumentos ficam de fora; INSS entra só com idade e valor preenchidos.${x.gastoAposentado ? ` Gasto na aposentadoria: ${fmtMoney(x.gastoAposentado)}/mês (Parametros).` : ''}</p>`);
+}
+
 function livreCard(a) {
   const guardar = REFS.META_POUPANCA * a.rendaFixa;
   const teto = a.rendaFixa - a.essencial - guardar;
@@ -415,6 +481,6 @@ function praticasCard() {
 
 export function analiseHtml(a) {
   if (!a.janela.length) return card('Análise', '<p class="muted">A análise aparece depois do primeiro mês fechado.</p>');
-  return [termometroCard(a), reservaCard(a), cenariosCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
+  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
 }
 
