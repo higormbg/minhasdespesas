@@ -200,14 +200,17 @@ function patrimonioCard(p) {
 
 async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, cats, split, insights, accounts, invest, contas] = await Promise.all([
+  const [sum, cats, split, insights, accounts, invest, contas, forecast] = await Promise.all([
     api.summary(state.month, state.uso), api.categories(state.month, state.uso),
-    api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(), api.bills(state.today),
+    api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
   ]);
+  // Mês corrente com entradas/saídas ainda previstas: mostra como o mês deve fechar.
+  const prevMes = state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? forecast.find((f) => f.mes === state.month) : null;
+  const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
   const kpis = `<div class="kpis">
     <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${fmtMoney(sum.receitas)}</strong></a>
     <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Despesas</span><strong>${fmtMoney(sum.despesas)}</strong></a>
-    <a class="kpi kpi-link" href="${lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo)}</strong></a>
+    <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo)}</strong>${falta ? `<em class="kpi-hint">fim do mês: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo + falta)}</b></em>` : ''}</a>
     <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${fmtPct(sum.poupanca)}</strong></a>
   </div>`;
   const ins = insights.slice(0, 3).map(insightItem).join('');
@@ -603,6 +606,19 @@ function previstoItens(d) {
   });
 }
 
+/** Mês corrente: o que já aconteceu + o que ainda falta = fechamento previsto. */
+function fechamentoCard(real, prev) {
+  const rec = real.receitas + prev.rec;
+  const desp = real.despesas + prev.desp;
+  const saldo = rec - desp;
+  return card(`Fechamento previsto · ${fmtMonth(prev.mes)}`, `
+    <table class="tbl tbl-close"><thead><tr><th></th><th>Já foi</th><th>Falta</th><th>Fim do mês</th></tr></thead><tbody>
+      <tr><td>Receitas</td><td>${fmtNum(real.receitas)}</td><td class="in">${prev.rec ? '+' + fmtNum(prev.rec) : '—'}</td><td class="in"><strong>${fmtNum(rec)}</strong></td></tr>
+      <tr><td>Despesas</td><td>${fmtNum(real.despesas)}</td><td class="out">${prev.desp ? '+' + fmtNum(prev.desp) : '—'}</td><td class="out"><strong>${fmtNum(desp)}</strong></td></tr>
+    </tbody><tfoot><tr><td>Saldo</td><td class="${real.saldo >= 0 ? 'in' : 'out'}">${fmtNum(real.saldo)}</td><td></td><td class="${saldo >= 0 ? 'in' : 'out'}"><strong>${fmtNum(saldo)}</strong></td></tr></tfoot></table>
+    <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.itens.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nada'}). Gastos novos de cartão ainda não entram.</p>`);
+}
+
 async function viewPrevisto() {
   renderTopbar({ title: 'Previsto · 12 meses' });
   const rows = await api.forecast();
@@ -614,8 +630,11 @@ async function viewPrevisto() {
   // O mês corrente só tem o que ainda falta (o resto já está nos lançamentos): fora do gráfico.
   const mesAtual = state.today.slice(0, 7);
   const cheios = data.filter((d) => d.mes > mesAtual);
+  const atual = data.find((d) => d.mes === mesAtual);
+  const real = atual ? await api.summary(mesAtual, 'Todos') : null;
   const maxDesp = Math.max(...cheios.map((d) => d.desp));
   mount(`
+    ${atual ? fechamentoCard(real, atual) : ''}
     ${card('Despesas fixas previstas', vBars(cheios.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: cheios.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
     ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
       <ul class="list">${previstoItens(d).join('')}</ul></details>`).join('')}

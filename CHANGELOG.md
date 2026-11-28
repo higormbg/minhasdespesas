@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.1 · 28/11/2026
+
+- **Fechamento previsto do mês**: no Previsto, tabela "Já foi / Falta / Fim do mês" de receitas,
+  despesas e saldo; no Início, o cartão "Saldo do mês" mostra "fim do mês: R$ …" quando ainda
+  há entradas ou saídas previstas.
+- API: a chave do cache do snapshot inclui a versão do código (`API_CODE_VERSION`), para o
+  código novo nunca servir uma resposta montada pelo antigo depois de implantar.
+
 ## 1.8.0 · 28/11/2026
 
 - **Relatórios › Liquidez**: quanto dá para tirar hoje e de qual banco (resgate diário, valor
