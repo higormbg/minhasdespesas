@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.3 · 28/11/2026
+
+- Insights de **previsão** (etiqueta "Previsão"): o Claude passa a gravar projeções a partir do
+  histórico (13º, viagens, próximos 12 meses, extras como PLR e férias).
+
 ## 1.9.2 · 28/11/2026
 
 - Seguro-desemprego com o histórico completo: emprego anterior (início e fim), carência de

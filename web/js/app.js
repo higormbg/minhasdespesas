@@ -247,7 +247,7 @@ function accountGroups(accounts, { compact = false } = {}) {
 }
 
 function insightItem(i) {
-  const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento' }[i.tipo] || 'Insight';
+  const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão' }[i.tipo] || 'Insight';
   return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${esc(maskText(i.texto))}</p></div></li>`;
 }
 
