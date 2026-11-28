@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.7 · 28/11/2026
+
+- Previsto: salário, adiantamento e 13º que caem em **sábado ou domingo** aparecem na **sexta
+  anterior**, como a empresa paga, com a nota "antecipado". Ex.: o adiantamento de 15/05/2027
+  (sábado) aparece em 14/05; o salário da Ângela de 05/12/2026 (sábado) aparece em 04/12.
+
 ## 1.8.6 · 28/11/2026
 
 - Mais › Sobre: a versão mostra **data e hora** da publicação (ex.: `1.8.6 · 28/11/2026 11:02`).

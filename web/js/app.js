@@ -590,22 +590,40 @@ async function viewNovo() {
   </form>`);
 }
 
+// Salário, adiantamento e 13º: quando o dia cai no fim de semana, a empresa paga na sexta antes.
+const PAGAMENTO_SALARIO = /sal[áa]rio|adiantamento|13º|d[ée]cimo/i;
+
+/** Dia em que o item deve acontecer no mês: limita ao último dia e antecipa salário de fim de semana. */
+function diaPrevisto(mes, item) {
+  const [y, m] = mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let dia = Math.min(item.dia, ultimo);
+  let antecipado = false;
+  if (item.valor > 0 && PAGAMENTO_SALARIO.test(item.descricao || '')) {
+    const wd = new Date(Date.UTC(y, m - 1, dia)).getUTCDay();
+    const volta = wd === 6 ? 1 : wd === 0 ? 2 : 0;
+    if (volta && dia - volta >= 1) { dia -= volta; antecipado = true; }
+  }
+  return { dia, antecipado };
+}
+
 /** Itens do mês em ordem de dia, com data e conta (quando a planilha informa o dia). */
 function previstoItens(d) {
-  const [y, m] = d.mes.split('-').map(Number);
-  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const itens = [...d.itens].sort((a, b) => (a.dia ?? 99) - (b.dia ?? 99) || a.valor - b.valor);
+  const itens = [...d.itens]
+    .map((i) => ({ ...i, quando: i.dia ? diaPrevisto(d.mes, i) : null }))
+    .sort((a, b) => (a.quando?.dia ?? 99) - (b.quando?.dia ?? 99) || a.valor - b.valor);
   return itens.map((i) => {
     let quando = '';
-    if (i.dia) {
-      const dia = Math.min(i.dia, ultimo);
+    if (i.quando) {
+      const { dia } = i.quando;
       const iso = `${d.mes}-${String(dia).padStart(2, '0')}`;
       const passou = iso < state.today;
       quando = `<span class="prev-dia ${passou ? 'is-past' : ''}"><strong>${String(dia).padStart(2, '0')}</strong><em>${WEEKDAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]}</em></span>`;
     } else {
       quando = '<span class="prev-dia"><strong>—</strong></span>';
     }
-    const sub = [i.conta, i.status && i.status !== 'Previsto' ? i.status : null].filter(Boolean).map(esc).join(' · ');
+    const sub = [i.conta, i.quando?.antecipado ? `antecipado: dia ${i.dia} cai no fim de semana` : null,
+      i.status && i.status !== 'Previsto' ? i.status : null].filter(Boolean).map(esc).join(' · ');
     return `<li class="row prev-row">${quando}<div><strong>${esc(i.descricao)}</strong>${sub ? `<span class="sub">${sub}</span>` : ''}</div><span class="row-value ${i.valor > 0 ? 'pos' : ''}">${fmtMoney(i.valor)}</span></li>`;
   });
 }
