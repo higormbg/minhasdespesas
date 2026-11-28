@@ -117,7 +117,7 @@ function handleAccounts_() {
   return rows_('Contas').filter(function (r) { return r['Ativa'] !== 'Não' && r['Conta']; }).map(function (r) {
     var conferido = numOrNull_(r['Saldo conferido']);
     return {
-      nome: str_(r['Conta']), tipo: str_(r['Tipo']), titular: str_(r['Titular']) || '—',
+      nome: str_(r['Conta']), banco: str_(r['Banco']), tipo: str_(r['Tipo']), titular: str_(r['Titular']) || '—',
       saldo: conferido !== null ? conferido : numOrNull_(r['Saldo calculado']),
       conferido: conferido !== null,
       saldoEm: iso_(r['Saldo em']), ultimaCarga: iso_(r['Ultima carga']),

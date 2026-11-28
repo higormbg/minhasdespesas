@@ -44,6 +44,7 @@ export const ICONS = {
   right: '<path d="M9 5l7 7-7 7"/>',
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  wallet: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7z"/><path d="M4 7l11-3v3"/><path d="M16 13.5h1"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.8 17.8 0 0 1-3.2 4.1"/><path d="M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
 };
@@ -106,6 +107,25 @@ export function stacked(input, { href } = {}) {
 export function applyDims(root) {
   root.querySelectorAll('[data-w]').forEach((el) => { el.style.width = `${el.dataset.w}%`; });
   root.querySelectorAll('[data-h]').forEach((el) => { el.style.height = `${el.dataset.h}%`; });
+}
+
+// Monograma de cada banco: sigla + cor própria do app (não reproduz logotipos das marcas).
+const BANKS = [
+  [/^ita[uú]/i, 'IT', 0], [/^nubank/i, 'NU', 1], [/^(mercado ?pago|mp\b)/i, 'MP', 3], [/^xp\b/i, 'XP', 5],
+  [/^c6/i, 'C6', 8], [/^caixa/i, 'CX', 4], [/^sicredi/i, 'SI', 2], [/^wise/i, 'WS', 7], [/^avenue/i, 'AV', 6],
+  [/^amazon/i, 'AZ', 9], [/^rai[oô]/i, 'RA', 7], [/^wiipo/i, 'WP', 2], [/^ticket/i, 'TK', 6], [/^fgts/i, 'FG', 9],
+];
+export function bankAvatar(banco, nome) {
+  const alvo = [banco, nome].filter((x) => x && x !== '—');
+  if (/^carteira/i.test(nome || '')) return `<span class="av av0" aria-hidden="true">${icon('wallet', 'ico ico-sm')}</span>`;
+  for (const txt of alvo) {
+    const hit = BANKS.find(([re]) => re.test(txt));
+    if (hit) return `<span class="av av${hit[2]}" aria-hidden="true">${hit[1]}</span>`;
+  }
+  const base = alvo[alvo.length - 1] || '?';
+  const sigla = base.split(/\s+/).filter((w) => /^[\p{L}\d]/u.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+  const cor = [...base].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 10;
+  return `<span class="av av${cor}" aria-hidden="true">${esc(sigla)}</span>`;
 }
 
 export const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;
