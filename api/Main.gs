@@ -6,7 +6,9 @@
 
 var PUBLIC_ACTIONS = { 'auth.login': true };
 
-var HANDLERS = {
+// Montado sob demanda: os handlers vivem em outros arquivos, carregados depois deste.
+function handlers_() {
+  return {
   'auth.login': function (params) {
     var email = verifyGoogleIdToken_(params.idToken);
     audit_(email, 'auth.login', '', '', '', 'Login');
@@ -19,15 +21,22 @@ var HANDLERS = {
   'meta.months': handleMonths_,
   'dash.summary': handleSummary_,
   'dash.categories': handleCategories_,
+  'dash.usoSplit': handleUsoSplit_,
+  'dash.category': handleCategory_,
   'accounts.list': handleAccounts_,
-};
+  'investments.list': handleInvestments_,
+  'forecast.list': handleForecast_,
+  'reimbursements.list': handleReimbursements_,
+  'insights.list': handleInsights_,
+  };
+}
 
 function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var action = String(body.action || '');
     var params = body.params || {};
-    var handler = HANDLERS[action];
+    var handler = handlers_()[action];
     if (!handler) throw apiError_('NOT_FOUND', 'Ação desconhecida.');
 
     var email = null;
@@ -42,7 +51,7 @@ function doPost(e) {
     var code = err && err.code ? err.code : 'INTERNAL';
     // Mensagem genérica para erros internos: não vazar detalhes.
     var message = err && err.code ? err.message : 'Erro interno.';
-    if (!err.code) console.error(err);
+    if (!err || !err.code) console.error(err);
     return json_({ ok: false, error: code, message: message });
   }
 }

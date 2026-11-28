@@ -98,7 +98,7 @@ async function viewHome() {
   const stale = accounts.filter((a) => freshness(a.saldoEm, state.today).cls !== 'ok');
   mount(`
     ${kpis}
-    ${card('Insights', `<ul class="insights">${ins}</ul>`, `<a class="link" href="#/mais/insights">Ver todos</a>`)}
+    ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
     ${card(`Gastos por categoria · ${fmtMonth(state.month)}`, hBars(topCats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }), `<a class="link" href="#/gastos">Todas</a>`)}
     ${state.uso === 'Todos' ? card('Despesas por uso', stacked([
       { label: 'Comum', valor: split.Comum || 0 }, { label: 'Higor', valor: split.Higor || 0 }, { label: 'Ângela', valor: split['Ângela'] || 0 },
@@ -116,10 +116,11 @@ function insightItem(i) {
 
 function accountItem(a) {
   const f = freshness(a.saldoEm, state.today);
-  const moeda = a.moeda ? ` <span class="muted">(${esc(a.moeda)} ${a.saldoMoeda.toLocaleString(CONFIG.LOCALE, { minimumFractionDigits: 2 })})</span>` : '';
+  const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${a.saldoMoeda.toLocaleString(CONFIG.LOCALE, { minimumFractionDigits: 2 })})</span>` : '';
+  const stamp = a.saldoEm ? `${esc(f.label)} · extrato até ${fmtDate(a.saldoEm)} · carga ${fmtDate(a.ultimaCarga)}` : `${esc(f.label)} · carga ${fmtDate(a.ultimaCarga)}`;
   return `<li class="row">
-    <div><strong>${esc(a.nome)}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}</span>
-      <span class="stamp ${f.cls}">${esc(f.label)} · extrato até ${fmtDate(a.saldoEm)} · carga ${fmtDate(a.ultimaCarga)}</span></div>
+    <div><strong>${esc(a.nome)}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}</span>
+      <span class="stamp ${f.cls}">${stamp}</span></div>
     <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></li>`;
 }
 
@@ -152,17 +153,17 @@ async function viewCategoria(cat) {
 async function viewInvestimentos() {
   renderTopbar({ title: 'Investimentos' });
   const { itens, patrimonio } = await api.investments();
-  const total = patrimonio[patrimonio.length - 1]?.valor;
-  const first = patrimonio[0]?.valor;
+  const total = patrimonio.length ? patrimonio[patrimonio.length - 1].valor : null;
+  const first = patrimonio.length ? patrimonio[0].valor : null;
   const vencendo = itens.filter((i) => i.vencimento && daysBetween(state.today, i.vencimento) <= 90);
   mount(`
     <div class="kpis kpis-2">
       <div class="kpi"><span>Patrimônio investido</span><strong>${fmtMoney(total)}</strong></div>
-      <div class="kpi"><span>Variação em 6 meses</span><strong class="pos">${fmtMoney(total - first)}</strong></div>
+      <div class="kpi"><span>Variação no período</span><strong class="pos">${total == null ? '—' : fmtMoney(total - first)}</strong></div>
     </div>
-    ${card('Evolução do patrimônio', vBars(patrimonio.map((p) => ({ key: p.mes, label: fmtMonthShort(p.mes), valor: p.valor })), { highlight: patrimonio[patrimonio.length - 1]?.mes }))}
+    ${!patrimonio.length ? card('Evolução do patrimônio', '<p class="muted">O histórico começa a ser montado com os extratos de investimento.</p>') : card('Evolução do patrimônio', vBars(patrimonio.map((p) => ({ key: p.mes, label: fmtMonthShort(p.mes), valor: p.valor })), { highlight: patrimonio[patrimonio.length - 1]?.mes }))}
     ${vencendo.length ? card('Vencimentos próximos', `<ul class="list">${vencendo.map((i) => `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · vence ${fmtDate(i.vencimento)}</span></div>${badge(`${daysBetween(state.today, i.vencimento)} dias`, 'warn')}</li>`).join('')}</ul>`) : ''}
-    ${card('Carteira', `<ul class="invest-list">${itens.map(investItem).join('')}</ul>`)}
+    ${card('Carteira', itens.length ? `<ul class="invest-list">${itens.map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}
     <p class="fine">Valores líquidos estimados descontam IOF e IR. A análise compara manter com resgatar e reaplicar; a decisão é de vocês.</p>`);
 }
 
@@ -205,7 +206,7 @@ async function viewMais(section) {
   if (section === 'insights') {
     renderTopbar({ title: 'Insights', back: '#/inicio' });
     const ins = await api.insights();
-    return mount(card('', `<ul class="insights">${ins.map(insightItem).join('')}</ul>`));
+    return mount(card('', ins.length ? `<ul class="insights">${ins.map(insightItem).join('')}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>'));
   }
   if (section === 'contas') {
     renderTopbar({ title: 'Contas', back: '#/mais' });
@@ -216,6 +217,7 @@ async function viewMais(section) {
     renderTopbar({ title: 'Reembolsos', back: '#/mais' });
     const rs = await api.reimbursements();
     const aberto = rs.filter((r) => r.status !== 'Quitado' && r.status !== 'Encerrado').reduce((s, r) => s + (r.combinado - r.recebido), 0);
+    if (!rs.length) return mount(card('', '<p class="muted">Nenhum reembolso em aberto.</p>'));
     return mount(`<p class="lead">A receber: <strong>${fmtMoney(aberto)}</strong></p>` + card('', `<ul class="list">${rs.map((r) => `<li class="row"><div><strong>${esc(r.descricao)}</strong><span class="sub">${esc(r.quemDeve)} · recebido ${fmtMoney(r.recebido)} de ${fmtMoney(r.combinado)}${r.dias != null ? ` · há ${r.dias} dias` : ''}</span></div>${badge(r.status, r.status === 'Quitado' ? 'ok' : r.status === 'Parcial' ? 'warn' : 'bad')}</li>`).join('')}</ul>`));
   }
   renderTopbar({ title: 'Mais' });

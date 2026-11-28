@@ -21,6 +21,7 @@ export const fmtDate = (iso) => { if (!iso) return '—'; const [y, m, d] = iso.
 export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 export function freshness(saldoEm, today) {
+  if (!saldoEm) return { label: 'Sem extrato conferido', cls: 'bad', dias: null };
   const d = daysBetween(saldoEm, today);
   if (d <= 7) return { label: 'Em dia', cls: 'ok', dias: d };
   if (d <= 30) return { label: 'Atenção', cls: 'warn', dias: d };
