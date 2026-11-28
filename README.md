@@ -31,6 +31,7 @@ web/                 Interface publicada no GitHub Pages
   js/app.js          Rotas e telas
   js/ui.js           Componentes e gráficos (SVG/CSS, sem dependências)
 api/                 Código do Apps Script (implantado via clasp ou colado no editor)
+tools/arquivador/    Apps Script separado que arquiva os extratos processados no Drive
 docs/                Arquitetura e operação
 .github/workflows/   Deploy do `web/` no GitHub Pages
 ```

@@ -6,7 +6,9 @@
 2. Salvar extratos, faturas e prints na pasta **Minhas Despesas / 01 - Entrada** do Google Drive.
 3. Pedir ao Claude (Projeto "Minhas Despesas"): "processa a Entrada".
 4. O Claude padroniza, categoriza, marca uso e reembolsos, confere saldos e grava na planilha.
-5. Arquivos processados vão para **02 - Processados / AAAA-MM**.
+5. O Claude registra cada arquivo processado na aba **Arquivos**; o [arquivador](../tools/arquivador/README.md)
+   renomeia (`AAAA-MM_Conta_tipo_periodo.ext`) e move para **02 - Processados / AAAA-MM** em até 1 hora.
+   A pasta 01 fica só com o que ainda falta processar.
 6. O Claude atualiza o previsto, os parâmetros (CDI, IPCA) e os insights.
 
 ## Pastas no Google Drive

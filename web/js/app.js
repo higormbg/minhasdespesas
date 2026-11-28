@@ -95,7 +95,6 @@ async function viewHome() {
   </div>`;
   const ins = insights.slice(0, 3).map(insightItem).join('');
   const topCats = cats.slice(0, 6);
-  const stale = accounts.filter((a) => freshness(a.saldoEm, state.today).cls !== 'ok');
   mount(`
     ${kpis}
     ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
@@ -103,10 +102,20 @@ async function viewHome() {
     ${state.uso === 'Todos' ? card('Despesas por uso', stacked([
       { label: 'Comum', valor: split.Comum || 0 }, { label: 'Higor', valor: split.Higor || 0 }, { label: 'Ângela', valor: split['Ângela'] || 0 },
     ])) : ''}
-    ${card('Atualização das contas', stale.length
-      ? `<ul class="list">${stale.map(accountItem).join('')}</ul><a class="link block" href="#/mais/contas">Ver todas as contas</a>`
-      : '<p class="muted">Todas as contas estão em dia.</p>')}
+    ${card('Contas', accountGroups(accounts, { compact: true }), `<a class="link" href="#/mais/contas">Detalhes</a>`)}
   `);
+}
+
+/** Contas do dia a dia no topo; as de pouco movimento ficam recolhidas embaixo. */
+function accountGroups(accounts, { compact = false } = {}) {
+  const item = (a) => accountItem(a, { compact });
+  let dia = accounts.filter((a) => a.diaADia);
+  let outras = accounts.filter((a) => !a.diaADia);
+  if (!dia.length) { dia = outras; outras = []; }
+  const resto = outras.length
+    ? `<details class="more"><summary><span>Pouco movimento · ${outras.length}</span></summary><ul class="list">${outras.map(item).join('')}</ul></details>`
+    : '';
+  return `<ul class="list">${dia.map(item).join('')}</ul>${resto}`;
 }
 
 function insightItem(i) {
@@ -114,9 +123,14 @@ function insightItem(i) {
   return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(i.titulo)}</strong><p>${esc(i.texto)}</p></div></li>`;
 }
 
-function accountItem(a) {
+function accountItem(a, { compact = false } = {}) {
   const f = freshness(a.saldoEm, state.today);
   const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${a.saldoMoeda.toLocaleString(CONFIG.LOCALE, { minimumFractionDigits: 2 })})</span>` : '';
+  if (compact) {
+    const quando = a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm)}` : '';
+    return `<li class="row"><div><strong>${esc(a.nome)}</strong><span class="stamp ${f.cls}">${esc(f.label)}${quando}</span></div>
+      <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></li>`;
+  }
   const stamp = a.saldoEm ? `${esc(f.label)} · extrato até ${fmtDate(a.saldoEm)} · carga ${fmtDate(a.ultimaCarga)}` : `${esc(f.label)} · carga ${fmtDate(a.ultimaCarga)}`;
   return `<li class="row">
     <div><strong>${esc(a.nome)}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}</span>
@@ -211,7 +225,13 @@ async function viewMais(section) {
   if (section === 'contas') {
     renderTopbar({ title: 'Contas', back: '#/mais' });
     const accs = await api.accounts();
-    return mount(card('Contas e cartões', `<ul class="list">${accs.map(accountItem).join('')}</ul>`) + '<p class="fine">Em dia: até 7 dias · Atenção: 8 a 30 · Desatualizado: mais de 30.</p>');
+    const dia = accs.filter((a) => a.diaADia);
+    const outras = accs.filter((a) => !a.diaADia);
+    const lista = (xs) => `<ul class="list">${xs.map((a) => accountItem(a)).join('')}</ul>`;
+    return mount(
+      (dia.length ? card('Dia a dia', lista(dia)) : '')
+      + (outras.length ? card('Pouco movimento', lista(outras)) : '')
+      + '<p class="fine">A ordem segue o movimento dos últimos 90 dias e se ajusta sozinha. Em dia: até 7 dias · Atenção: 8 a 30 · Desatualizado: mais de 30.</p>');
   }
   if (section === 'reembolsos') {
     renderTopbar({ title: 'Reembolsos', back: '#/mais' });
