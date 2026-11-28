@@ -626,31 +626,41 @@ function shiftMonthLocal(ym, k) {
 }
 
 /** Saldo de cada mês e acumulado, a partir do fechamento previsto do mês atual. */
-function saldoAcumuladoCard(data, atual, real, media) {
+function saldoAcumuladoCard(data, atual, real, media, mediaRend, pat) {
   const modo = state.prevModo || (media ? 'media' : 'previsto');
-  let acc = 0;
+  // Ponto de partida: patrimônio conferido hoje. Do mês atual soma só o que ainda falta
+  // (o que já aconteceu está nos saldos das contas).
+  let acc = pat.total;
   const linhas = data.map((d) => {
     let rec = d.rec;
     let desp = d.desp;
-    if (atual && d.mes === atual.mes) { rec += real.receitas; desp += real.despesas; }
-    else if (modo === 'media' && media > desp) desp = media;
-    const saldo = rec - desp;
+    let saldo;
+    if (atual && d.mes === atual.mes) {
+      saldo = rec - desp; // só o que falta
+      rec += real.receitas; desp += real.despesas;
+    } else {
+      if (modo === 'media') { if (media > desp) desp = media; rec += mediaRend; }
+      saldo = rec - desp;
+    }
     acc += saldo;
-    return { mes: d.mes, rec, desp, saldo, acc };
+    return { mes: d.mes, rec, desp, saldo: atual && d.mes === atual.mes ? rec - desp : saldo, acc };
   });
   const cls = (v) => (v >= 0 ? 'in' : 'out');
-  const tabela = `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Acumulado</th></tr></thead><tbody>
+  const tabela = `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Patrimônio</th></tr></thead><tbody>
+    <tr><td>hoje</td><td></td><td></td><td></td><td><strong>${fmtNum(pat.total)}</strong></td></tr>
     ${linhas.map((l) => `<tr class="${atual && l.mes === atual.mes ? 'is-current' : ''}"><td>${esc(fmtMonthShort(l.mes))}</td><td>${fmtNum(l.rec)}</td><td>${fmtNum(l.desp)}</td><td class="${cls(l.saldo)}">${fmtNum(l.saldo)}</td><td class="${cls(l.acc)}"><strong>${fmtNum(l.acc)}</strong></td></tr>`).join('')}
     </tbody></table></div>`;
   const toggle = media ? `<div class="seg seg-btn" role="radiogroup">
       <button type="button" class="${modo === 'media' ? 'is-active' : ''}" data-action="prev-modo" data-value="media" aria-checked="${modo === 'media'}">Com gasto médio</button>
       <button type="button" class="${modo === 'previsto' ? 'is-active' : ''}" data-action="prev-modo" data-value="previsto" aria-checked="${modo === 'previsto'}">Só o previsto</button></div>` : '';
   const ultimo = linhas[linhas.length - 1];
-  return card('Saldo mês a mês e acumulado', `${toggle}
+  const variacao = ultimo ? ultimo.acc - pat.total : 0;
+  return card('Saldo do mês e patrimônio projetado', `${toggle}
     ${vBars(linhas.map((l) => ({ key: l.mes, label: fmtMonthShort(l.mes).slice(0, 3), valor: Math.max(l.acc, 0) })), { highlight: ultimo?.mes })}
+    <p class="fine">Em 12 meses: <b class="${variacao >= 0 ? 'pos' : 'neg'}">${variacao >= 0 ? '+' : ''}${fmtMoney(variacao)}</b> sobre o patrimônio de hoje.</p>
     ${tabela}
-    <p class="fine">Em R$. Acumulado = soma dos saldos desde ${atual ? `o fechamento previsto de ${esc(fmtMonth(atual.mes).toLowerCase())}` : 'o primeiro mês'}.
-    ${modo === 'media' ? `"Com gasto médio": nos meses em que as contas fixas previstas ficam abaixo de ${fmtMoney(media)} (média das despesas reais dos últimos 3 meses), usa a média, porque mercado, restaurante e compras do dia a dia não estão no Previsto.` : '"Só o previsto": só contas fixas, parcelas e salários cadastrados; o gasto do dia a dia não entra, então o acumulado real tende a ser menor.'}</p>`,
+    <p class="fine">Em R$. Parte do patrimônio conferido hoje (investimentos + contas − faturas; ainda sem os dados da Ângela) e soma o saldo de cada mês${atual ? `; de ${esc(fmtMonth(atual.mes).toLowerCase())} só entra o que ainda falta` : ''}.
+    ${modo === 'media' ? `"Com gasto médio": despesas = contas fixas previstas ou a média real dos últimos 3 meses (${fmtMoney(media)}), o que for maior, porque o gasto do dia a dia não está no Previsto; receitas = previstas + rendimentos médios dos investimentos (${fmtMoney(mediaRend)}/mês).` : '"Só o previsto": só contas fixas, parcelas e salários cadastrados, sem gasto do dia a dia e sem rendimentos.'}</p>`,
     `<span class="fine">${ultimo ? `${esc(fmtMonthShort(ultimo.mes))}: <b class="${cls(ultimo.acc) === 'in' ? 'pos' : 'neg'}">${fmtMoney(ultimo.acc)}</b>` : ''}</span>`);
 }
 
@@ -672,9 +682,14 @@ async function viewPrevisto() {
   const passados = await Promise.all([1, 2, 3].map((k) => api.summary(shiftMonthLocal(mesAtual, -k), 'Todos')));
   const comDados = passados.filter((p) => p.despesas > 0);
   const media = comDados.length ? comDados.reduce((s, p) => s + p.despesas, 0) / comDados.length : 0;
+  // Rendimentos dos investimentos (média dos mesmos meses): também não estão no Previsto.
+  const rends = await Promise.all([1, 2, 3].map((k) => api.transactions({ month: shiftMonthLocal(mesAtual, -k), cat: 'Rendimentos', tipo: 'Receita' })));
+  const mediaRend = comDados.length ? rends.reduce((s, xs) => s + xs.reduce((a, t) => a + t.v, 0), 0) / 3 : 0;
+  const [accounts, invest] = await Promise.all([api.accounts(), api.investments()]);
+  const pat = patrimonioTotal(accounts, invest);
   mount(`
     ${atual ? fechamentoCard(real, atual) : ''}
-    ${saldoAcumuladoCard(data, atual, real, media)}
+    ${saldoAcumuladoCard(data, atual, real, media, mediaRend, pat)}
     ${card('Despesas fixas previstas', vBars(cheios.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: cheios.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
     ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
       <ul class="list">${previstoItens(d).join('')}</ul></details>`).join('')}

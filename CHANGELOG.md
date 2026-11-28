@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.4 · 28/11/2026
+
+- Previsto: o acumulado vira **patrimônio projetado**. Parte do patrimônio conferido hoje e soma
+  o saldo de cada mês (do mês atual, só o que ainda falta). Mostra a variação em 12 meses.
+- "Com gasto médio" também soma os **rendimentos médios** dos investimentos (média real dos últimos
+  3 meses), que não estão no Previsto; antes só as despesas usavam a média e a projeção ficava
+  negativa demais.
+
 ## 1.8.3 · 28/11/2026
 
 - Previsto: cartão **Saldo mês a mês e acumulado** (gráfico do acumulado + tabela com receitas,
