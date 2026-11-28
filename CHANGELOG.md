@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.0 · 28/11/2026
+
+- **Relatórios › Liquidez**: quanto dá para tirar hoje e de qual banco (resgate diário, valor
+  líquido estimado), o que fica livre em poucos dias (D+1, D+30, com o prazo) e o que está preso
+  até o vencimento, agrupado por ano com datas. Barra com a divisão e % livre hoje. Usa os dados
+  que a API já envia (liquidez, vencimento, líquido se resgatar hoje).
+
 ## 1.7.2 · 28/11/2026
 
 - Investimentos: banco/corretora onde cada aplicação está (sigla + nome; o emissor aparece à parte

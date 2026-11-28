@@ -262,6 +262,7 @@ const SEGS = [
   { id: 'categorias', label: 'Categorias' },
   { id: 'balanco', label: 'Balanço' },
   { id: 'diario', label: 'Por dia' },
+  { id: 'liquidez', label: 'Liquidez' },
 ];
 const segBar = (cur) => `<nav class="seg" aria-label="Relatórios">${SEGS.map((x) => `<a href="#/relatorios/${x.id}" class="${x.id === cur ? 'is-active' : ''}" ${x.id === cur ? 'aria-current="page"' : ''}>${x.label}</a>`).join('')}</nav>`;
 
@@ -269,6 +270,11 @@ async function viewRelatorios(seg) {
   const cur = SEGS.some((x) => x.id === seg) ? seg : 'categorias';
   renderTopbar({ title: 'Relatórios', monthPicker: true });
   if (cur === 'balanco') return mount(segBar(cur) + await balancoHtml());
+  if (cur === 'liquidez') {
+    renderTopbar({ title: 'Relatórios' });
+    const { itens } = await api.investments();
+    return mount(segBar(cur) + liquidezHtml(itens));
+  }
   if (cur === 'diario') {
     const dd = await api.daily(state.month, state.uso, state.today);
     return mount(segBar(cur) + dailyCard(dd));
@@ -296,6 +302,54 @@ function categoriasHtml(cats) {
     + `<ul class="cat-list">${cats.map((c, i) => linha({ ...c, cor: i < 8 ? i : 9 })).join('')}</ul>`,
     `<a class="link" href="${lancHref({ tipo: 'Despesa' })}">Lançamentos</a>`)}
     <p class="fine">Percentual sobre o total de despesas do mês. A variação compara com a média dos 3 meses anteriores.${state.uso !== 'Todos' ? ` Filtro: uso ${esc(state.uso)}.` : ''}</p>`;
+}
+
+// ---------- Liquidez: quanto dá para tirar, de onde e quando ----------
+
+/** Dias até o dinheiro cair: 0 = hoje (diária), n = D+n, null = só no vencimento. */
+function prazoResgate(i) {
+  const l = String(i.liquidez || '');
+  if (/di[aá]ria|imediat|d\+0/i.test(l)) return 0;
+  const m = /d\+(\d+)/i.exec(l);
+  return m ? Number(m[1]) : null;
+}
+
+function liquidezHtml(itens) {
+  const valor = (i) => (i.liquidoHoje != null ? i.liquidoHoje : i.saldo || 0);
+  const hoje = itens.filter((i) => prazoResgate(i) === 0);
+  const dias = itens.filter((i) => prazoResgate(i) > 0).sort((a, b) => prazoResgate(a) - prazoResgate(b));
+  const presos = itens.filter((i) => prazoResgate(i) == null).sort((a, b) => (a.vencimento || '9999').localeCompare(b.vencimento || '9999'));
+  const soma = (xs, f = valor) => xs.reduce((s, i) => s + f(i), 0);
+  const tHoje = soma(hoje);
+  const tDias = soma(dias);
+  const tPresos = soma(presos, (i) => i.saldo || 0);
+  const total = tHoje + tDias + tPresos || 1;
+  if (!itens.length) return card('Liquidez', '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>');
+
+  const banco = (i) => i.plataforma || i.instituicao || '—';
+  const porBanco = {};
+  hoje.forEach((i) => { (porBanco[banco(i)] = porBanco[banco(i)] || []).push(i); });
+  const blocoHoje = Object.entries(porBanco).sort((a, b) => soma(b[1]) - soma(a[1])).map(([nome, xs]) => `
+    <details class="more liq-bank"><summary>${bankAvatar(nome, nome)}<span><strong>${esc(nome)}</strong><span class="sub">${xs.length} ${xs.length === 1 ? 'aplicação' : 'aplicações'}</span></span><span class="row-value pos">${fmtMoney(soma(xs))}</span></summary>
+      <ul class="list">${xs.sort((a, b) => valor(b) - valor(a)).map((i) => `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.taxa)}${i.objetivo ? ` · ${esc(i.objetivo)}` : ''}</span></div><span class="row-value">${fmtMoney(valor(i))}</span></li>`).join('')}</ul></details>`).join('');
+
+  const blocoDias = dias.map((i) => `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(banco(i))} · ${esc(i.liquidez)}: cai em ${prazoResgate(i)} ${prazoResgate(i) === 1 ? 'dia útil' : 'dias'}</span></div><span class="row-value">${fmtMoney(valor(i))}</span></li>`).join('');
+
+  const porAno = {};
+  presos.forEach((i) => { const a = i.vencimento ? i.vencimento.slice(0, 4) : 'Sem data'; (porAno[a] = porAno[a] || []).push(i); });
+  const blocoPresos = Object.entries(porAno).map(([ano, xs]) => `
+    <details class="more"><summary><span><strong>Vence em ${esc(ano)}</strong><span class="sub">${xs.length} ${xs.length === 1 ? 'aplicação' : 'aplicações'}</span></span><span class="row-value">${fmtMoney(soma(xs, (i) => i.saldo || 0))}</span></summary>
+      <ul class="list">${xs.map((i) => { const d = i.vencimento ? daysBetween(state.today, i.vencimento) : null; return `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(banco(i))} · ${i.vencimento ? `${fmtDate(i.vencimento)} · ${d < 0 ? 'vencido' : d <= 90 ? `em ${d} dias` : `em ${Math.round(d / 30)} meses`}` : 'sem data'}</span></div><span class="row-value">${fmtMoney(i.saldo)}</span></li>`; }).join('')}</ul></details>`).join('');
+
+  return `<div class="kpis">
+      <div class="kpi"><span>Pode tirar hoje</span><strong class="pos">${fmtMoney(tHoje)}</strong></div>
+      <div class="kpi"><span>Em até ${Math.max(0, ...dias.map(prazoResgate)) || 30} dias</span><strong>${fmtMoney(tDias)}</strong></div>
+    </div>
+    ${card('Quando o dinheiro fica livre', `${stacked([{ label: 'Hoje', valor: tHoje }, { label: 'Em dias', valor: tDias }, { label: 'No vencimento', valor: tPresos }])}`, `<span class="fine">${fmtPct(tHoje / total)} livre hoje</span>`)}
+    ${card(`Pode tirar hoje · ${fmtMoney(tHoje)}`, blocoHoje || '<p class="muted">Nenhuma aplicação com resgate diário.</p>')}
+    ${dias.length ? card(`Em poucos dias · ${fmtMoney(tDias)}`, `<ul class="list">${blocoDias}</ul>`) : ''}
+    ${card(`Só no vencimento · ${fmtMoney(tPresos)}`, blocoPresos || '<p class="muted">Nada preso até o vencimento.</p>')}
+    <p class="fine">"Hoje" e "em dias" mostram o valor líquido estimado (já sem IR e IOF). "No vencimento" mostra o saldo bruto. Alguns desses (CDBs do Nubank, debêntures, CRI) podem ser vendidos antes no mercado, mas pelo preço do dia, que pode ser menor.</p>`;
 }
 
 /** Balanço: entradas x saídas dos últimos 12 meses até o mês escolhido, com tabela mês a mês. */
