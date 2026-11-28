@@ -5,9 +5,10 @@ Status: **completa para as telas do MVP** (início, gastos, categoria, investime
 ## Arquivos
 
 - `Main.gs`: roteamento, tratamento de erro, ações públicas x protegidas.
-- `Auth.gs`: validação do ID token do Google, sessão HMAC de 14 dias, lista de acesso, limite de requisições.
-- `Data.gs`: leitura da planilha e auditoria.
-- `Setup.gs`: `setupCheck()` (confere configuração e pede autorizações) e `revokeAllSessions()` (derruba todas as sessões).
+- `Auth.gs`: validação do ID token do Google, sessão HMAC de 7 dias renovável, lista de acesso, limite de requisições, alerta de login negado.
+- `Data.gs`: leitura da planilha, snapshot com cache e auditoria.
+- `Write.gs`: únicas escritas do app, validadas no servidor: `tx.create` (lançamento manual) e `pay.mark` ("Paguei").
+- `Setup.gs`: `setupCheck()` (confere configuração e pede autorizações) e `revokeAllSessions()` (derruba todas as sessões), `instalarGatilhos()` e `testarAlerta()`.
 - `appsscript.json`: manifesto (fuso, escopos mínimos, Web App).
 
 ## Configuração (Script Properties)

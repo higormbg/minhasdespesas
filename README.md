@@ -30,6 +30,7 @@ web/                 Interface publicada no GitHub Pages
   js/mock-data.js    Dados fictícios do protótipo
   js/app.js          Rotas e telas
   js/ui.js           Componentes e gráficos (SVG/CSS, sem dependências)
+  js/lock.js         Bloqueio com Face ID (WebAuthn local)
 api/                 Código do Apps Script (implantado via clasp ou colado no editor)
 tools/arquivador/    Apps Script separado que arquiva os extratos processados no Drive
 docs/                Arquitetura e operação
