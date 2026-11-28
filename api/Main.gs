@@ -18,6 +18,7 @@ function handlers_() {
     audit_(email, 'auth.logout', '', '', '', 'Logout');
     return { ok: true };
   },
+  'data.snapshot': handleSnapshot_,
   'meta.months': handleMonths_,
   'dash.summary': handleSummary_,
   'dash.categories': handleCategories_,
