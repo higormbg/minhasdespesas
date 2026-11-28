@@ -95,6 +95,10 @@ na hora. Regras:
 - Settings > Code security: **Secret scanning** e **Push protection** ativos.
 - Settings > Branches: proteger `main` (sem force push).
 - Conta GitHub com MFA.
+- Deploy automático do Apps Script: o token do clasp fica só no segredo `CLASPRC_JSON` (GitHub
+  Actions); o workflow grava o arquivo com permissão restrita e apaga no fim. Ele só roda em push
+  na `main` (protegida), nunca em pull request de fork. Para revogar: remover o acesso "clasp" em
+  myaccount.google.com/permissions e apagar o segredo.
 
 ## Reportar um problema
 

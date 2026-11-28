@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## Infra · 28/11/2026
+
+- **Deploy automático do Apps Script** (`.github/workflows/apps-script.yml`): push em `main` que
+  altere `api/` publica a API como nova versão da implantação existente (mesma URL), e mudanças
+  em `tools/arquivador/` atualizam o Arquivador. Fica inativo até configurar os segredos
+  (veja `docs/operacao.md`). O app não muda.
+
 ## 1.8.7 · 28/11/2026
 
 - Previsto: salário, adiantamento e 13º que caem em **sábado ou domingo** aparecem na **sexta
