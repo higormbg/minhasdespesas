@@ -33,11 +33,16 @@ Depois de preencher, rode `setupCheck()` no editor: ele pede as autorizações e
 
 "Qualquer pessoa" é necessário para o app chamar a API do GitHub Pages; a proteção está no código: sem sessão válida e e-mail autorizado, nenhuma ação devolve dados.
 
-## Deploy com clasp (opcional)
+## Deploy automático (clasp + GitHub Actions)
+
+O workflow `.github/workflows/apps-script.yml` publica esta pasta a cada push em `main` que
+altere `api/`, como nova versão da implantação existente (a URL `/exec` não muda). Configuração
+e cuidados em [docs/operacao.md](../docs/operacao.md#automático-github-actions).
+
+Para rodar o clasp à mão:
 
 ```bash
-npm i -g @google/clasp
-clasp login
-clasp clone <scriptId> --rootDir api   # gera .clasp.json (ignorado pelo git)
-clasp push
+npx @google/clasp@2.4.2 login
+echo '{"scriptId":"<ID do script>","rootDir":"."}' > api/.clasp.json   # ignorado pelo git
+cd api && npx @google/clasp@2.4.2 push --force
 ```

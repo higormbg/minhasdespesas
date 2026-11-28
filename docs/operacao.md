@@ -29,6 +29,38 @@
 
 ## Atualizar a API (Apps Script)
 
+### Automático (GitHub Actions)
+
+Com a configuração abaixo feita uma vez, todo push em `main` que mexa em `api/` publica a API
+sozinho: o workflow **Deploy Apps Script** envia os `.gs` com o clasp e cria uma **nova versão na
+implantação existente** (mesma URL `/exec`, tirada do `API_URL` de `web/js/config.js`). Mudanças em
+`tools/arquivador/` atualizam o código do Arquivador (os gatilhos continuam os mesmos). Também dá
+para rodar à mão em **Actions › Deploy Apps Script › Run workflow**. Sem os segredos, o workflow
+não faz nada.
+
+Configuração (uma vez, num computador com Node.js):
+
+1. Em <https://script.google.com/home/usersettings>, ligar **API do Google Apps Script**.
+2. Rodar `npx @google/clasp@2.4.2 login` e entrar com a conta dona dos projetos.
+3. No GitHub: **Settings › Secrets and variables › Actions › New repository secret**:
+   - `CLASPRC_JSON`: o conteúdo inteiro do arquivo `~/.clasprc.json` criado no passo 2;
+   - `APPS_SCRIPT_ID`: ID do projeto da API (editor › Configurações do projeto › ID do script);
+   - `ARQUIVADOR_SCRIPT_ID` (opcional): ID do projeto do Arquivador.
+4. Apagar o `~/.clasprc.json` do computador, se quiser (`npx @google/clasp@2.4.2 logout`
+   invalidaria o token: não use, senão o GitHub perde o acesso).
+
+Cuidados:
+
+- O push substitui todos os arquivos do projeto pelos de `api/`: nada deve ser editado só no
+  editor do Apps Script. As **propriedades do script** (segredos) não são afetadas.
+- Se o `appsscript.json` ganhar uma permissão nova, abra o editor e rode uma função (ex.:
+  `setupCheck`) para aceitar a autorização; até isso, a API nova responde com erro de permissão.
+- Gatilhos novos: rodar `instalarGatilhos` (API) ou `instalar` (Arquivador) uma vez no editor.
+- Revogar o acesso do GitHub: <https://myaccount.google.com/permissions> › remover o "clasp"
+  e apagar o segredo `CLASPRC_JSON`.
+
+### Manual (editor do Apps Script)
+
 1. Abra o projeto da API no editor do Apps Script.
 2. Substitua o conteúdo dos arquivos alterados pelo da pasta `api/` do repositório.
 3. Se mudou algo na API, suba `API_CODE_VERSION` no topo do `Data.gs` (limpa o cache do servidor).
