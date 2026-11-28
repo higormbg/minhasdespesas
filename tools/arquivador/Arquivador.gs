@@ -61,7 +61,9 @@ function arquivarProcessados() {
 
         var nomeNovo = String(r[C_NOVO - 1]).trim();
         if (nomeNovo) arquivo.setName(nomeNovo);
-        if (naEntrada) arquivo.moveTo(pastaDoMes_(destinoRaiz, nomeNovo));
+        // Também organiza o que foi movido à mão para a raiz da 02: vai para a subpasta do mês.
+        var destino = pastaDoMes_(destinoRaiz, nomeNovo);
+        if (!temPai_(arquivo, destino.getId())) arquivo.moveTo(destino);
 
         sh.getRange(linha, C_STATUS, 1, 3).setValues([['Arquivado', new Date(), '']]);
       } catch (e) {

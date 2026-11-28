@@ -17,6 +17,8 @@ o arquivador é outro projeto, sem web app publicado: roda apenas por gatilho, n
 2. A cada hora o arquivador renomeia e move, e marca `Arquivado` (ou `Erro` com o motivo).
 3. Para refazer uma linha com erro, corrija e volte o status para `Processado`.
    Para pular, use `Ignorar`.
+4. Se alguém mover o arquivo à mão para a `02`, tudo bem: ele é renomeado e vai
+   para a subpasta do mês do mesmo jeito.
 
 ## Instalação (uma vez, uns 3 minutos)
 

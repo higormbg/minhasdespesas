@@ -54,28 +54,45 @@ export function hBars(items, { href } = {}) {
   }).join('')}</ul>`;
 }
 
-// Colunas verticais (tendência mensal)
-export function vBars(points, { highlight } = {}) {
+// Colunas verticais (tendência mensal). Com href, cada coluna vira link.
+export function vBars(points, { highlight, href } = {}) {
   const max = Math.max(...points.map((p) => p.valor), 1);
   const dense = points.length > 8;
   return `<div class="vbars ${dense ? 'is-dense' : ''}" role="img" aria-label="Evolução mensal">${points.map((p) => {
     const h = Math.max(3, (p.valor / max) * 100);
-    return `<div class="vbar ${p.key === highlight ? 'is-current' : ''}">
-      <span class="vbar-value">${fmtCompact(p.valor)}</span>
+    const inner = `<span class="vbar-value">${fmtCompact(p.valor)}</span>
       <div class="vbar-track"><div class="vbar-fill" data-h="${h.toFixed(1)}"></div></div>
-      <span class="vbar-label">${esc(p.label)}</span></div>`;
+      <span class="vbar-label">${esc(p.label)}</span>`;
+    const cls = `vbar ${p.key === highlight ? 'is-current' : ''}`;
+    return href ? `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: ${fmtMoney(p.valor)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`;
+  }).join('')}</div>`;
+}
+
+// Colunas finas por dia do mês. Rótulos só em alguns dias para não embolar.
+export function dayBars(days, { highlight } = {}) {
+  const max = Math.max(...days.map((d) => d.total), 1);
+  const n = days.length;
+  const showLabel = (i) => i === 0 || i === n - 1 || (i + 1) % 5 === 0;
+  return `<div class="daybars" role="img" aria-label="Despesas por dia">${days.map((d, i) => {
+    const h = d.total > 0 ? Math.max(2, (d.total / max) * 100) : 0;
+    return `<div class="daybar ${d.dia === highlight ? 'is-current' : ''}" title="${esc(d.dia.slice(8))}: ${fmtMoney(d.total)}">
+      <div class="daybar-track">${h ? `<div class="daybar-fill" data-h="${h.toFixed(1)}"></div>` : ''}</div>
+      <span class="daybar-label">${showLabel(i) ? Number(d.dia.slice(8)) : ''}</span></div>`;
   }).join('')}</div>`;
 }
 
 // Barra empilhada (divisão por uso)
 const SEG = { Comum: 's0', Higor: 's1', 'Ângela': 's2' };
 const ORDER = ['Comum', 'Higor', 'Ângela'];
-export function stacked(input) {
+export function stacked(input, { href } = {}) {
   const parts = [...input].sort((a, b) => (ORDER.indexOf(a.label) + 99 * (ORDER.indexOf(a.label) < 0)) - (ORDER.indexOf(b.label) + 99 * (ORDER.indexOf(b.label) < 0)));
   const total = parts.reduce((s, p) => s + p.valor, 0) || 1;
   return `<div class="stacked" role="img" aria-label="Divisão por uso">${parts.map((p, i) =>
     `<div class="stacked-seg ${SEG[p.label] || `s${i}`}" data-w="${((p.valor / total) * 100).toFixed(1)}"></div>`).join('')}</div>
-    <ul class="legend">${parts.map((p, i) => `<li><span class="dot ${SEG[p.label] || `s${i}`}"></span>${esc(p.label)}<strong>${fmtMoney(p.valor)}</strong><em>${fmtPct(p.valor / total)}</em></li>`).join('')}</ul>`;
+    <ul class="legend">${parts.map((p, i) => {
+      const inner = `<span class="dot ${SEG[p.label] || `s${i}`}"></span>${esc(p.label)}<strong>${fmtMoney(p.valor)}</strong><em>${fmtPct(p.valor / total)}</em>`;
+      return `<li>${href ? `<a class="legend-link" href="${href(p)}">${inner}</a>` : inner}</li>`;
+    }).join('')}</ul>`;
 }
 
 // Aplica larguras/alturas via CSSOM (permitido pela CSP sem 'unsafe-inline').

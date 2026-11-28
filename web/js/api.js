@@ -5,7 +5,6 @@
 // O front-end nunca decide acesso: no modo live, quem autoriza é a API.
 
 import { CONFIG } from './config.js';
-import * as mock from './mock-data.js';
 
 const SESSION_KEY = 'md_session';
 const DEMO = CONFIG.MODE === 'demo';
@@ -42,7 +41,7 @@ async function request(action, params = {}) {
 
 // ---------- Dataset ----------
 
-function demoDataset() {
+function demoDataset(mock) {
   const nome = (id) => mock.ACCOUNTS.find((a) => a.id === id)?.nome || id;
   return {
     months: mock.MONTHS,
@@ -59,7 +58,8 @@ function demoDataset() {
 async function load() {
   if (dataset) return dataset;
   if (!loading) {
-    loading = (DEMO ? Promise.resolve(demoDataset()) : request('data.snapshot'))
+    // Os dados fictícios só são baixados no modo demonstração.
+    loading = (DEMO ? import('./mock-data.js').then(demoDataset) : request('data.snapshot'))
       .then((d) => { dataset = d; return d; })
       .finally(() => { loading = null; });
   }
@@ -134,6 +134,47 @@ function rankAccounts(d) {
       || x.nome.localeCompare(y.nome, 'pt-BR'));
 }
 
+// ---------- Lançamentos com filtros (drill-down dos números) ----------
+
+const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Filtros: month, uso, tipo, cat, conta, dia, q (texto). Retorna do mais recente para o mais antigo. */
+function transactions(d, f = {}) {
+  const q = norm(f.q);
+  return d.tx
+    .filter((t) => (!f.month || t.d.startsWith(f.month))
+      && (!f.dia || t.d === f.dia)
+      && (!f.tipo || t.t === f.tipo)
+      && (!f.cat || t.c === f.cat)
+      && (!f.conta || t.a === f.conta)
+      && byUso(f.uso)(t)
+      && (!q || norm(`${t.s} ${t.c} ${t.a}`).includes(q)))
+    .sort((a, b) => b.d.localeCompare(a.d) || a.v - b.v);
+}
+
+const daysInMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+
+/** Despesas do mês dia a dia, com acumulado corrido. */
+function daily(d, month, uso, today) {
+  const n = daysInMonth(month);
+  const days = Array.from({ length: n }, (_, i) => {
+    const dia = `${month}-${String(i + 1).padStart(2, '0')}`;
+    return { dia, total: 0, itens: [] };
+  });
+  d.tx.filter((t) => t.t === 'Despesa' && t.d.startsWith(month)).filter(byUso(uso)).forEach((t) => {
+    const day = days[Number(t.d.slice(8, 10)) - 1];
+    if (day) { day.total -= t.v; day.itens.push(t); }
+  });
+  let acc = 0;
+  days.forEach((day) => { acc += day.total; day.acumulado = acc; day.itens.sort((a, b) => a.v - b.v); });
+  const total = acc;
+  // Dias corridos: mês atual conta até hoje; meses passados contam inteiros.
+  const ym = (today || '').slice(0, 7);
+  const corridos = month === ym ? Number(today.slice(8, 10)) : month < ym ? n : 0;
+  const maior = days.reduce((m, x) => (x.total > (m?.total || 0) ? x : m), null);
+  return { days, total, corridos, media: corridos ? total / corridos : null, maior };
+}
+
 function usoSplit(d, month) {
   const out = { Comum: 0, Higor: 0, 'Ângela': 0 };
   d.tx.filter((t) => t.t === 'Despesa').filter(inMonth(month)).forEach((t) => { out[t.u] = (out[t.u] || 0) - t.v; });
@@ -187,6 +228,8 @@ export const api = {
   async usoSplit(month) { return usoSplit(await load(), month); },
   async categoryDetail(cat, month, uso) { return categoryDetail(await load(), cat, month, uso); },
   async accounts() { return rankAccounts(await load()); },
+  async transactions(filters) { return transactions(await load(), filters); },
+  async daily(month, uso, today) { return daily(await load(), month, uso, today); },
   async investments() { return (await load()).investments; },
   async forecast() { return (await load()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },

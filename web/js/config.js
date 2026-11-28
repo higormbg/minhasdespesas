@@ -4,6 +4,10 @@
 
 export const CONFIG = Object.freeze({
   APP_NAME: 'Minhas Despesas',
+  // A cada publicação: suba VERSION aqui e em sw.js, e registre no CHANGELOG.md.
+  VERSION: '1.2.0',
+  RELEASE_DATE: '2026-11-27',
+  AUTHOR: 'Higor Gomes',
 
   // 'demo' usa dados fictícios (js/mock-data.js).
   // 'live' usa a API do Apps Script e exige GOOGLE_CLIENT_ID e API_URL.
