@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.9 · 28/11/2026
+
+- Previsto: texto do patrimônio projetado atualizado (já inclui os dados dos dois).
+- Documentação: fluxograma do sistema e organograma do projeto em `docs/arquitetura.md`.
+
 ## API 1.9.9 · 28/11/2026
 
 - Aplicações com saldo zero (resgatadas por inteiro) deixam de aparecer na carteira; a linha

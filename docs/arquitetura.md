@@ -1,5 +1,66 @@
 # Arquitetura
 
+## Fluxograma do sistema
+
+```mermaid
+flowchart TD
+  subgraph Fontes
+    B[Bancos e cartões<br/>extratos, faturas, prints]
+  end
+  subgraph Drive[Google Drive privado]
+    E[01 - Entrada]
+    P[02 - Processados/AAAA-MM]
+    K[03 - Backups]
+  end
+  subgraph IA[Processamento]
+    C[Claude<br/>carga, categorização,<br/>conferência, insights]
+  end
+  subgraph Google[Google privado]
+    S[(Planilha<br/>Lançamentos, Contas, Previsto,<br/>Investimentos, Parametros,<br/>Insights, Auditoria)]
+    A[API Apps Script<br/>login, lista de acesso,<br/>snapshot com cache]
+    R[Arquivador Apps Script<br/>arquiva, backup, lembretes]
+  end
+  subgraph GitHub[GitHub público]
+    G[Repositório<br/>web/ e api/]
+    W[Actions]
+    PG[GitHub Pages<br/>PWA sem dados]
+  end
+  U[iPhones<br/>login Google + Face ID]
+
+  B -->|exportação manual| E
+  E -->|lê arquivos| C
+  C -->|grava + Auditoria + versão| S
+  R -->|move os processados| P
+  R -->|backup dia 1| K
+  S --> R
+  A <-->|lê / grava| S
+  U -->|POST + sessão| A
+  U -->|abre o app| PG
+  G --> W
+  W -->|publica web/| PG
+  W -->|clasp: nova versão| A
+  W -->|clasp| R
+```
+
+Ações que o app grava (todas validadas na API e registradas na Auditoria): lançamento manual
+(`tx.create`) e "Paguei" (`pay.mark`). Todo o resto chega pela carga dos extratos.
+
+## Organograma do projeto
+
+```mermaid
+flowchart TD
+  M[Mantenedor<br/>dono das contas Google e GitHub,<br/>aprova mudanças, envia extratos]
+  U2[Usuária<br/>usa o app, envia extratos,<br/>revisa categorias]
+  C[Claude<br/>operação de dados e desenvolvimento]
+  M --> C
+  U2 --> C
+  C --> D1[Dados<br/>cargas, conciliação, Previsto,<br/>Investimentos, insights]
+  C --> D2[Desenvolvimento<br/>app, API, documentação, deploy]
+  M --> I[Infraestrutura<br/>Google: planilha, Apps Script, Drive<br/>GitHub: repositório, Pages, Actions, segredos]
+```
+
+## Visão em camadas
+
 ```
 Bancos, Organizze, pesquisa web
             │ arquivos (Drive / 01 - Entrada)
@@ -30,3 +91,5 @@ Bancos, Organizze, pesquisa web
 - **Contas a pagar** calculadas no aparelho: Previsto (com dia e conta) fora do cartão + faturas pelo dia de vencimento da conta, cruzados com a aba Pagamentos.
 - **Bloqueio com Face ID**: WebAuthn com o autenticador do aparelho; trava local, a proteção dos dados continua no login + API.
 - **Camada `api.js`**: as telas não sabem se os dados são fictícios ou reais; trocar `MODE` de `demo` para `live` não muda nenhuma tela.
+- **Análise calculada no aparelho** (`web/js/analise.js`): mês típico por mediana, margem de segurança, cenários de desemprego, independência financeira, meta de aporte e alugar x comprar. Parâmetros pessoais (datas, INSS, metas) ficam só na planilha e chegam pela API em `perfil`.
+- **Deploy automático**: push em `main` publica `web/` no Pages e, quando muda `api/` ou `tools/arquivador/`, envia o Apps Script por clasp (nova versão da mesma implantação, mesma URL).
