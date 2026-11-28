@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## Arquivador · 28/11/2026
+
+- Resumo mensal por e-mail no dia 1 (substitui o lembrete simples): o mês que fechou, aporte x meta,
+  maiores gastos contra a média, contas do mês seguinte, patrimônio, insights e checklist dos extratos.
+- Parametros › "Enviar resumo agora" = Sim: envia o resumo do mês corrente na próxima hora (teste).
+- Documentação pública sem exemplos com valores ou datas pessoais; a documentação completa fica só no Drive.
+
 ## 1.9.9 · 28/11/2026
 
 - Previsto: texto do patrimônio projetado atualizado (já inclui os dados dos dois).
@@ -28,7 +35,7 @@ A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 ## 1.9.6 · 28/11/2026
 
 - Análise › **Meta de aporte**: quanto investir por mês e até quanto gastar para parar numa idade
-  do Higor (alvo na aba Parametros, padrão 50), mantendo o mesmo padrão de vida antes e depois,
+  do titular (alvo na aba Parametros, padrão 50), mantendo o mesmo padrão de vida antes e depois,
   com o INSS como ponte. Compara com o aporte real dos últimos 3 meses e mostra as opções 5 anos
   antes e depois. Bens (carro, moto) aparecem à parte, fora da conta (API 1.9.6).
 
@@ -74,7 +81,7 @@ A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
     isoladas (carro, imposto da venda do imóvel, viagem grande) não distorcerem a conta.
   - **Margem de segurança:** reserva que dá para usar em até 30 dias (contas + aplicações com
     resgate até D+30 − faturas) em meses de custo essencial, com marcas em 6 e 12 meses.
-  - **E se perder o emprego?** Três cenários (Higor, Ângela, os dois): renda de quem continua,
+  - **E se perder o emprego?** Três cenários (cada pessoa e os dois): renda de quem continua,
     seguro-desemprego (tabela 2026) e FGTS de quem saiu; quanto tempo a reserva aguenta no padrão
     de hoje e só no essencial.
   - **Pra onde vai o dinheiro:** essencial x opcional, categorias do mês típico e comparação com
@@ -86,7 +93,7 @@ A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
 ## 1.8.9 · 28/11/2026
 
-- Modo privacidade: os valores escritos dentro dos **insights** (ex.: "R$ 8,5 mil em parcelas")
+- Modo privacidade: os valores escritos dentro dos **insights** (ex.: "R$ X mil em parcelas")
   e o saldo em moeda estrangeira das contas também ficam mascarados.
 
 ## 1.8.8 · 28/11/2026
@@ -105,8 +112,8 @@ A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 ## 1.8.7 · 28/11/2026
 
 - Previsto: salário, adiantamento e 13º que caem em **sábado ou domingo** aparecem na **sexta
-  anterior**, como a empresa paga, com a nota "antecipado". Ex.: o adiantamento de 15/05/2027
-  (sábado) aparece em 14/05; o salário da Ângela de 05/12/2026 (sábado) aparece em 04/12.
+  anterior**, como a empresa paga, com a nota "antecipado". Ex.: um pagamento que cai num sábado
+  aparece na sexta anterior.
 
 ## 1.8.6 · 28/11/2026
 

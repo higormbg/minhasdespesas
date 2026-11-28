@@ -55,4 +55,4 @@ Sem build e sem dependências de terceiros em tempo de execução.
 ## Roadmap
 
 - **Feito:** categorias e uso, filtros, reembolsos, previsto de 12 meses, conferência de saldo, contas a pagar, lançamento manual, Face ID, liquidez, análise de saúde financeira e aposentadoria, deploy automático, backup mensal.
-- **Próximos:** orçamento por categoria com acompanhamento da meta de aporte, pacote do IR, resumo mensal por e-mail.
+- **Próximos:** orçamento por categoria com acompanhamento da meta de aporte, pacote do IR.
