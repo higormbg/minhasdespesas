@@ -187,10 +187,29 @@ function audit_(email, acao, aba, linha, anterior, novo) {
 
 // ---------- Snapshot (uma chamada por abertura do app) ----------
 
-/** Versão dos dados: célula Parametros!E9, incrementada pelo Claude a cada carga. Muda a chave do cache. */
+/**
+ * Versão dos dados = Parametros!E9 (o Claude incrementa a cada carga) + E10 (edições
+ * manuais, contadas pelo gatilho marcarEdicaoManual). Muda a chave do cache e avisa o app.
+ */
 function dataVersion_() {
-  var v = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Parametros').getRange('E9').getValue();
-  return String(v || '0');
+  var v = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Parametros').getRange('E9:E10').getValues();
+  return String(v[0][0] || '0') + '.' + String(v[1][0] || '0');
+}
+
+/**
+ * Lançamentos em formato compacto: dicionários para os campos repetidos e uma lista por
+ * linha [data, descrição, valor, tipo, categoria, conta, uso] (índices nos dicionários).
+ * Cerca de metade do tamanho do formato com chaves.
+ */
+function compactTx_(list) {
+  var dict = { t: [], c: [], a: [], u: [] };
+  var idx = { t: {}, c: {}, a: {}, u: {} };
+  function id(k, v) {
+    if (!(v in idx[k])) { idx[k][v] = dict[k].length; dict[k].push(v); }
+    return idx[k][v];
+  }
+  var rows = list.map(function (t) { return [t.d, t.s, t.v, id('t', t.t), id('c', t.c), id('a', t.a), id('u', t.u)]; });
+  return { f: 2, dict: dict, rows: rows };
 }
 
 function buildSnapshot_() {
@@ -202,7 +221,8 @@ function buildSnapshot_() {
         t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum' };
     });
   return {
-    months: m.months, current: m.current, tx: tx,
+    version: dataVersion_(), geradoEm: new Date().toISOString(),
+    months: m.months, current: m.current, tx: compactTx_(tx),
     accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
   };
@@ -229,6 +249,12 @@ function cachedJson_(key, ttlSeconds, builder) {
   return obj;
 }
 
-function handleSnapshot_() {
-  return cachedJson_('snap:' + dataVersion_(), 21600, buildSnapshot_);
+/**
+ * Snapshot completo, com cache no servidor. Se o app mandar a versão que já tem
+ * (params.since) e nada mudou, responde só { unchanged: true }: resposta mínima.
+ */
+function handleSnapshot_(params) {
+  var v = dataVersion_();
+  if (params && params.since && String(params.since) === v) return { unchanged: true, version: v };
+  return cachedJson_('snap2:' + v, 21600, buildSnapshot_);
 }

@@ -38,6 +38,20 @@ Para **toda** requisição, nesta ordem:
 5. Toda escrita é registrada na aba **Auditoria** com o e-mail já verificado, usando `LockService` para evitar concorrência.
 6. Limite simples de requisições por usuário (`CacheService`).
 
+## Dados no aparelho
+
+Desde a versão 1.3.0 o app guarda o último snapshot no **IndexedDB** do próprio site, para abrir
+na hora. Regras:
+
+- Só é usado com sessão válida (a validade é lida do token; quem autoriza continua sendo a API).
+- É apagado no **Sair**, quando a sessão expira (14 dias) e quando a API responde que a sessão
+  foi revogada ou o e-mail perdeu acesso. Revogar sessões (`revokeAllSessions`) apaga o cache
+  na próxima vez que o app abrir com internet.
+- Fica isolado na origem do site e protegido pela criptografia e pelo código do aparelho.
+- O service worker continua sem guardar nenhuma resposta da API.
+- **Modo privacidade** (olho no topo): os valores em dinheiro são mascarados na geração da tela,
+  então nem chegam ao HTML. A escolha fica salva no aparelho.
+
 ## Segredos e configuração (Script Properties do Apps Script)
 
 | Chave | Conteúdo |
@@ -51,7 +65,7 @@ Para **toda** requisição, nesta ordem:
 ## Rotação e incidentes
 
 - **Rotina:** trocar `SESSION_SECRET` uma vez por ano.
-- **Celular perdido, suspeita de acesso, ou retirar alguém:** trocar `SESSION_SECRET` (ou incrementar `SESSION_VERSION`), ajustar `ALLOWED_EMAILS` se for o caso, e encerrar as sessões do Google na conta afetada (Conta Google > Segurança > Seus dispositivos).
+- **Celular perdido, suspeita de acesso, ou retirar alguém:** trocar `SESSION_SECRET` (ou incrementar `SESSION_VERSION`), ajustar `ALLOWED_EMAILS` se for o caso, e encerrar as sessões do Google na conta afetada (Conta Google > Segurança > Seus dispositivos). Lembre que o aparelho pode ter uma cópia dos dados até abrir o app com internet ou a sessão expirar; para um celular perdido, apague-o remotamente pelo Buscar iPhone.
 
 ## Configurações recomendadas do repositório
 

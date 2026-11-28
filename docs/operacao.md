@@ -26,3 +26,12 @@
 - Trocar `SESSION_SECRET` uma vez por ano.
 - Celular perdido: trocar `SESSION_SECRET` (ou incrementar `SESSION_VERSION`) e encerrar sessões do Google na conta afetada.
 - Nunca subir arquivos de banco para o GitHub. O `.gitignore` bloqueia os formatos comuns.
+
+## Atualizar a API (Apps Script)
+
+1. Abra o projeto da API no editor do Apps Script.
+2. Substitua o conteúdo dos arquivos alterados pelo da pasta `api/` do repositório.
+3. **Implantar › Gerenciar implantações › lápis › Versão: Nova versão › Implantar.**
+   Editar a implantação existente mantém a mesma URL (não crie uma implantação nova).
+4. Se a versão trouxer gatilhos novos, rode `instalarGatilhos` uma vez no editor.
+

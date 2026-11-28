@@ -369,3 +369,16 @@ a.vbar:active { background: var(--surface-2); }
 .lead.lead-link { color: var(--muted); }
 .day-right { display: grid; gap: 2px; justify-items: end; text-align: right; }
 .day-right .sub { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- 1.3.0: privacidade e sincronização ---------- */
+.topbar { overflow: hidden; }
+.topbar-actions { display: flex; align-items: center; gap: 2px; justify-self: end; }
+.eye[aria-pressed="true"] { color: var(--accent); }
+/* Linha fina animada no topo enquanto confere dados novos em segundo plano */
+.topbar::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 28%;
+  background: var(--accent); opacity: 0; transform: translateX(-100%); pointer-events: none;
+}
+body.is-syncing .topbar::after { opacity: .9; animation: sync 1.1s ease-in-out infinite; }
+@keyframes sync { to { transform: translateX(360%); } }
+@media (prefers-reduced-motion: reduce) { body.is-syncing .topbar::after { animation: none; transform: none; width: 100%; opacity: .5; } }

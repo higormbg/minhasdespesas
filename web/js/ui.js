@@ -11,9 +11,14 @@ const MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set'
 const MONTHS_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const fmtMoney = (v) => (v == null ? '—' : money.format(v));
-export const fmtMoneyShort = (v) => (v == null ? '—' : moneyShort.format(v));
-export const fmtCompact = (v) => (v == null ? '—' : compact.format(v));
+// Modo privacidade (olho fechado): valores em dinheiro viram máscara, já na geração do HTML,
+// então os números nem chegam à tela. Percentuais, datas e quantidades continuam visíveis.
+let hidden = false;
+export const setHidden = (v) => { hidden = Boolean(v); };
+const MASK = 'R$ •••••';
+export const fmtMoney = (v) => (v == null ? '—' : hidden ? MASK : money.format(v));
+export const fmtMoneyShort = (v) => (v == null ? '—' : hidden ? MASK : moneyShort.format(v));
+export const fmtCompact = (v) => (v == null ? '—' : hidden ? '•••' : compact.format(v));
 export const fmtPct = (v) => (v == null ? '—' : pct.format(v));
 export const fmtMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_FULL[m - 1]} ${y}`; };
 export const fmtMonthShort = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_PT[m - 1]}/${String(y).slice(2)}`; };
@@ -39,6 +44,8 @@ export const ICONS = {
   right: '<path d="M9 5l7 7-7 7"/>',
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.8 17.8 0 0 1-3.2 4.1"/><path d="M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
 };
 export const icon = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 

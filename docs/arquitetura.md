@@ -19,7 +19,10 @@ Bancos, Organizze, pesquisa web
 
 - **Front-end sem build e sem dependências em tempo de execução**: menos superfície de ataque e manutenção simples.
 - **CSP em meta tag**: o GitHub Pages não permite headers. Sem `unsafe-inline`; dimensões dos gráficos aplicadas via CSSOM.
-- **Service worker só com o casco do app**: respostas da API nunca são cacheadas.
+- **Service worker só com o casco do app**: respostas da API nunca passam por ele. O casco abre do cache e se atualiza em segundo plano.
+- **Snapshot guardado no aparelho (IndexedDB)**: o app abre com os dados da última vez e pergunta à API, com a versão que tem, se algo mudou. Sem mudança, a resposta é mínima (`unchanged`). Detalhes de segurança em `SECURITY.md`.
+- **Versão dos dados** = `Parametros!E9` (carga do Claude) + `E10` (edições manuais, contadas por gatilho `onEdit`). Muda a chave do cache do servidor e avisa o app.
+- **Lançamentos compactos no snapshot**: dicionários para tipo, categoria, conta e uso; cada linha vira uma lista. Cerca de metade do tamanho.
 - **POST `text/plain`**: evita preflight de CORS, que o Apps Script não trata.
 - **Sessão própria assinada**: o ID token do Google é validado uma vez no login; depois, sessão HMAC de 14 dias, revalidando a lista de acesso a cada chamada.
 - **Planilha só na conta do mantenedor**: a outra usuária acessa os dados pelo app e só compartilha a pasta de Entrada.

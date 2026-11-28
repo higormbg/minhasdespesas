@@ -1,16 +1,23 @@
 // Camada de dados. As telas só falam com este módulo.
-// Estratégia de performance: o app busca um "snapshot" completo UMA vez (modo live)
-// e todos os cálculos de mês, filtro e categoria acontecem localmente, em memória.
-// Nada financeiro é gravado no aparelho: o snapshot vive só enquanto o app está aberto.
-// O front-end nunca decide acesso: no modo live, quem autoriza é a API.
+// Performance: o app abre com o último snapshot guardado no aparelho (IndexedDB) e, em
+// segundo plano, pergunta à API se a versão mudou; só baixa tudo de novo quando mudou.
+// Todos os cálculos de mês, filtro e categoria acontecem localmente, em memória.
+// Cache local: só é usado com sessão válida e é apagado no logout, quando a sessão expira
+// ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
+// pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
 import { CONFIG } from './config.js';
 
 const SESSION_KEY = 'md_session';
+const CACHE_KEY = 'snapshot';
 const DEMO = CONFIG.MODE === 'demo';
 let demoLogged = false;
 let dataset = null;
 let loading = null;
+let refreshing = null;
+const meta = { savedAt: null, checkedAt: null, version: null, syncing: false };
+const listeners = new Set();
+const emit = (type) => listeners.forEach((fn) => { try { fn(type); } catch { /* tela trata */ } });
 
 function storageGet(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -18,6 +25,54 @@ function storageGet(key) {
 function storageSet(key, value) {
   try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* sem storage */ }
 }
+
+// ---------- IndexedDB mínimo (chave/valor) ----------
+
+const idb = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((resolve, reject) => {
+    const r = indexedDB.open('minhas-despesas', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  }));
+  const run = async (mode, fn) => {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction('kv', mode);
+      const req = fn(t.objectStore('kv'));
+      t.oncomplete = () => resolve(req.result);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error);
+    });
+  };
+  return {
+    get: (k) => run('readonly', (st) => st.get(k)).catch(() => null),
+    set: (k, v) => run('readwrite', (st) => st.put(v, k)).catch(() => null),
+    del: (k) => run('readwrite', (st) => st.delete(k)).catch(() => null),
+  };
+})();
+
+// ---------- Sessão ----------
+
+/** Validade da sessão lida do próprio token (só para não usar cache vencido; quem valida é a API). */
+function sessionExpMs() {
+  const tok = storageGet(SESSION_KEY);
+  if (!tok) return 0;
+  try {
+    const payload = JSON.parse(atob(tok.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
+    return Number(payload.exp) * 1000 || 0;
+  } catch { return 0; }
+}
+const sessionValid = () => sessionExpMs() > Date.now();
+
+/** Apaga tudo que é do usuário no aparelho: sessão e dados guardados. */
+function clearLocal() {
+  storageSet(SESSION_KEY, null);
+  dataset = null;
+  return idb.del(CACHE_KEY);
+}
+if (!DEMO && storageGet(SESSION_KEY) && !sessionValid()) clearLocal();
 
 async function request(action, params = {}) {
   if (!CONFIG.API_URL) throw new Error('API_URL não configurada.');
@@ -31,7 +86,7 @@ async function request(action, params = {}) {
   });
   const data = await res.json();
   if (!data.ok) {
-    if (data.error === 'UNAUTHENTICATED' || data.error === 'FORBIDDEN') storageSet(SESSION_KEY, null);
+    if (data.error === 'UNAUTHENTICATED' || data.error === 'FORBIDDEN') clearLocal();
     const err = new Error(data.message || data.error || 'Erro na API');
     err.code = data.error;
     throw err;
@@ -55,11 +110,65 @@ function demoDataset(mock) {
   };
 }
 
+/** A API manda os lançamentos compactados (dicionários + listas); aqui viram objetos. */
+function expand(raw) {
+  const d = { ...raw };
+  if (raw.tx && !Array.isArray(raw.tx) && raw.tx.rows) {
+    const { dict, rows } = raw.tx;
+    d.tx = rows.map((r) => ({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]] }));
+  }
+  return d;
+}
+
+async function saveRaw(raw) {
+  meta.savedAt = meta.checkedAt = Date.now();
+  meta.version = raw.version || null;
+  if (!DEMO) await idb.set(CACHE_KEY, { raw, savedAt: meta.savedAt, checkedAt: meta.checkedAt });
+}
+
+async function fetchFull() {
+  const raw = await request('data.snapshot');
+  await saveRaw(raw);
+  return expand(raw);
+}
+
+/** Confere a versão na API em segundo plano. Emite 'data' quando chegou algo novo. */
+function refresh(since) {
+  if (refreshing) return refreshing;
+  meta.syncing = true;
+  emit('sync');
+  refreshing = request('data.snapshot', since ? { since } : {})
+    .then(async (res) => {
+      if (res && res.unchanged) {
+        meta.checkedAt = Date.now();
+        const cached = await idb.get(CACHE_KEY);
+        if (cached) idb.set(CACHE_KEY, { ...cached, checkedAt: meta.checkedAt });
+        return 'fresh';
+      }
+      await saveRaw(res);
+      dataset = expand(res);
+      return 'data';
+    })
+    .catch((e) => (e.code === 'UNAUTHENTICATED' || e.code === 'FORBIDDEN' ? 'auth' : 'offline'))
+    .then((type) => { meta.syncing = false; emit(type); return type; })
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
 async function load() {
   if (dataset) return dataset;
   if (!loading) {
-    // Os dados fictícios só são baixados no modo demonstração.
-    loading = (DEMO ? import('./mock-data.js').then(demoDataset) : request('data.snapshot'))
+    loading = (async () => {
+      // Os dados fictícios só são baixados no modo demonstração.
+      if (DEMO) return demoDataset(await import('./mock-data.js'));
+      const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
+      if (cached && cached.raw) {
+        Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
+        setTimeout(() => refresh(meta.version), 0);
+        return expand(cached.raw);
+      }
+      return fetchFull();
+    })()
       .then((d) => { dataset = d; return d; })
       .finally(() => { loading = null; });
   }
@@ -202,8 +311,11 @@ function categoryDetail(d, categoria, month, uso) {
 export const api = {
   mode: CONFIG.MODE,
 
-  isAuthenticated() { return DEMO ? demoLogged : Boolean(storageGet(SESSION_KEY)); },
+  isAuthenticated() { return DEMO ? demoLogged : sessionValid(); },
   isLoaded() { return Boolean(dataset); },
+  /** Avisos: 'sync' (conferindo), 'fresh' (nada mudou), 'data' (chegou dado novo), 'offline', 'auth' (sessão caiu). */
+  onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  status() { return { ...meta }; },
 
   async loginDemo() { demoLogged = true; return { user: 'Demonstração' }; },
 
@@ -217,10 +329,16 @@ export const api = {
     dataset = null;
     if (DEMO) { demoLogged = false; return; }
     try { await request('auth.logout'); } catch { /* ignora */ }
-    storageSet(SESSION_KEY, null);
+    await clearLocal();
   },
 
-  async reload() { dataset = null; return load(); },
+  /** Força baixar tudo de novo (botão "Atualizar dados"). */
+  async reload() {
+    if (DEMO) { dataset = null; return load(); }
+    dataset = await fetchFull();
+    emit('data');
+    return dataset;
+  },
 
   async months() { const d = await load(); return { months: d.months, current: d.current }; },
   async summary(month, uso) { return summary(await load(), month, uso); },

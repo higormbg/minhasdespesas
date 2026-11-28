@@ -44,3 +44,30 @@ function installWarmTrigger() {
   warmCache();
   Logger.log('Gatilho criado: warmCache a cada 30 minutos. Cache aquecido agora.');
 }
+
+/**
+ * Gatilho de edição da planilha: soma 1 em Parametros!E10 a cada edição feita à mão.
+ * Assim o app percebe a mudança mesmo sem uma carga nova do Claude.
+ * (Gravações feitas por API não disparam este gatilho.)
+ */
+function marcarEdicaoManual(e) {
+  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Parametros');
+  if (e && e.range && e.range.getSheet().getName() === 'Parametros' && e.range.getA1Notation() === 'E10') return;
+  var cel = sh.getRange('E10');
+  cel.setValue(Number(cel.getValue() || 0) + 1);
+}
+
+/** Rodar uma vez no editor: cria o gatilho de edição da planilha. */
+function installEditTrigger() {
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return t.getHandlerFunction() === 'marcarEdicaoManual'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('marcarEdicaoManual').forSpreadsheet(prop_('SPREADSHEET_ID')).onEdit().create();
+  Logger.log('Gatilho criado: edições manuais na planilha passam a atualizar o app.');
+}
+
+/** Atalho: instala os dois gatilhos (cache a cada 30 min e edição manual). */
+function instalarGatilhos() {
+  installWarmTrigger();
+  installEditTrigger();
+}
