@@ -999,6 +999,21 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       location.reload();
     }
   });
+  // Rede de segurança: se a tela está com código de uma versão e o service worker já é de
+  // outra, recarrega uma vez (antes era preciso fechar e abrir o app).
+  navigator.serviceWorker.addEventListener('message', (ev) => {
+    const v = ev.data && ev.data.version;
+    if (!v || v === `md-${CONFIG.VERSION}`) return;
+    const chave = `md_ver_reload_${v}`;
+    try { if (sessionStorage.getItem(chave)) return; sessionStorage.setItem(chave, '1'); } catch { return; }
+    location.reload();
+  });
+  const perguntarVersao = () => {
+    const sw = navigator.serviceWorker.controller;
+    if (sw) sw.postMessage('version');
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', perguntarVersao);
+  perguntarVersao();
   navigator.serviceWorker.register('./sw.js').then((reg) => {
     // No iPhone o app fica em segundo plano e não recarrega: procura versão nova ao voltar para ele.
     document.addEventListener('visibilitychange', () => {
