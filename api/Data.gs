@@ -212,7 +212,8 @@ function compactTx_(list) {
   return { f: 2, dict: dict, rows: rows };
 }
 
-function buildSnapshot_() {
+/** fmt 2 = lançamentos compactos (app 1.3.0+). Sem fmt = formato antigo, para apps em cache. */
+function buildSnapshot_(fmt) {
   var m = handleMonths_();
   var tx = lancamentos_()
     .filter(function (r) { return r['Tipo'] === 'Receita' || r['Tipo'] === 'Despesa'; })
@@ -222,7 +223,7 @@ function buildSnapshot_() {
     });
   return {
     version: dataVersion_(), geradoEm: new Date().toISOString(),
-    months: m.months, current: m.current, tx: compactTx_(tx),
+    months: m.months, current: m.current, tx: fmt === 2 ? compactTx_(tx) : tx,
     accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
   };
@@ -256,5 +257,6 @@ function cachedJson_(key, ttlSeconds, builder) {
 function handleSnapshot_(params) {
   var v = dataVersion_();
   if (params && params.since && String(params.since) === v) return { unchanged: true, version: v };
-  return cachedJson_('snap2:' + v, 21600, buildSnapshot_);
+  var fmt = params && Number(params.fmt) === 2 ? 2 : 1;
+  return cachedJson_('snap' + fmt + ':' + v, 21600, function () { return buildSnapshot_(fmt); });
 }

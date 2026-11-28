@@ -126,8 +126,12 @@ async function saveRaw(raw) {
   if (!DEMO) await idb.set(CACHE_KEY, { raw, savedAt: meta.savedAt, checkedAt: meta.checkedAt });
 }
 
+// Formato que este app entende. A API só manda o formato compacto para quem pede,
+// então versões antigas do app em cache no celular continuam funcionando.
+const FMT = 2;
+
 async function fetchFull() {
-  const raw = await request('data.snapshot');
+  const raw = await request('data.snapshot', { fmt: FMT });
   await saveRaw(raw);
   return expand(raw);
 }
@@ -137,7 +141,7 @@ function refresh(since) {
   if (refreshing) return refreshing;
   meta.syncing = true;
   emit('sync');
-  refreshing = request('data.snapshot', since ? { since } : {})
+  refreshing = request('data.snapshot', since ? { since, fmt: FMT } : { fmt: FMT })
     .then(async (res) => {
       if (res && res.unchanged) {
         meta.checkedAt = Date.now();

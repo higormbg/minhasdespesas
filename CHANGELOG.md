@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.3.1 · 27/11/2026
+
+- Corrige "d.tx.filter is not a function": um app 1.2.0 ainda em cache no celular recebia o
+  formato novo da API. Agora o app pede o formato compacto (`fmt: 2`) e a API só o envia para
+  quem pede; sem o parâmetro, responde no formato antigo.
+- Tela de erro com botão "Tentar de novo".
+- Documentada a ordem segura de publicação (app antes da API).
+
 ## 1.3.0 · 27/11/2026
 
 - **Modo privacidade**: olho no topo de todas as telas. Fechado, os valores em dinheiro viram

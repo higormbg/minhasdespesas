@@ -459,7 +459,8 @@ async function route({ keepScroll = false } = {}) {
     if (!keepScroll) window.scrollTo(0, 0);
   } catch (e) {
     if (e.code === 'UNAUTHENTICATED') return viewLogin();
-    mount(card('Algo deu errado', `<p class="muted">${esc(e.message)}</p>`));
+    mount(card('Algo deu errado', `<p class="muted">${esc(e.message)}</p>
+      <button class="btn btn-primary btn-retry" data-action="reload">Tentar de novo</button>`));
   }
 }
 
