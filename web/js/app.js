@@ -94,6 +94,7 @@ function skeleton() {
 
 function viewLogin() {
   document.body.classList.add('is-login');
+  toggleFab(false);
   $topbar.innerHTML = '';
   $tabbar.innerHTML = '';
   $view.innerHTML = `
@@ -112,6 +113,7 @@ function viewLogin() {
 
 function viewLock() {
   document.body.classList.add('is-login');
+  toggleFab(false);
   $topbar.innerHTML = '';
   $tabbar.innerHTML = '';
   $view.innerHTML = `
@@ -430,6 +432,39 @@ function investItem(i) {
   </li>`;
 }
 
+// ---------- Novo lançamento (manual) ----------
+
+/** "1.234,56" / "1234.56" / "35" → número. */
+function parseValor(txt) {
+  const t = String(txt || '').replace(/[^\d,.-]/g, '');
+  const n = t.includes(',') ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+}
+
+const novo = { tipo: 'Despesa', uso: 'Comum' };
+
+async function viewNovo() {
+  renderTopbar({ title: 'Novo lançamento', back: 'history' });
+  const { categorias, contas } = await api.formOptions();
+  const cats = categorias.filter((c) => c.tipo === novo.tipo);
+  const segBtns = (name, opts, cur) => `<div class="seg seg-btn" role="radiogroup">${opts.map((o) => `<button type="button" role="radio" aria-checked="${o === cur}" class="${o === cur ? 'is-active' : ''}" data-action="novo-${name}" data-value="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  mount(`<form class="card form" data-form="novo" novalidate>
+    ${segBtns('tipo', ['Despesa', 'Receita'], novo.tipo)}
+    <label class="field field-valor"><span>Valor</span>
+      <div class="money-input"><em>R$</em><input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" required></div></label>
+    <label class="field"><span>Descrição</span><input name="descricao" maxlength="120" autocomplete="off" placeholder="Ex.: Feira do sábado" required></label>
+    <label class="field"><span>Categoria</span><select name="categoria" required>
+      ${cats.map((c) => `<option>${esc(c.nome)}</option>`).join('')}</select></label>
+    <label class="field"><span>Conta</span><select name="conta" required>
+      ${contas.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
+    <div class="field"><span>Uso</span>${segBtns('uso', USOS.filter((u) => u !== 'Todos'), novo.uso)}</div>
+    <label class="field"><span>Data</span><input type="date" name="data" value="${esc(state.today)}" required></label>
+    <label class="field"><span>Observação <em>(opcional)</em></span><input name="observacao" maxlength="200" autocomplete="off"></label>
+    <button class="btn btn-primary" type="submit">Salvar lançamento</button>
+    <p class="fine">Use para o que não aparece em extrato (dinheiro, por exemplo). Quando o extrato chegar, o Claude junta com o lançamento do banco para não contar duas vezes.</p>
+  </form>`);
+}
+
 async function viewPrevisto() {
   renderTopbar({ title: 'Previsto · 12 meses' });
   const rows = await api.forecast();
@@ -532,6 +567,22 @@ document.addEventListener('click', async (ev) => {
   if (!el) return;
   const action = el.dataset.action;
   if (action === 'login-demo') { await api.loginDemo(); await start(); }
+  if (action === 'novo-tipo' || action === 'novo-uso') {
+    const key = action === 'novo-tipo' ? 'tipo' : 'uso';
+    if (novo[key] === el.dataset.value) return;
+    novo[key] = el.dataset.value;
+    if (key === 'tipo') {
+      // Guarda o que já foi digitado e redesenha (as categorias mudam com o tipo).
+      const f = document.querySelector('[data-form="novo"]');
+      const keep = f ? Object.fromEntries(new FormData(f)) : {};
+      await viewNovo();
+      const g = document.querySelector('[data-form="novo"]');
+      ['valor', 'descricao', 'data', 'observacao', 'conta'].forEach((k) => { if (keep[k] && g.elements[k]) g.elements[k].value = keep[k]; });
+    } else {
+      el.parentElement.querySelectorAll('button').forEach((b) => { const on = b === el; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on)); });
+    }
+    return;
+  }
   if (action === 'unlock') {
     el.disabled = true;
     if (!(await tryUnlock())) { toast('Não foi possível confirmar. Tente de novo.'); if (el.isConnected) el.disabled = false; }
@@ -587,6 +638,34 @@ api.onChange(async (type) => {
   route({ keepScroll: true });
 });
 
+document.addEventListener('submit', async (ev) => {
+  const f = ev.target.closest('[data-form="novo"]');
+  if (!f) return;
+  ev.preventDefault();
+  const dados = Object.fromEntries(new FormData(f));
+  const valor = parseValor(dados.valor);
+  const erro = !(valor > 0) ? 'Informe um valor maior que zero.'
+    : !String(dados.descricao || '').trim() ? 'Informe a descrição.'
+      : !dados.data ? 'Informe a data.' : null;
+  if (erro) { toast(erro); return; }
+  const btn = f.querySelector('[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = 'Salvando…';
+  try {
+    await api.createTx({
+      tipo: novo.tipo, valor, descricao: dados.descricao.trim(), categoria: dados.categoria,
+      conta: dados.conta, uso: novo.uso, data: dados.data, observacao: (dados.observacao || '').trim(),
+    });
+    toast('Lançamento salvo.');
+    const mes = dados.data.slice(0, 7);
+    if (state.months.includes(mes)) state.month = mes;
+    location.hash = lancHref({ mes, dia: dados.data });
+  } catch (e) {
+    toast(e.message || 'Não foi possível salvar.');
+    if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Salvar lançamento'; }
+  }
+});
+
 let buscaTimer = null;
 document.addEventListener('input', (ev) => {
   if (ev.target.dataset.action !== 'busca' || !lancCtx) return;
@@ -613,14 +692,31 @@ async function route({ keepScroll = false } = {}) {
     else if (r === 'gastos' || r === 'relatorios') await viewRelatorios(param);
     else if (r === 'investimentos') await viewInvestimentos();
     else if (r === 'previsto') await viewPrevisto();
+    else if (r === 'novo') await viewNovo();
     else if (r === 'mais') await viewMais(param);
     else await viewHome();
     if (!keepScroll) window.scrollTo(0, 0);
+    toggleFab(['inicio', 'relatorios', 'gastos', 'lancamentos'].includes(r));
   } catch (e) {
     if (e.code === 'UNAUTHENTICATED') return viewLogin();
     mount(card('Algo deu errado', `<p class="muted">${esc(e.message)}</p>
       <button class="btn btn-primary btn-retry" data-action="reload">Tentar de novo</button>`));
   }
+}
+
+function toggleFab(show) {
+  let fab = document.getElementById('fab');
+  if (!show) { if (fab) fab.hidden = true; return; }
+  if (!fab) {
+    fab = document.createElement('a');
+    fab.id = 'fab';
+    fab.className = 'fab';
+    fab.href = '#/novo';
+    fab.setAttribute('aria-label', 'Novo lançamento');
+    fab.innerHTML = icon('plus');
+    document.body.appendChild(fab);
+  }
+  fab.hidden = false;
 }
 
 async function start() {

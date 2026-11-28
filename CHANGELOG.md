@@ -3,6 +3,17 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.6.0 · 28/11/2026
+
+- **Lançamento manual**: botão "+" no Início, Relatórios e Lançamentos abre o formulário
+  (Despesa/Receita, valor, descrição, categoria, conta, uso, data e observação). Categorias
+  filtradas pelo tipo e ordenadas pelas mais usadas; contas do dia a dia primeiro.
+- API `tx.create` (exige a API 1.6.0): valida tudo no servidor (data, tipo, valor, categoria da aba
+  Categorias, conta ativa, uso), neutraliza texto que viraria fórmula, evita gravação duplicada
+  (nonce), limita 20 gravações por minuto, grava com Origem "App (manual) · e-mail · data/hora",
+  sobe a versão dos dados e registra na Auditoria.
+- Snapshot traz a lista de `categorias` (aba Categorias).
+
 ## 1.5.0 · 28/11/2026
 
 - **Novo visual no estilo SAP Fiori (Horizon)**: claro de dia e escuro à noite, conforme o

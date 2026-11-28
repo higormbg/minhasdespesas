@@ -35,6 +35,8 @@ function handlers_() {
   'forecast.list': handleForecast_,
   'reimbursements.list': handleReimbursements_,
   'insights.list': handleInsights_,
+  'meta.categories': handleCategoriesList_,
+  'tx.create': handleTxCreate_,
   };
 }
 

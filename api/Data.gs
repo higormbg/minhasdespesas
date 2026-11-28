@@ -238,6 +238,7 @@ function buildSnapshot_(fmt) {
     months: m.months, current: m.current, tx: fmt === 2 ? compactTx_(tx) : tx,
     accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
+    categorias: handleCategoriesList_(),
   };
 }
 

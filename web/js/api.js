@@ -358,4 +358,38 @@ export const api = {
   async forecast() { return (await load()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },
   async insights() { return (await load()).insights; },
+
+  /** Opções do formulário de lançamento: categorias por tipo e contas (dia a dia primeiro). */
+  async formOptions() {
+    const d = await load();
+    let cats = d.categorias;
+    if (!cats || !cats.length) {
+      const seen = new Map();
+      d.tx.forEach((t) => { if (!seen.has(t.c)) seen.set(t.c, t.t); });
+      cats = [...seen].map(([nome, tipo]) => ({ nome, tipo }));
+    }
+    // Mais usadas nos últimos 90 dias primeiro; o resto em ordem alfabética.
+    const uso = {};
+    const ref = d.tx.reduce((m, t) => (t.d > m ? t.d : m), '');
+    const desde = ref ? isoMinusDays(ref, 90) : '';
+    d.tx.forEach((t) => { if (t.d > desde) uso[t.c] = (uso[t.c] || 0) + 1; });
+    cats = [...cats].sort((a, b) => (uso[b.nome] || 0) - (uso[a.nome] || 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const contas = rankAccounts(d).filter((a) => !['Investimento', 'Conta de investimento', 'FGTS'].includes(a.tipo)).map((a) => a.nome);
+    return { categorias: cats, contas };
+  },
+
+  /** Grava um lançamento manual (API valida tudo de novo) e baixa os dados atualizados. */
+  async createTx(input) {
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
+    if (DEMO) {
+      const d = await load();
+      const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
+      d.tx.push({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso });
+      emit('data');
+      return { ok: true };
+    }
+    const res = await request('tx.create', { ...input, nonce });
+    try { await this.reload(); } catch { refresh(meta.version); }
+    return res;
+  },
 };

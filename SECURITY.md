@@ -43,6 +43,15 @@ Para **toda** requisição, nesta ordem:
    e-mail para `ALERT_EMAIL` (ou o primeiro da lista), no máximo 1 por hora por conta. O e-mail
    tentado não volta para quem tentou.
 
+## Escrita pelo app (lançamento manual)
+
+Única escrita permitida: `tx.create`. A API valida tudo de novo (o formulário é só conveniência):
+data no intervalo de 1 ano para trás e 60 dias para frente, tipo Despesa ou Receita, valor entre
+0,01 e 1.000.000, categoria existente na aba Categorias, conta ativa na aba Contas, uso válido.
+Texto livre perde caracteres de controle e ganha `'` na frente se começar com `= + - @` (não vira
+fórmula). Envio repetido com o mesmo `nonce` não grava de novo. Limite de 20 gravações por minuto.
+Grava com `LockService`, marca a Origem com o e-mail verificado e registra na Auditoria.
+
 ## Dados no aparelho
 
 Desde a versão 1.3.0 o app guarda o último snapshot no **IndexedDB** do próprio site, para abrir
