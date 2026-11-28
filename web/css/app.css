@@ -232,6 +232,11 @@ a.hbar:hover { background: var(--surface-2); }
 .btn-primary { background: var(--accent); color: #fff; width: 100%; max-width: 320px; }
 @media (prefers-color-scheme: dark) { .btn-primary { color: #08251c; } }
 .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--neg); }
+.btn-neutral { color: var(--text); }
+.loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 48px 0; color: var(--muted); }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 
 /* Login */
 .login { min-height: 80vh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 12px; padding: 24px; }

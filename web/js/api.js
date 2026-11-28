@@ -1,13 +1,17 @@
 // Camada de dados. As telas só falam com este módulo.
-// - Modo 'demo': calcula tudo a partir de dados fictícios.
-// - Modo 'live': chama a API do Apps Script, que valida a sessão antes de qualquer leitura.
+// Estratégia de performance: o app busca um "snapshot" completo UMA vez (modo live)
+// e todos os cálculos de mês, filtro e categoria acontecem localmente, em memória.
+// Nada financeiro é gravado no aparelho: o snapshot vive só enquanto o app está aberto.
 // O front-end nunca decide acesso: no modo live, quem autoriza é a API.
 
 import { CONFIG } from './config.js';
 import * as mock from './mock-data.js';
 
 const SESSION_KEY = 'md_session';
+const DEMO = CONFIG.MODE === 'demo';
 let demoLogged = false;
+let dataset = null;
+let loading = null;
 
 function storageGet(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -15,8 +19,6 @@ function storageGet(key) {
 function storageSet(key, value) {
   try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* sem storage */ }
 }
-
-// ---------- Live ----------
 
 async function request(action, params = {}) {
   if (!CONFIG.API_URL) throw new Error('API_URL não configurada.');
@@ -30,7 +32,7 @@ async function request(action, params = {}) {
   });
   const data = await res.json();
   if (!data.ok) {
-    if (data.error === 'UNAUTHENTICATED') storageSet(SESSION_KEY, null);
+    if (data.error === 'UNAUTHENTICATED' || data.error === 'FORBIDDEN') storageSet(SESSION_KEY, null);
     const err = new Error(data.message || data.error || 'Erro na API');
     err.code = data.error;
     throw err;
@@ -38,58 +40,91 @@ async function request(action, params = {}) {
   return data.result;
 }
 
-// ---------- Demo (cálculos locais sobre dados fictícios) ----------
+// ---------- Dataset ----------
 
-const byUso = (uso) => (t) => !uso || uso === 'Todos' || t.uso === uso;
-
-function demoSummary(month, uso) {
-  const tx = mock.TRANSACTIONS.filter((t) => t.data.startsWith(month)).filter(byUso(uso));
-  const receitas = tx.filter((t) => t.tipo === 'Receita').reduce((s, t) => s + t.valor, 0);
-  const despesas = -tx.filter((t) => t.tipo === 'Despesa').reduce((s, t) => s + t.valor, 0);
-  return { month, receitas, despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
-}
-
-function demoCategories(month, uso) {
-  const idx = mock.MONTHS.indexOf(month);
-  const prev = mock.MONTHS.slice(Math.max(0, idx - 3), idx);
-  const sumCat = (m) => {
-    const out = {};
-    mock.TRANSACTIONS.filter((t) => t.tipo === 'Despesa' && t.data.startsWith(m)).filter(byUso(uso))
-      .forEach((t) => { out[t.categoria] = (out[t.categoria] || 0) - t.valor; });
-    return out;
+function demoDataset() {
+  const nome = (id) => mock.ACCOUNTS.find((a) => a.id === id)?.nome || id;
+  return {
+    months: mock.MONTHS,
+    current: mock.CURRENT_MONTH,
+    tx: mock.TRANSACTIONS.map((t) => ({ d: t.data, s: t.descricao, v: t.valor, t: t.tipo, c: t.categoria, a: nome(t.conta), u: t.uso })),
+    accounts: mock.ACCOUNTS,
+    investments: { itens: mock.INVESTMENTS, patrimonio: mock.PATRIMONIO },
+    forecast: mock.FORECAST,
+    reimbursements: mock.REIMBURSEMENTS,
+    insights: mock.INSIGHTS,
   };
-  const cur = sumCat(month);
-  const prevSums = prev.map(sumCat);
-  return Object.entries(cur)
-    .map(([categoria, total]) => {
-      const media = prevSums.length ? prevSums.reduce((s, p) => s + (p[categoria] || 0), 0) / prevSums.length : null;
-      return { categoria, total, media, variacao: media ? (total - media) / media : null };
-    })
-    .sort((a, b) => b.total - a.total);
 }
 
-function demoUsoSplit(month) {
-  const out = { Comum: 0, Higor: 0, 'Ângela': 0 };
-  mock.TRANSACTIONS.filter((t) => t.tipo === 'Despesa' && t.data.startsWith(month))
-    .forEach((t) => { out[t.uso] = (out[t.uso] || 0) - t.valor; });
+async function load() {
+  if (dataset) return dataset;
+  if (!loading) {
+    loading = (DEMO ? Promise.resolve(demoDataset()) : request('data.snapshot'))
+      .then((d) => { dataset = d; return d; })
+      .finally(() => { loading = null; });
+  }
+  return loading;
+}
+
+// ---------- Cálculos locais ----------
+
+const byUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
+const inMonth = (m) => (t) => t.d.startsWith(m);
+
+export function shiftMonth(ym, k) {
+  let [y, m] = ym.split('-').map(Number);
+  m += k;
+  y += Math.floor((m - 1) / 12);
+  m = (((m - 1) % 12) + 12) % 12 + 1;
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+
+function sumCategories(tx, month) {
+  const out = {};
+  tx.filter(inMonth(month)).forEach((t) => { out[t.c] = (out[t.c] || 0) - t.v; });
   return out;
 }
 
-function demoCategoryDetail(categoria, month, uso) {
-  const all = mock.TRANSACTIONS.filter((t) => t.tipo === 'Despesa' && t.categoria === categoria).filter(byUso(uso));
-  const trend = mock.MONTHS.map((m) => ({ mes: m, total: -all.filter((t) => t.data.startsWith(m)).reduce((s, t) => s + t.valor, 0) }));
-  const tx = all.filter((t) => t.data.startsWith(month));
+function summary(d, month, uso) {
+  const tx = d.tx.filter(inMonth(month)).filter(byUso(uso));
+  const receitas = tx.filter((t) => t.t === 'Receita' && t.c !== 'Venda de imóvel').reduce((s, t) => s + t.v, 0);
+  const despesas = -tx.filter((t) => t.t === 'Despesa').reduce((s, t) => s + t.v, 0);
+  return { month, receitas, despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
+}
+
+function categories(d, month, uso) {
+  const desp = d.tx.filter((t) => t.t === 'Despesa').filter(byUso(uso));
+  const cur = sumCategories(desp, month);
+  const prev = [1, 2, 3].map((k) => sumCategories(desp, shiftMonth(month, -k)));
+  return Object.entries(cur)
+    .map(([categoria, total]) => {
+      const media = prev.reduce((s, p) => s + (p[categoria] || 0), 0) / prev.length || null;
+      return { categoria, total, media, variacao: media ? (total - media) / media : null };
+    })
+    .filter((c) => c.total > 0)
+    .sort((a, b) => b.total - a.total);
+}
+
+function usoSplit(d, month) {
+  const out = { Comum: 0, Higor: 0, 'Ângela': 0 };
+  d.tx.filter((t) => t.t === 'Despesa').filter(inMonth(month)).forEach((t) => { out[t.u] = (out[t.u] || 0) - t.v; });
+  return out;
+}
+
+function categoryDetail(d, categoria, month, uso) {
+  const all = d.tx.filter((t) => t.t === 'Despesa' && t.c === categoria).filter(byUso(uso));
+  const trend = [5, 4, 3, 2, 1, 0].map((k) => {
+    const m = shiftMonth(month, -k);
+    return { mes: m, total: -all.filter(inMonth(m)).reduce((s, t) => s + t.v, 0) };
+  });
+  const tx = all.filter(inMonth(month)).sort((a, b) => b.d.localeCompare(a.d));
   const porConta = {};
   const porUso = {};
   tx.forEach((t) => {
-    const conta = mock.ACCOUNTS.find((a) => a.id === t.conta)?.nome || t.conta;
-    porConta[conta] = (porConta[conta] || 0) - t.valor;
-    porUso[t.uso] = (porUso[t.uso] || 0) - t.valor;
+    porConta[t.a] = (porConta[t.a] || 0) - t.v;
+    porUso[t.u] = (porUso[t.u] || 0) - t.v;
   });
-  return {
-    categoria, trend, porConta, porUso,
-    lancamentos: tx.map((t) => ({ ...t, contaNome: mock.ACCOUNTS.find((a) => a.id === t.conta)?.nome || t.conta })),
-  };
+  return { categoria, trend, porConta, porUso, lancamentos: tx.map((t) => ({ data: t.d, descricao: t.s, valor: t.v, contaNome: t.a, uso: t.u })) };
 }
 
 // ---------- API pública do módulo ----------
@@ -97,9 +132,8 @@ function demoCategoryDetail(categoria, month, uso) {
 export const api = {
   mode: CONFIG.MODE,
 
-  isAuthenticated() {
-    return CONFIG.MODE === 'demo' ? demoLogged : Boolean(storageGet(SESSION_KEY));
-  },
+  isAuthenticated() { return DEMO ? demoLogged : Boolean(storageGet(SESSION_KEY)); },
+  isLoaded() { return Boolean(dataset); },
 
   async loginDemo() { demoLogged = true; return { user: 'Demonstração' }; },
 
@@ -110,39 +144,22 @@ export const api = {
   },
 
   async logout() {
-    if (CONFIG.MODE === 'demo') { demoLogged = false; return; }
+    dataset = null;
+    if (DEMO) { demoLogged = false; return; }
     try { await request('auth.logout'); } catch { /* ignora */ }
     storageSet(SESSION_KEY, null);
   },
 
-  async months() {
-    return CONFIG.MODE === 'demo' ? { months: mock.MONTHS, current: mock.CURRENT_MONTH } : request('meta.months');
-  },
-  async summary(month, uso) {
-    return CONFIG.MODE === 'demo' ? demoSummary(month, uso) : request('dash.summary', { month, uso });
-  },
-  async categories(month, uso) {
-    return CONFIG.MODE === 'demo' ? demoCategories(month, uso) : request('dash.categories', { month, uso });
-  },
-  async usoSplit(month) {
-    return CONFIG.MODE === 'demo' ? demoUsoSplit(month) : request('dash.usoSplit', { month });
-  },
-  async categoryDetail(categoria, month, uso) {
-    return CONFIG.MODE === 'demo' ? demoCategoryDetail(categoria, month, uso) : request('dash.category', { categoria, month, uso });
-  },
-  async accounts() {
-    return CONFIG.MODE === 'demo' ? mock.ACCOUNTS : request('accounts.list');
-  },
-  async investments() {
-    return CONFIG.MODE === 'demo' ? { itens: mock.INVESTMENTS, patrimonio: mock.PATRIMONIO } : request('investments.list');
-  },
-  async forecast() {
-    return CONFIG.MODE === 'demo' ? mock.FORECAST : request('forecast.list');
-  },
-  async reimbursements() {
-    return CONFIG.MODE === 'demo' ? mock.REIMBURSEMENTS : request('reimbursements.list');
-  },
-  async insights() {
-    return CONFIG.MODE === 'demo' ? mock.INSIGHTS : request('insights.list');
-  },
+  async reload() { dataset = null; return load(); },
+
+  async months() { const d = await load(); return { months: d.months, current: d.current }; },
+  async summary(month, uso) { return summary(await load(), month, uso); },
+  async categories(month, uso) { return categories(await load(), month, uso); },
+  async usoSplit(month) { return usoSplit(await load(), month); },
+  async categoryDetail(cat, month, uso) { return categoryDetail(await load(), cat, month, uso); },
+  async accounts() { return (await load()).accounts; },
+  async investments() { return (await load()).investments; },
+  async forecast() { return (await load()).forecast; },
+  async reimbursements() { return (await load()).reimbursements; },
+  async insights() { return (await load()).insights; },
 };
