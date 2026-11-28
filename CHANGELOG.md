@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.6 · 28/11/2026
+
+- Mais › Sobre: a versão mostra **data e hora** da publicação (ex.: `1.8.6 · 28/11/2026 11:02`).
+  O deploy carimba sozinho, a partir do horário do commit, em horário de Brasília.
+- Início: a **Taxa de poupança** também mostra a projeção de **fim do mês** (com o que ainda
+  falta entrar e sair no Previsto), como o Saldo do mês. No meio do mês a taxa real costuma
+  sair negativa porque o salário ainda não entrou.
+
 ## 1.8.5 · 28/11/2026
 
 - Atualização do app: ao tocar em "Nova versão disponível", o app às vezes recarregava ainda na
