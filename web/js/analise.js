@@ -235,36 +235,68 @@ export function analisar(d, today) {
   const nasc = d.perfil?.nascimento || {};
   const inss = d.perfil?.inss || {};
   const rendaMes = rendaFixa + decimo / 12;
+  const rm = (1 + retorno) ** (1 / 12) - 1;
+  // Quanto precisa ter numa data: banca o gasto inteiro até cada um começar a receber o INSS
+  // (65 anos Higor, 62 Ângela) e, depois, só a diferença, sacando a taxa de retirada.
+  const metaEm = (dia, gastoMensal) => {
+    const eventos = Object.entries({ Higor: 65, 'Ângela': 62 })
+      .filter(([p]) => nasc[p] && inss[p])
+      .map(([p, idade]) => ({ anos: Math.max(0, (t(addMeses(nasc[p], idade * 12)) - t(dia)) / (365.25 * DIA)), valor: inss[p] }))
+      .sort((x, y) => x.anos - y.anos);
+    let gasto = gastoMensal * 12;
+    let meta = 0;
+    let antes = 0;
+    eventos.forEach((e) => {
+      const n = e.anos - antes;
+      if (n > 0) meta += gasto * (1 - (1 + retorno) ** -n) / retorno * (1 + retorno) ** -antes;
+      gasto = Math.max(0, gasto - e.valor * 12);
+      antes = e.anos;
+    });
+    return meta + gasto / retirada * (1 + retorno) ** -antes;
+  };
+  const idadeEm = (dia) => Object.fromEntries(Object.keys(nasc).map((p) => {
+    const [y1, m1, d1] = nasc[p].split('-').map(Number);
+    const [y2, m2, d2] = dia.split('-').map(Number);
+    return [p, y2 - y1 - (m2 < m1 || (m2 === m1 && d2 < d1) ? 1 : 0)];
+  }));
   const fi = (gastoHoje, gastoDepois) => {
-    const rm = (1 + retorno) ** (1 / 12) - 1;
     let pat = patrimonio;
     for (let m = 0; m <= 600; m++) {
       const dia = addMeses(today, m);
-      // Quanto precisa ter nesta data: banca o gasto inteiro até cada um começar a receber o INSS
-      // (65 anos Higor, 62 Ângela) e, depois, só a diferença, sacando a taxa de retirada.
-      const eventos = Object.entries({ Higor: 65, 'Ângela': 62 })
-        .filter(([p]) => nasc[p] && inss[p])
-        .map(([p, idade]) => ({ anos: Math.max(0, (t(addMeses(nasc[p], idade * 12)) - t(dia)) / (365.25 * DIA)), valor: inss[p] }))
-        .sort((x, y) => x.anos - y.anos);
-      let gasto = gastoDepois * 12;
-      let meta = 0;
-      let antes = 0;
-      eventos.forEach((e) => {
-        const n = e.anos - antes;
-        if (n > 0) meta += gasto * (1 - (1 + retorno) ** -n) / retorno * (1 + retorno) ** -antes;
-        gasto = Math.max(0, gasto - e.valor * 12);
-        antes = e.anos;
-      });
-      meta += gasto / retirada * (1 + retorno) ** -antes;
-      if (pat >= meta) return { meses: m, ano: Number(dia.slice(0, 4)), meta, idade: Object.fromEntries(Object.keys(nasc).map((p) => [p, Math.floor((t(dia) - t(nasc[p])) / (365.25 * DIA))])) };
+      const meta = metaEm(dia, gastoDepois);
+      if (pat >= meta) return { meses: m, ano: Number(dia.slice(0, 4)), meta, idade: idadeEm(dia) };
       pat += pat * rm + (rendaMes - gastoHoje);
     }
     return { meses: Infinity, meta: gastoDepois * 12 / retirada };
   };
+  // Meta de aporte: o padrão de vida (igual antes e depois) que permite parar numa idade do Higor.
+  const planoPara = (idade) => {
+    const dia = nasc.Higor ? addMeses(nasc.Higor, idade * 12) : addMeses(today, Math.max(1, idade - 35) * 12);
+    const n = Math.max(1, Math.round((t(dia) - t(today)) / (30.4375 * DIA)));
+    const fator = (1 + rm) ** n;
+    let lo = 0;
+    let hi = rendaMes * 1.5;
+    for (let k = 0; k < 50; k++) {
+      const g = (lo + hi) / 2;
+      const fv = patrimonio * fator + (rendaMes - g) * (fator - 1) / rm;
+      if (fv >= metaEm(dia, g)) lo = g; else hi = g;
+    }
+    return { idade, ano: Number(dia.slice(0, 4)), idades: idadeEm(dia), gasto: lo, aporte: rendaMes - lo, meta: metaEm(dia, lo) };
+  };
+  const idadeAlvo = ap.idadeAlvo || 50;
+  // Aporte real dos últimos 3 meses fechados: renda do trabalho e reembolsos menos despesas (sem rendimentos).
+  const ult3 = janela.slice(-3);
+  const aporteReal = ult3.length ? soma(ult3.map((m) => soma(d.tx.filter((x) => x.d.startsWith(m) && x.c !== 'Rendimentos' && x.c !== 'Venda de imóvel').map((x) => x.v)))) / ult3.length : null;
+  const bens = d.perfil?.bens || {};
+  const plano = {
+    idadeAlvo, aporteReal, bens, mesesReal: ult3,
+    opcoes: [idadeAlvo - 5, idadeAlvo, idadeAlvo + 5].map(planoPara),
+  };
+
   const gastoAposentado = ap.gastoMensal || null;
   const vinte = rendaMes * (1 - REFS.META_POUPANCA);
   const independencia = {
-    patrimonio, decimo, retorno, retirada, rendaMes, gastoAposentado,
+    patrimonio, decimo, retorno, retirada, rendaMes, gastoAposentado, plano,
     temIdade: Boolean(nasc.Higor || nasc['Ângela']), temInss: Boolean(inss.Higor || inss['Ângela']),
     cenarios: [
       { nome: 'No ritmo de hoje', gasto: custo, depois: gastoAposentado || custo, ...fi(custo, gastoAposentado || custo) },
@@ -467,6 +499,36 @@ function independenciaCard(a) {
     <p class="fine">Independência financeira: quando o patrimônio, sacando ${fmtPct(x.retirada)} ao ano (meta = ${Math.round(12 / x.retirada)} vezes o gasto mensal; com 4%, é a regra dos 300), paga o padrão de vida sem acabar. Projeção em valores de hoje, com retorno de ${fmtPct(x.retorno)} ao ano acima da inflação, aportando a cada mês a renda do trabalho com 13º (${fmtMoney(x.rendaMes)}) menos o gasto do cenário. PLR, férias e aumentos ficam de fora. Com o INSS preenchido, o patrimônio só precisa bancar tudo até a idade do INSS (65 homem, 62 mulher) e, depois, a diferença.${x.gastoAposentado ? ` Gasto na aposentadoria: ${fmtMoney(x.gastoAposentado)}/mês (Parametros).` : ''}</p>`);
 }
 
+function planoCard(a) {
+  const x = a.independencia;
+  const p = x.plano;
+  const alvo = p.opcoes[1];
+  const idades = (o) => Object.entries(o.idades || {}).map(([n, i]) => `${esc(n)} com ${i}`).join(', ');
+  const real = p.aporteReal;
+  const pctMeta = real != null && alvo.aporte > 0 ? Math.max(0, real) / alvo.aporte : null;
+  const bens = Object.entries(p.bens);
+  const linha = (o) => `<li class="row ${o === alvo ? 'is-current' : ''}"><div><strong>Parar aos ${o.idade} (${o.ano})</strong><span class="sub">${idades(o)} · meta ${fmtMoney(o.meta)}</span></div>
+    <span class="row-value">${fmtMoney(o.aporte)}<em class="row-pct">gastando ${fmtMoney(o.gasto)}</em></span></li>`;
+  return card('Meta de aporte', `
+    <p class="lead">Para parar quando o Higor tiver <b>${alvo.idade} anos (${alvo.ano})</b>, com o mesmo padrão de vida antes e depois: investir <b class="pos">${fmtMoney(alvo.aporte)} por mês</b> e viver com até <b>${fmtMoney(alvo.gasto)}</b> por mês (valores de hoje, corrigidos pela inflação).</p>
+    <div class="gauge">
+      <div class="gauge-top"><span>Aporte médio dos últimos 3 meses</span><strong class="${real >= 0 ? 'pos' : 'neg'}">${fmtMoney(real)}</strong></div>
+      ${medidor(Math.max(real || 0, 0), Math.max(alvo.aporte, 1) * 1.5, { meta: alvo.aporte, cls: pctMeta >= 1 ? 'is-ok' : pctMeta >= 0.5 ? 'is-warn' : 'is-bad' })}
+      <div class="gauge-scale"><span>0</span><span>meta ${fmtMoney(alvo.aporte)}</span><span>${fmtMoney(alvo.aporte * 1.5)}</span></div>
+    </div>
+    <p class="fine">Aporte real = salários, benefícios, 13º e reembolsos menos as despesas do mês (sem rendimentos dos investimentos). Meses: ${p.mesesReal.map((m) => esc(fmtMonthShort(m))).join(', ')}.</p>
+    <h3 class="sub-h">Outras idades</h3>
+    <ul class="list">${p.opcoes.map(linha).join('')}</ul>
+    <ul class="tips">
+      <li>${icon('check', 'ico ico-sm')}<div><strong>Extras direto para o investimento</strong><span>PLR, 1/3 de férias e aumentos não entram na conta: investidos, adiantam a data ou permitem um padrão maior.</span></div></li>
+      <li>${icon('check', 'ico ico-sm')}<div><strong>Aluguel continua depois de parar</strong><span>Cada R$ 1 mil de aluguel exige R$ ${Math.round(12 / x.retirada)} mil a mais de patrimônio. Ter a casa quitada antes de parar reduz a meta nesse valor.</span></div></li>
+      <li>${icon('check', 'ico ico-sm')}<div><strong>Troca de carro no orçamento</strong><span>Na aposentadoria, reserve no gasto mensal a troca dos veículos de tempos em tempos.</span></div></li>
+    </ul>
+    ${bens.length ? `<p class="fine">Bens fora da conta (perdem valor e um dia precisam ser trocados): ${bens.map(([n, v]) => `${esc(n)} ${fmtMoney(v)}`).join(' · ')}.</p>` : ''}
+    <p class="fine">Idade-alvo na aba Parametros ("Parar de trabalhar"). Mesmo modelo do card acima: retorno de ${fmtPct(x.retorno)} acima da inflação, saque de ${fmtPct(x.retirada)} ao ano e INSS como ponte.</p>`,
+  `<span class="fine">alvo: ${alvo.idade} anos</span>`);
+}
+
 function livreCard(a) {
   const guardar = REFS.META_POUPANCA * a.rendaFixa;
   const teto = a.rendaFixa - a.essencial - guardar;
@@ -495,6 +557,6 @@ function praticasCard() {
 
 export function analiseHtml(a) {
   if (!a.janela.length) return card('Análise', '<p class="muted">A análise aparece depois do primeiro mês fechado.</p>');
-  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
+  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), planoCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
 }
 

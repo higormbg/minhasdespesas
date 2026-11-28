@@ -24,7 +24,8 @@
   **Emprego anterior início/fim · <nome>** e **Último seguro-desemprego (data da dispensa) · <nome>**.
   Trocou de emprego? Atualize a admissão e o emprego anterior.
 - Aposentadoria (aba **Parametros**): **Nascimento · <nome>**, **INSS estimado · <nome>** (simulação do Meu INSS),
-  **Gasto mensal desejado na aposentadoria**, **Retorno real esperado** e **Taxa de retirada**.
+  **Gasto mensal desejado na aposentadoria**, **Retorno real esperado**, **Taxa de retirada**,
+  **Parar de trabalhar (idade do Higor)** e **Bem · <nome>** (valor FIPE de carro, moto etc., só informativo).
 
 ## Pastas no Google Drive
 

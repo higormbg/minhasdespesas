@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.6 · 28/11/2026
+
+- Análise › **Meta de aporte**: quanto investir por mês e até quanto gastar para parar numa idade
+  do Higor (alvo na aba Parametros, padrão 50), mantendo o mesmo padrão de vida antes e depois,
+  com o INSS como ponte. Compara com o aporte real dos últimos 3 meses e mostra as opções 5 anos
+  antes e depois. Bens (carro, moto) aparecem à parte, fora da conta (API 1.9.6).
+
 ## 1.9.5 · 28/11/2026
 
 - Independência financeira: o INSS agora entra como "ponte". A meta passa a ser o valor que banca
