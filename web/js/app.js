@@ -228,6 +228,7 @@ async function viewMais(section) {
       <li><a href="#/mais/insights">Todos os insights</a></li>
     </ul>`)}
     ${card('Sobre', `<p class="muted">${CONFIG.MODE === 'demo' ? 'Modo demonstração: todos os dados são fictícios.' : 'Dados protegidos: só usuários autorizados recebem informações da API.'}</p>`)}
+    <button class="btn btn-ghost btn-neutral" data-action="refresh">Atualizar dados</button>
     <button class="btn btn-ghost" data-action="logout">Sair</button>`);
 }
 
@@ -265,6 +266,11 @@ document.addEventListener('click', async (ev) => {
     if (i >= 0 && i < state.months.length) { state.month = state.months[i]; route(); }
   }
   if (action === 'uso') { state.uso = el.dataset.value; route(); }
+  if (action === 'refresh') {
+    el.disabled = true;
+    try { await api.reload(); toast('Dados atualizados.'); } catch { toast('Não foi possível atualizar.'); }
+    el.disabled = false;
+  }
 });
 
 window.addEventListener('hashchange', () => route());
@@ -274,6 +280,7 @@ async function route() {
   document.body.classList.remove('is-login');
   const { route: r, param } = parseRoute();
   renderTabbar(r);
+  if (!api.isLoaded()) mount('<div class="loading" role="status"><span class="spinner"></span>Carregando seus dados…</div>');
   try {
     if (r === 'gastos' && param) await viewCategoria(param);
     else if (r === 'gastos') await viewGastos();
