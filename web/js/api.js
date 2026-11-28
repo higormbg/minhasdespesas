@@ -105,6 +105,35 @@ function categories(d, month, uso) {
     .sort((a, b) => b.total - a.total);
 }
 
+// Ordem das contas: as de uso diário primeiro, as paradas no fim.
+// "Movimento" = receitas e despesas (sem rendimentos) nos últimos 90 dias de dados.
+// Investimentos, FGTS e afins vão sempre para o grupo de baixo.
+const TIPOS_DIA_A_DIA = new Set(['Conta corrente', 'Cartão de crédito', 'Benefício', 'Dinheiro', 'Conta internacional']);
+const JANELA_DIAS = 90;
+const MIN_MOVIMENTOS = 3;
+
+function isoMinusDays(iso, days) {
+  const dt = new Date(`${iso}T12:00:00Z`);
+  dt.setUTCDate(dt.getUTCDate() - days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function rankAccounts(d) {
+  const ref = d.tx.reduce((max, t) => (t.d > max ? t.d : max), '');
+  const desde = ref ? isoMinusDays(ref, JANELA_DIAS) : '';
+  const mov = {};
+  d.tx.forEach((t) => { if (t.d > desde && t.c !== 'Rendimentos') mov[t.a] = (mov[t.a] || 0) + 1; });
+  return d.accounts
+    .map((a) => {
+      const movimentos = mov[a.nome] || 0;
+      return { ...a, movimentos, diaADia: TIPOS_DIA_A_DIA.has(a.tipo) && movimentos >= MIN_MOVIMENTOS };
+    })
+    .sort((x, y) => (y.diaADia - x.diaADia)
+      || (y.movimentos - x.movimentos)
+      || (Math.abs(y.saldo || 0) - Math.abs(x.saldo || 0))
+      || x.nome.localeCompare(y.nome, 'pt-BR'));
+}
+
 function usoSplit(d, month) {
   const out = { Comum: 0, Higor: 0, 'Ângela': 0 };
   d.tx.filter((t) => t.t === 'Despesa').filter(inMonth(month)).forEach((t) => { out[t.u] = (out[t.u] || 0) - t.v; });
@@ -157,7 +186,7 @@ export const api = {
   async categories(month, uso) { return categories(await load(), month, uso); },
   async usoSplit(month) { return usoSplit(await load(), month); },
   async categoryDetail(cat, month, uso) { return categoryDetail(await load(), cat, month, uso); },
-  async accounts() { return (await load()).accounts; },
+  async accounts() { return rankAccounts(await load()); },
   async investments() { return (await load()).investments; },
   async forecast() { return (await load()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },

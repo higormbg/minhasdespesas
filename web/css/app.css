@@ -271,3 +271,11 @@ a.hbar:hover { background: var(--surface-2); }
   .kpis.kpis-2 { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* Contas de pouco movimento, recolhidas no fim do card */
+.more { margin-top: 4px; border-top: 1px solid var(--border); }
+.more summary { list-style: none; display: flex; justify-content: space-between; align-items: center; padding: 12px 0 4px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: .9rem; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .2s; margin-right: 4px; }
+.more[open] summary::after { transform: rotate(-135deg); }
+.more .list { margin-top: 8px; }
