@@ -29,3 +29,18 @@ function revokeAllSessions() {
   props.setProperty('SESSION_VERSION', String(v));
   Logger.log('SESSION_VERSION agora é %s. Todos precisarão entrar de novo.', v);
 }
+
+/** Mantém o cache do snapshot sempre pronto: abrir o app fica rápido mesmo depois de uma carga nova. */
+function warmCache() {
+  handleSnapshot_();
+}
+
+/** Rodar uma vez no editor: cria o gatilho que aquece o cache a cada 30 minutos. */
+function installWarmTrigger() {
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return t.getHandlerFunction() === 'warmCache'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('warmCache').timeBased().everyMinutes(30).create();
+  warmCache();
+  Logger.log('Gatilho criado: warmCache a cada 30 minutos. Cache aquecido agora.');
+}

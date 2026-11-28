@@ -1,7 +1,7 @@
 // Service worker: guarda apenas o "casco" do app (HTML, CSS, JS, ícones).
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
-const VERSION = 'md-v3';
+const VERSION = 'md-v4';
 const SHELL = [
   './',
   './index.html',

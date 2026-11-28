@@ -243,8 +243,9 @@ function initGoogleSignIn() {
     window.google.accounts.id.initialize({
       client_id: CONFIG.GOOGLE_CLIENT_ID,
       callback: async ({ credential }) => {
+        mount('<div class="loading" role="status"><span class="spinner"></span>Entrando…</div>');
         try { await api.loginWithGoogle(credential); await start(); }
-        catch (e) { toast(e.code === 'FORBIDDEN' ? 'Este e-mail não tem acesso.' : 'Não foi possível entrar.'); }
+        catch (e) { viewLogin(); toast(e.code === 'FORBIDDEN' ? 'Este e-mail não tem acesso.' : 'Não foi possível entrar.'); }
       },
       ux_mode: 'popup',
     });
