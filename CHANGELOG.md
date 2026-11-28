@@ -13,6 +13,8 @@ A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 - API: snapshot com lançamentos compactados (cerca de metade do tamanho), resposta mínima quando
   a versão não mudou (`since`) e versão que também conta edições manuais na planilha (gatilho).
 - Mais › Sobre mostra quando os dados foram conferidos.
+- Contas com monograma de cada banco (sigla + cor própria do app).
+- API: conta traz o campo `banco`.
 
 ## 1.2.0 · 27/11/2026
 

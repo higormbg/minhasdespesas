@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { api } from './api.js';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
-  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden,
+  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar,
 } from './ui.js';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
@@ -154,12 +154,13 @@ function accountItem(a, { compact = false } = {}) {
   const f = freshness(a.saldoEm, state.today);
   const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${a.saldoMoeda.toLocaleString(CONFIG.LOCALE, { minimumFractionDigits: 2 })})</span>` : '';
   if (compact) {
-    const quando = a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm)}` : '';
-    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}"><div><strong>${esc(a.nome)}</strong><span class="stamp ${f.cls}">${esc(f.label)}${quando}</span></div>
+    const quando = a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
+    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}</strong><span class="stamp ${f.cls}">${esc(f.label)}${quando}</span></div>
       <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
   }
-  const stamp = a.saldoEm ? `${esc(f.label)} · extrato até ${fmtDate(a.saldoEm)} · carga ${fmtDate(a.ultimaCarga)}` : `${esc(f.label)} · carga ${fmtDate(a.ultimaCarga)}`;
-  return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">
+  const dm = (iso) => fmtDate(iso).slice(0, 5);
+  const stamp = a.saldoEm ? `${esc(f.label)} · extrato ${dm(a.saldoEm)} · carga ${dm(a.ultimaCarga)}` : `${esc(f.label)} · carga ${dm(a.ultimaCarga)}`;
+  return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}
     <div><strong>${esc(a.nome)}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}</span>
       <span class="stamp ${f.cls}">${stamp}</span></div>
     <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
