@@ -21,6 +21,9 @@ const plain = new Intl.NumberFormat(CONFIG.LOCALE, { minimumFractionDigits: 2, m
 /** Número sem "R$" (tabelas estreitas, com a moeda no cabeçalho). */
 export const fmtNum = (v) => (v == null ? '—' : hidden ? '•••' : plain.format(v));
 export const fmtMoneyShort = (v) => (v == null ? '—' : hidden ? MASK : moneyShort.format(v));
+// Texto livre com valores (insights, observações): no modo privacidade, troca cada quantia pela máscara.
+const QUANTIA = /(?:R\$|US\$|U\$|€|\$)\s?-?\d+(?:[.,]\d+)*(?:\s?(?:mil|mi|milhão|milhões|bi)\b)?/gi;
+export const maskText = (s) => (hidden ? String(s ?? '').replace(QUANTIA, MASK) : String(s ?? ''));
 export const fmtCompact = (v) => (v == null ? '—' : hidden ? '•••' : compact.format(v));
 export const fmtPct = (v) => (v == null ? '—' : pct.format(v));
 export const fmtMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_FULL[m - 1]} ${y}`; };

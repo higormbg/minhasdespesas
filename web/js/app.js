@@ -5,7 +5,7 @@ import { api } from './api.js';
 import { lock } from './lock.js';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
-  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum,
+  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText,
 } from './ui.js';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
@@ -246,12 +246,12 @@ function accountGroups(accounts, { compact = false } = {}) {
 
 function insightItem(i) {
   const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento' }[i.tipo] || 'Insight';
-  return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(i.titulo)}</strong><p>${esc(i.texto)}</p></div></li>`;
+  return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${esc(maskText(i.texto))}</p></div></li>`;
 }
 
 function accountItem(a, { compact = false } = {}) {
   const f = freshness(a.saldoEm, state.today);
-  const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${a.saldoMoeda.toLocaleString(CONFIG.LOCALE, { minimumFractionDigits: 2 })})</span>` : '';
+  const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${fmtNum(a.saldoMoeda)})</span>` : '';
   if (compact) {
     const quando = a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
     return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}</strong><span class="stamp ${f.cls}">${esc(f.label)}${quando}</span></div>
