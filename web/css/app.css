@@ -680,3 +680,21 @@ body.has-fab .view { padding-bottom: 88px; }
 .tips strong { display: block; font-size: 14px; }
 .tips span { font-size: 13px; color: var(--muted); }
 .kpi strong.kpi-long { font-size: 16px; }
+
+/* Relatório do ano/semestre */
+.chips-periodo { padding: 0 0 12px; }
+.chips-periodo .chip { text-decoration: none; }
+.divbars { width: 100%; height: auto; display: block; }
+.divbars a { -webkit-tap-highlight-color: transparent; }
+.divbars .db-hit { fill: transparent; }
+.divbars a:active .db-hit, .divbars a:hover .db-hit { fill: var(--surface-2); }
+.divbars .db-pos { fill: var(--in); }
+.divbars .db-neg { fill: var(--out); }
+.divbars .db-est { fill-opacity: .35; stroke-dasharray: 3 2; stroke-width: 1.2; }
+.divbars .db-pos.db-est { stroke: var(--in); }
+.divbars .db-neg.db-est { stroke: var(--out); }
+.divbars .db-zero { stroke: var(--border); stroke-width: 1; }
+.divbars .db-lab { fill: var(--muted); font-size: 10.5px; }
+.divbars .db-val { fill: var(--text); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.legend-inline .li-est { background: color-mix(in srgb, var(--muted) 35%, transparent); border: 1px dashed var(--muted); }
+.lead-txt { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }

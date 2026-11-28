@@ -1,11 +1,11 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
 import { CONFIG } from './config.js';
-import { api } from './api.js';
+import { api, shiftMonth } from './api.js';
 import { lock } from './lock.js';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
-  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText,
+  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
 } from './ui.js';
 import { analisar, analiseHtml, prazoResgate } from './analise.js';
 
@@ -48,7 +48,7 @@ function renderTabbar(active) {
   $tabbar.innerHTML = TABS.map((t) => `<a href="#/${t.route}" class="tab ${active === t.route ? 'is-active' : ''}" ${active === t.route ? 'aria-current="page"' : ''}>${icon(t.icon)}<span>${t.label}</span></a>`).join('');
 }
 
-function renderTopbar({ title, back, monthPicker }) {
+function renderTopbar({ title, back, monthPicker, usoChips }) {
   const idx = state.months.indexOf(state.month);
   $topbar.innerHTML = `
     <div class="topbar-row">
@@ -64,7 +64,7 @@ function renderTopbar({ title, back, monthPicker }) {
       </div>` : ''}
       </div>
     </div>
-    ${monthPicker ? `<div class="chips" role="group" aria-label="Filtrar por uso">${USOS.map((u) => `<button class="chip ${state.uso === u ? 'is-active' : ''}" data-action="uso" data-value="${esc(u)}" aria-pressed="${state.uso === u}">${esc(u)}</button>`).join('')}</div>` : ''}`;
+    ${monthPicker || usoChips ? `<div class="chips" role="group" aria-label="Filtrar por uso">${USOS.map((u) => `<button class="chip ${state.uso === u ? 'is-active' : ''}" data-action="uso" data-value="${esc(u)}" aria-pressed="${state.uso === u}">${esc(u)}</button>`).join('')}</div>` : ''}`;
 }
 
 function mount(html) {
@@ -207,7 +207,9 @@ async function viewHome() {
     api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
   ]);
   // Mês corrente com entradas/saídas ainda previstas: mostra como o mês deve fechar.
-  const prevMes = state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? forecast.find((f) => f.mes === state.month) : null;
+  const prevBruto = state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? forecast.find((f) => f.mes === state.month) : null;
+  // Só o que ainda falta: itens já realizados já estão nos lançamentos.
+  const prevMes = prevBruto ? { ...prevBruto, itens: prevBruto.itens.filter((i) => !i.status || i.status === 'Previsto') } : null;
   const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
   // Taxa de poupança projetada: receitas e despesas que ainda faltam no mês entram na conta.
   const recFim = sum.receitas + (prevMes ? prevMes.itens.reduce((s, i) => s + Math.max(i.valor, 0), 0) : 0);
@@ -270,13 +272,19 @@ function accountItem(a, { compact = false } = {}) {
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },
   { id: 'balanco', label: 'Balanço' },
+  { id: 'ano', label: 'Ano' },
   { id: 'diario', label: 'Por dia' },
   { id: 'liquidez', label: 'Liquidez' },
 ];
 const segBar = (cur) => `<nav class="seg" aria-label="Relatórios">${SEGS.map((x) => `<a href="#/relatorios/${x.id}" class="${x.id === cur ? 'is-active' : ''}" ${x.id === cur ? 'aria-current="page"' : ''}>${x.label}</a>`).join('')}</nav>`;
 
-async function viewRelatorios(seg) {
+async function viewRelatorios(param) {
+  const [seg, sub] = String(param || '').split('/');
   const cur = SEGS.some((x) => x.id === seg) ? seg : 'categorias';
+  if (cur === 'ano') {
+    renderTopbar({ title: 'Relatórios', usoChips: true });
+    return mount(segBar(cur) + periodoHtml(await api.dataset(), sub));
+  }
   renderTopbar({ title: 'Relatórios', monthPicker: true });
   if (cur === 'balanco') return mount(segBar(cur) + await balancoHtml());
   if (cur === 'liquidez') {
@@ -379,6 +387,274 @@ async function balancoHtml() {
       `<span class="fine">${linhas.length} ${linhas.length === 1 ? 'mês' : 'meses'}</span>`)}
     ${card('Mês a mês', tabela, '<span class="fine">em R$</span>')}
     <p class="fine">Entradas sem venda de imóvel; transferências entre contas e pagamento de fatura não entram. Toque num mês para ver os lançamentos.</p>`;
+}
+
+// ---------- Ano e semestre: o período inteiro, um mês compensando o outro ----------
+
+const diasNoMes = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+
+/** Opções de período: cada ano com dados, seus semestres (quando diferem do ano) e os últimos 12 meses. */
+function periodos(months, today) {
+  const atual = today.slice(0, 7);
+  const anos = [...new Set(months.map((m) => m.slice(0, 4)))].sort().reverse();
+  const dentro = (de, ate) => months.filter((m) => m >= de && m <= ate).join();
+  const out = [];
+  anos.forEach((y) => {
+    out.push({ id: y, label: y, nome: `o ano de ${y}`, de: `${y}-01`, ate: `${y}-12` });
+    const doAno = dentro(`${y}-01`, `${y}-12`);
+    [['2', '07', '12'], ['1', '01', '06']].forEach(([s, a, b]) => {
+      const meses = dentro(`${y}-${a}`, `${y}-${b}`);
+      if (meses && meses !== doAno) out.push({ id: `${y}-S${s}`, label: `${s}º sem ${y.slice(2)}`, nome: `o ${s}º semestre de ${y}`, de: `${y}-${a}`, ate: `${y}-${b}` });
+    });
+  });
+  out.push({ id: '12m', label: '12 meses', nome: 'os últimos 12 meses', de: shiftMonth(atual, -11), ate: atual });
+  return out;
+}
+
+/** Totais de um mês: entradas (sem venda de imóvel), rendimentos, saídas e despesas por categoria. */
+function totaisDoMes(tx) {
+  const r = { entradas: 0, rendimentos: 0, saidas: 0, imovel: 0, cats: {}, recs: {} };
+  tx.forEach((t) => {
+    if (t.t === 'Receita') {
+      if (t.c === 'Venda de imóvel') { r.imovel += t.v; return; }
+      r.entradas += t.v;
+      r.recs[t.c] = (r.recs[t.c] || 0) + t.v;
+      if (t.c === 'Rendimentos') r.rendimentos += t.v;
+    } else if (t.t === 'Despesa') {
+      r.saidas -= t.v;
+      r.cats[t.c] = (r.cats[t.c] || 0) - t.v;
+    }
+  });
+  return r;
+}
+
+function periodoDados(d, p, uso, today) {
+  const atual = today.slice(0, 7);
+  const doUso = (t) => !uso || uso === 'Todos' || t.u === uso;
+  const temDados = new Set(d.months);
+  const porMes = {};
+  d.tx.forEach((t) => { const m = t.d.slice(0, 7); if (m >= p.de && m <= p.ate && doUso(t)) (porMes[m] = porMes[m] || []).push(t); });
+
+  // Base para estimar gastos que o Previsto não cobre (mercado, cartão): média dos 6 últimos meses fechados.
+  const fechados = d.months.filter((m) => m < atual).slice(-6);
+  const mediaSaidas = fechados.length ? fechados.reduce((s, m) => s + totaisDoMes(d.tx.filter((t) => t.d.startsWith(m) && doUso(t))).saidas, 0) / fechados.length : 0;
+  const prev = Object.fromEntries((d.forecast || []).map((f) => [f.mes, f.itens.filter((i) => !i.status || i.status === 'Previsto')]));
+  const projeta = !uso || uso === 'Todos';
+
+  const linhas = [];
+  for (let m = p.de; m <= p.ate; m = shiftMonth(m, 1)) {
+    const estado = m < atual ? 'fechado' : m === atual ? 'parcial' : 'futuro';
+    if (estado !== 'futuro' && !temDados.has(m)) continue;
+    if (estado === 'futuro' && !projeta) continue;
+    const r = totaisDoMes(porMes[m] || []);
+    const l = { mes: m, estado, ...r, resultado: r.entradas - r.saidas };
+    if (projeta && estado !== 'fechado') {
+      const itens = prev[m] || [];
+      const recPrev = itens.reduce((s, i) => s + Math.max(i.valor, 0), 0);
+      const despPrev = -itens.reduce((s, i) => s + Math.min(i.valor, 0), 0);
+      const entradas = r.entradas + recPrev;
+      const saidas = Math.max(r.saidas + despPrev, mediaSaidas);
+      l.proj = { entradas, saidas, resultado: entradas - saidas };
+    }
+    linhas.push(l);
+  }
+  const reais = linhas.filter((l) => l.estado !== 'futuro');
+  const parcial = reais.find((l) => l.estado === 'parcial');
+  const fracao = parcial ? Math.min(1, Number(today.slice(8, 10)) / diasNoMes(parcial.mes)) : 0;
+  const n = reais.filter((l) => l.estado === 'fechado').length + fracao;
+  const soma = (xs, f) => xs.reduce((s, l) => s + f(l), 0);
+  const tot = {
+    entradas: soma(reais, (l) => l.entradas), saidas: soma(reais, (l) => l.saidas),
+    rendimentos: soma(reais, (l) => l.rendimentos), imovel: soma(reais, (l) => l.imovel),
+  };
+  tot.resultado = tot.entradas - tot.saidas;
+  tot.taxa = tot.entradas > 0 ? tot.resultado / tot.entradas : null;
+
+  // Categorias do período, com média por mês.
+  const cats = {};
+  reais.forEach((l) => Object.entries(l.cats).forEach(([c, v]) => { cats[c] = (cats[c] || 0) + v; }));
+
+  // Projeção do fechamento: meses fechados como foram + o resto estimado.
+  const comProj = linhas.some((l) => l.proj);
+  const fim = comProj ? linhas.reduce((a, l) => {
+    const x = l.proj || l;
+    return { entradas: a.entradas + x.entradas, saidas: a.saidas + x.saidas };
+  }, { entradas: 0, saidas: 0 }) : null;
+  if (fim) { fim.resultado = fim.entradas - fim.saidas; fim.taxa = fim.entradas > 0 ? fim.resultado / fim.entradas : null; }
+
+  // Período anterior do mesmo tamanho, só se estiver todo fechado e com dados.
+  const tam = (() => { let k = 0; for (let m = p.de; m <= p.ate; m = shiftMonth(m, 1)) k += 1; return k; })();
+  const antDe = shiftMonth(p.de, -tam), antAte = shiftMonth(p.de, -1);
+  let anterior = null;
+  const antMeses = []; for (let m = antDe; m <= antAte; m = shiftMonth(m, 1)) antMeses.push(m);
+  if (antMeses.every((m) => temDados.has(m) && m < atual)) {
+    const ts = antMeses.map((m) => totaisDoMes(d.tx.filter((t) => t.d.startsWith(m) && doUso(t))));
+    const c = {};
+    ts.forEach((t) => Object.entries(t.cats).forEach(([k, v]) => { c[k] = (c[k] || 0) + v; }));
+    anterior = { n: antMeses.length, saidas: soma(ts, (t) => t.saidas), resultado: soma(ts, (t) => t.entradas - t.saidas), cats: c,
+      nome: tam === 6 ? `semestre anterior` : tam === 12 ? '12 meses anteriores' : 'período anterior' };
+  }
+
+  // O que puxou o pior e o melhor mês, comparando com a média dos outros meses fechados.
+  const fech = reais.filter((l) => l.estado === 'fechado');
+  const motivo = (l) => {
+    const outros = fech.filter((o) => o !== l);
+    if (!outros.length) return null;
+    const media = (k, f) => outros.reduce((s, o) => s + (f(o)[k] || 0), 0) / outros.length;
+    const desp = Object.keys(l.cats).map((c) => ({ c, v: l.cats[c], m: media(c, (o) => o.cats), tipo: 'despesa' }));
+    const rec = Object.keys(l.recs).map((c) => ({ c, v: l.recs[c], m: media(c, (o) => o.recs), tipo: 'receita' }));
+    return { desp: desp.sort((a, b) => (b.v - b.m) - (a.v - a.m))[0], rec: rec.sort((a, b) => (b.v - b.m) - (a.v - a.m))[0] };
+  };
+  const ordenados = [...fech].sort((a, b) => a.resultado - b.resultado);
+  const pior = ordenados[0] || null;
+  const melhor = ordenados[ordenados.length - 1] || null;
+
+  return { p, linhas, reais, n, tot, cats, fim, anterior, mediaSaidas, parcial, fracao,
+    pior: pior && { ...pior, motivo: motivo(pior) }, melhor: melhor && melhor !== pior ? { ...melhor, motivo: motivo(melhor) } : null };
+}
+
+/** Barras divergentes do resultado de cada mês: acima de zero sobrou, abaixo faltou. */
+function barrasResultado(linhas, { destaque = [] } = {}) {
+  const W = 340, H = 190, topo = 16, base = 36;
+  const val = (l) => (l.proj && l.estado !== 'fechado' ? l.proj.resultado : l.resultado);
+  const max = Math.max(1, ...linhas.map((l) => Math.max(val(l), 0)));
+  const min = Math.min(0, ...linhas.map((l) => Math.min(val(l), 0)));
+  const alt = H - topo - base;
+  const y = (v) => topo + ((max - v) / (max - min)) * alt;
+  const slot = W / linhas.length;
+  const bw = Math.min(26, slot * 0.62);
+  const zero = y(0);
+  const barras = linhas.map((l, i) => {
+    const v = val(l);
+    const x = i * slot + (slot - bw) / 2;
+    const h = Math.max(2, Math.abs(y(v) - zero));
+    const yy = v >= 0 ? zero - h : zero;
+    const cls = `${v >= 0 ? 'db-pos' : 'db-neg'}${l.estado !== 'fechado' ? ' db-est' : ''}`;
+    const rot = fmtMonthShort(l.mes).slice(0, 3);
+    const marca = destaque.includes(l.mes)
+      ? `<text class="db-val" x="${(x + bw / 2).toFixed(1)}" y="${(v >= 0 ? yy - 4 : yy + h + 11).toFixed(1)}" text-anchor="middle">${esc(fmtCompact(v))}</text>` : '';
+    const quando = l.estado === 'futuro' ? ' (estimado)' : l.estado === 'parcial' ? ' (em andamento)' : '';
+    return `<a href="${lancHref({ mes: l.mes })}" aria-label="${esc(fmtMonthShort(l.mes))}${quando}: ${v >= 0 ? 'sobrou' : 'faltou'} ${esc(fmtMoney(Math.abs(v)))}">
+      <title>${esc(fmtMonthShort(l.mes))}${quando}: ${esc(fmtMoney(v))}</title>
+      <rect class="db-hit" x="${(i * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}"></rect>
+      <rect class="${cls}" x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3"></rect>
+      ${marca}<text class="db-lab" x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(rot)}</text></a>`;
+  }).join('');
+  return `<svg class="divbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Resultado de cada mês">
+    <line class="db-zero" x1="0" x2="${W}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}"></line>${barras}</svg>`;
+}
+
+function periodoHtml(d, sel) {
+  const opcoes = periodos(d.months, state.today);
+  const p = opcoes.find((o) => o.id === sel) || opcoes[0];
+  const a = periodoDados(d, p, state.uso, state.today);
+  const chips = `<div class="chips chips-periodo" role="group" aria-label="Período">${opcoes.map((o) => `<a class="chip ${o.id === p.id ? 'is-active' : ''}" href="#/relatorios/ano/${o.id}" ${o.id === p.id ? 'aria-current="page"' : ''}>${esc(o.label)}</a>`).join('')}</div>`;
+  if (!a.reais.length) return chips + card('Período', '<p class="muted">Ainda não há lançamentos neste período.</p>');
+
+  const { tot, n } = a;
+  const ate = a.parcial ? ` até ${fmtDate(state.today).slice(0, 5)}` : '';
+  const kpis = `<div class="kpis">
+    <div class="kpi"><span>Entradas${ate}</span><strong class="pos">${fmtMoney(tot.entradas)}</strong></div>
+    <div class="kpi"><span>Saídas${ate}</span><strong class="neg">${fmtMoney(tot.saidas)}</strong></div>
+    <div class="kpi"><span>${tot.resultado >= 0 ? 'Sobrou' : 'Faltou'}</span><strong class="${tot.resultado >= 0 ? 'pos' : 'neg'}">${fmtMoney(Math.abs(tot.resultado))}</strong></div>
+    <div class="kpi"><span>Taxa de poupança</span><strong>${fmtPct(tot.taxa)}</strong></div>
+  </div>`;
+
+  // Um mês compensa o outro (só meses fechados; o mês corrente ainda pode mudar).
+  const fech = a.reais.filter((l) => l.estado === 'fechado');
+  const neg = fech.filter((l) => l.resultado < 0);
+  const pos = fech.filter((l) => l.resultado >= 0);
+  const somaNeg = neg.reduce((s, l) => s + l.resultado, 0);
+  const somaPos = pos.reduce((s, l) => s + l.resultado, 0);
+  const saldoFech = somaPos + somaNeg;
+  const qtd = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
+  const frase = !fech.length ? 'O primeiro mês do período ainda está em andamento.'
+    : neg.length
+      ? `Dos ${qtd(fech.length, 'mês fechado', 'meses fechados')}, ${neg.length === fech.length ? 'todos ficaram' : `${neg.length} ${neg.length === 1 ? 'ficou' : 'ficaram'}`} no vermelho (faltaram ${fmtMoneyShort(-somaNeg)} somando todos)${pos.length ? ` e ${pos.length} ${pos.length === 1 ? 'sobrou' : 'sobraram'} ${fmtMoneyShort(somaPos)}` : ''}. No saldo, ${saldoFech >= 0 ? `sobraram ${fmtMoneyShort(saldoFech)}` : `faltaram ${fmtMoneyShort(-saldoFech)}`}: média de ${fmtMoneyShort(saldoFech / fech.length)} por mês.`
+      : `Nenhum dos ${qtd(fech.length, 'mês fechado', 'meses fechados')} ficou no vermelho: sobraram ${fmtMoneyShort(somaPos)}, média de ${fmtMoneyShort(somaPos / fech.length)} por mês.`;
+  const motivoTxt = (l, ruim) => {
+    const m = l.motivo;
+    if (!m) return '';
+    const d1 = m.desp && m.desp.v - m.desp.m;
+    const r1 = m.rec && m.rec.v - m.rec.m;
+    if (ruim) return d1 > 0 ? ` Puxado por ${esc(m.desp.c)}: ${fmtMoneyShort(m.desp.v)} (média ${fmtMoneyShort(m.desp.m)}).` : '';
+    if (r1 > 0 && (!d1 || r1 >= -d1)) return ` Entrou ${esc(m.rec.c)} acima do normal: ${fmtMoneyShort(m.rec.v)} (média ${fmtMoneyShort(m.rec.m)}).`;
+    return '';
+  };
+  const destaques = [a.pior?.mes, a.melhor?.mes].filter(Boolean);
+  const extremos = [
+    a.melhor ? `<li class="row"><div><strong>Melhor mês · ${esc(fmtMonthShort(a.melhor.mes))}</strong><span class="sub">${a.melhor.resultado >= 0 ? 'Sobrou' : 'Faltou'} ${fmtMoneyShort(Math.abs(a.melhor.resultado))}.${motivoTxt(a.melhor, false)}</span></div></li>` : '',
+    a.pior ? `<li class="row"><div><strong>${a.pior.resultado < 0 ? 'Mês mais apertado' : 'Mês que menos sobrou'} · ${esc(fmtMonthShort(a.pior.mes))}</strong><span class="sub">${a.pior.resultado >= 0 ? 'Sobrou' : 'Faltou'} ${fmtMoneyShort(Math.abs(a.pior.resultado))}.${motivoTxt(a.pior, true)}</span></div></li>` : '',
+  ].join('');
+  const temEst = a.linhas.some((l) => l.estado !== 'fechado' && l.proj);
+  const compensa = card('Um mês compensa o outro', `${barrasResultado(a.linhas, { destaque: destaques })}
+    <div class="legend-inline"><span><i class="li-in"></i>Sobrou</span><span><i class="li-out"></i>Faltou</span>${temEst ? '<span><i class="li-est"></i>Estimado</span>' : ''}</div>
+    <p class="lead-txt">${frase}</p>${extremos ? `<ul class="list">${extremos}</ul>` : ''}`);
+
+  // Como deve fechar.
+  const proximos = a.linhas.filter((l) => l.estado === 'futuro').map((l) => fmtMonthShort(l.mes).slice(0, 3));
+  const fecha = a.fim && a.linhas.some((l) => l.estado === 'futuro') ? card(`Como ${p.nome} deve fechar`, `<div class="kpis kpis-2">
+      <div class="kpi"><span>Sobra estimada</span><strong class="${a.fim.resultado >= 0 ? 'pos' : 'neg'}">${fmtMoneyShort(a.fim.resultado)}</strong></div>
+      <div class="kpi"><span>Taxa de poupança</span><strong>${fmtPct(a.fim.taxa)}</strong></div></div>
+    <p class="fine">Soma o que já aconteceu com o que falta${proximos.length ? ` (resto de ${esc(fmtMonthShort(a.parcial?.mes || state.today.slice(0, 7)).slice(0, 3))} e ${esc(proximos.join(', '))})` : ' do mês'}: entradas do Previsto e, nas saídas, o Previsto ou a média de gastos dos últimos 6 meses (${fmtMoneyShort(a.mediaSaidas)}), o que for maior.</p>`) : '';
+
+  // Meta de aporte (sobra sem contar rendimentos).
+  const metaMes = d.perfil?.aposentadoria?.metaAporte;
+  const aporte = tot.resultado - tot.rendimentos;
+  const metaCard = metaMes && (state.uso === 'Todos') ? (() => {
+    const alvo = metaMes * n;
+    const w = Math.max(0, Math.min(100, (aporte / (alvo || 1)) * 100));
+    const cls = aporte >= alvo ? 'is-ok' : aporte >= alvo * 0.7 ? 'is-warn' : 'is-bad';
+    return card('Meta de aporte', `<div class="meter ${cls}" role="img" aria-label="${Math.round(w)}% da meta"><div class="meter-fill" data-w="${w.toFixed(1)}"></div></div>
+      <p class="lead-txt">${aporte >= 0 ? `Sobraram ${fmtMoneyShort(aporte)}` : `Faltaram ${fmtMoneyShort(-aporte)}`} sem contar rendimentos, ${aporte >= alvo ? 'acima' : 'abaixo'} da meta de ${fmtMoneyShort(alvo)} para o período (${fmtMoneyShort(metaMes)} por mês). Média: ${fmtMoneyShort(aporte / (n || 1))} por mês.</p>`,
+    aporte > 0 ? `<span class="fine">${fmtPct(aporte / (alvo || 1))} da meta</span>` : '');
+  })() : '';
+
+  // Comparação com o período anterior.
+  const ant = a.anterior;
+  const comp = ant ? (() => {
+    const gMes = tot.saidas / (n || 1), gAnt = ant.saidas / ant.n;
+    const sMes = tot.resultado / (n || 1), sAnt = ant.resultado / ant.n;
+    const v = (gMes - gAnt) / (gAnt || 1);
+    return `<p class="fine">Comparando com o ${esc(ant.nome)}: gastos de ${fmtMoneyShort(gMes)} por mês (${v > 0 ? '+' : ''}${fmtPct(v)}) e sobra de ${fmtMoneyShort(sMes)} por mês (antes ${fmtMoneyShort(sAnt)}).</p>`;
+  })() : '';
+
+  // Para onde foi o dinheiro.
+  const lista = Object.entries(a.cats).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
+  const totalCats = lista.reduce((s, [, v]) => s + v, 0) || 1;
+  const linhaCat = ([c, v], i) => {
+    let delta = '';
+    if (ant) {
+      const mAnt = (ant.cats[c] || 0) / ant.n, mAgora = v / (n || 1);
+      if (mAnt > 0) { const x = (mAgora - mAnt) / mAnt; delta = ` · <span class="delta ${x > 0.1 ? 'up' : x < -0.1 ? 'down' : ''}">${x > 0 ? '+' : ''}${fmtPct(x)}</span>`; }
+    }
+    return `<li><div class="cat-row"><span class="dot c${i < 8 ? i : 9}"></span><span class="cat-name">${esc(c)}</span>
+      <span class="cat-val"><span>${fmtMoney(v)}</span><em>${fmtPct(v / totalCats)} · ${fmtMoneyShort(v / (n || 1))}/mês${delta}</em></span></div></li>`;
+  };
+  const topo = lista.slice(0, 8).map(linhaCat).join('');
+  const resto = lista.slice(8).map((x, i) => linhaCat(x, i + 8)).join('');
+  const cats = card('Para onde foi', `<ul class="cat-list">${topo}</ul>${resto ? `<details class="more"><summary>Ver as outras ${lista.length - 8}</summary><ul class="cat-list">${resto}</ul></details>` : ''}`,
+    `<span class="fine">${lista.length} categorias</span>`);
+
+  // Mês a mês com acumulado.
+  let acum = 0;
+  const corpo = a.reais.map((l) => { acum += l.resultado; return { ...l, acum }; }).reverse().map((l) => `<tr class="${l.estado === 'parcial' ? 'is-current' : ''}">
+      <td><a href="${lancHref({ mes: l.mes })}">${esc(fmtMonthShort(l.mes))}${l.estado === 'parcial' ? '*' : ''}</a></td>
+      <td class="in">${fmtInt(l.entradas)}</td><td class="out">${fmtInt(l.saidas)}</td>
+      <td class="${l.resultado >= 0 ? 'in' : 'out'}">${fmtInt(l.resultado)}</td><td>${fmtInt(l.acum)}</td></tr>`).join('');
+  const tabela = card('Mês a mês', `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Resultado</th><th>Acumulado</th></tr></thead>
+    <tbody>${corpo}</tbody><tfoot><tr><td>Total</td><td>${fmtInt(tot.entradas)}</td><td>${fmtInt(tot.saidas)}</td><td>${fmtInt(tot.resultado)}</td><td></td></tr></tfoot></table></div>`,
+  '<span class="fine">em R$</span>');
+
+  const notas = [
+    'Entradas sem venda de imóvel; transferências entre contas, aplicações e pagamento de fatura não entram.',
+    tot.rendimentos ? `Os rendimentos (${fmtMoneyShort(tot.rendimentos)}) estão nas entradas.` : '',
+    tot.imovel ? `Ficou de fora a venda de imóvel: ${fmtMoneyShort(tot.imovel)}.` : '',
+    a.parcial ? `* ${fmtMonthShort(a.parcial.mes)} ainda em andamento; nas médias conta como ${fmtPct(a.fracao)} de mês.` : '',
+    state.uso !== 'Todos' ? `Filtro: uso ${esc(state.uso)} (sem estimativa de fechamento).` : '',
+  ].filter(Boolean).join(' ');
+
+  return `${chips}${kpis}${comp}${compensa}${fecha}${metaCard}${cats}${tabela}<p class="fine">${notas}</p>`;
 }
 
 function dailyCard(dd) {

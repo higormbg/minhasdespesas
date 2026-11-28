@@ -3,6 +3,18 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.13 · 28/11/2026 (API 1.9.11)
+
+- Relatórios: nova aba **Ano**, com o ano, cada semestre e os últimos 12 meses. Mostra entradas, saídas, quanto sobrou e a taxa de poupança do período. Tem também:
+  - um gráfico de quanto sobrou ou faltou em cada mês;
+  - o mês mais apertado e o melhor mês, com o que puxou cada um;
+  - uma estimativa de como o período deve fechar (o que falta vem do Previsto ou da média de gastos);
+  - a meta de aporte do período;
+  - as categorias com a média por mês e a comparação com o período anterior;
+  - uma tabela mês a mês com o acumulado.
+- Início: a estimativa de "fim do mês" agora conta só os itens do Previsto que ainda não aconteceram.
+- API: envia a meta de aporte mensal dos Parametros para o app.
+
 ## Arquivador · 28/11/2026 (correção)
 
 - O envio do resumo falhava ao descobrir o e-mail do dono (o Google exige uma permissão extra para isso). Agora usa o primeiro endereço da lista de e-mails dos lembretes, sem pedir nova autorização.

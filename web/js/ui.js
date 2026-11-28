@@ -20,6 +20,9 @@ export const fmtMoney = (v) => (v == null ? '—' : hidden ? MASK : money.format
 const plain = new Intl.NumberFormat(CONFIG.LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Número sem "R$" (tabelas estreitas, com a moeda no cabeçalho). */
 export const fmtNum = (v) => (v == null ? '—' : hidden ? '•••' : plain.format(v));
+const inteiro = new Intl.NumberFormat(CONFIG.LOCALE, { maximumFractionDigits: 0 });
+/** Número inteiro sem "R$" (tabelas com várias colunas). */
+export const fmtInt = (v) => (v == null ? '—' : hidden ? '•••' : inteiro.format(v));
 export const fmtMoneyShort = (v) => (v == null ? '—' : hidden ? MASK : moneyShort.format(v));
 // Texto livre com valores (insights, observações): no modo privacidade, troca cada quantia pela máscara.
 const QUANTIA = /(?:R\$|US\$|U\$|€|\$)\s?-?\d+(?:[.,]\d+)*(?:\s?(?:mil|mi|milhão|milhões|bi)\b)?/gi;
