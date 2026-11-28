@@ -3,6 +3,20 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.5.0 · 28/11/2026
+
+- **Novo visual no estilo SAP Fiori (Horizon)**: claro de dia e escuro à noite, conforme o
+  ajuste do celular. Barra superior e de abas brancas com sombra leve, cartões sem borda,
+  indicadores com número grande, filtros como botões segmentados, azul Fiori como cor de ação
+  e paleta de gráficos do Fiori. Ícone do app e cor da barra do sistema atualizados.
+- **Aba Relatórios** (substitui Gastos), com três visões:
+  - **Categorias**: rosca com a participação de cada categoria e lista com valor, % do total e
+    variação contra a média dos 3 meses anteriores.
+  - **Balanço**: Entradas x Saídas dos últimos 12 meses em colunas e tabela mês a mês com
+    resultado e média. Cada mês abre os lançamentos.
+  - **Por dia**: despesas dia a dia com acumulado (o que antes ficava em Gastos).
+- Links antigos `#/gastos` continuam funcionando.
+
 ## 1.4.0 · 28/11/2026
 
 - **Bloqueio com Face ID** (Mais › Segurança): o app pede Face ID, Touch ID ou a senha do aparelho

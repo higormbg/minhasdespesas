@@ -5,7 +5,7 @@ import { api } from './api.js';
 import { lock } from './lock.js';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
-  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar,
+  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum,
 } from './ui.js';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
@@ -28,7 +28,7 @@ const $banner = document.getElementById('banner');
 
 const TABS = [
   { route: 'inicio', label: 'Início', icon: 'home' },
-  { route: 'gastos', label: 'Gastos', icon: 'chart' },
+  { route: 'relatorios', label: 'Relatórios', icon: 'chart' },
   { route: 'investimentos', label: 'Investir', icon: 'invest' },
   { route: 'previsto', label: 'Previsto', icon: 'calendar' },
   { route: 'mais', label: 'Mais', icon: 'more' },
@@ -42,6 +42,7 @@ function parseRoute() {
 }
 
 function renderTabbar(active) {
+  if (active === 'gastos' || active === 'lancamentos') active = 'relatorios';
   $tabbar.innerHTML = TABS.map((t) => `<a href="#/${t.route}" class="tab ${active === t.route ? 'is-active' : ''}" ${active === t.route ? 'aria-current="page"' : ''}>${icon(t.icon)}<span>${t.label}</span></a>`).join('');
 }
 
@@ -50,7 +51,7 @@ function renderTopbar({ title, back, monthPicker }) {
   $topbar.innerHTML = `
     <div class="topbar-row">
       ${back === 'history' ? `<button class="icon-btn" data-action="back" aria-label="Voltar">${icon('back')}</button>`
-        : back ? `<a class="icon-btn" href="${back}" aria-label="Voltar">${icon('back')}</a>` : title ? '' : `<span class="brand">${esc(CONFIG.APP_NAME)}</span>`}
+        : back ? `<a class="icon-btn" href="${back}" aria-label="Voltar">${icon('back')}</a>` : title ? '' : `<span class="brand"><span class="brand-mark">${icon('chart')}</span>${esc(CONFIG.APP_NAME)}</span>`}
       ${title ? `<h1 class="title ${back ? '' : 'title-left'}">${esc(title)}</h1>` : '<span></span>'}
       <div class="topbar-actions">
         <button class="icon-btn eye" data-action="privacy" aria-pressed="${state.hidden}" aria-label="${state.hidden ? 'Mostrar valores' : 'Ocultar valores'}">${icon(state.hidden ? 'eyeOff' : 'eye')}</button>
@@ -175,7 +176,7 @@ async function viewHome() {
     ${kpis}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
     ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
-    ${card(`Gastos por categoria · ${fmtMonth(state.month)}`, hBars(topCats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }), `<a class="link" href="#/gastos">Todas</a>`)}
+    ${card(`Gastos por categoria · ${fmtMonth(state.month)}`, hBars(topCats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }), `<a class="link" href="#/relatorios/categorias">Todas</a>`)}
     ${state.uso === 'Todos' ? card('Despesas por uso', stacked([
       { label: 'Comum', valor: split.Comum || 0 }, { label: 'Higor', valor: split.Higor || 0 }, { label: 'Ângela', valor: split['Ângela'] || 0 },
     ], { href: (p) => lancHref({ tipo: 'Despesa', uso: p.label }) })) : ''}
@@ -216,15 +217,72 @@ function accountItem(a, { compact = false } = {}) {
     <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
 }
 
-async function viewGastos() {
-  renderTopbar({ title: 'Gastos', monthPicker: true });
-  const [cats, dd] = await Promise.all([api.categories(state.month, state.uso), api.daily(state.month, state.uso, state.today)]);
+const SEGS = [
+  { id: 'categorias', label: 'Categorias' },
+  { id: 'balanco', label: 'Balanço' },
+  { id: 'diario', label: 'Por dia' },
+];
+const segBar = (cur) => `<nav class="seg" aria-label="Relatórios">${SEGS.map((x) => `<a href="#/relatorios/${x.id}" class="${x.id === cur ? 'is-active' : ''}" ${x.id === cur ? 'aria-current="page"' : ''}>${x.label}</a>`).join('')}</nav>`;
+
+async function viewRelatorios(seg) {
+  const cur = SEGS.some((x) => x.id === seg) ? seg : 'categorias';
+  renderTopbar({ title: 'Relatórios', monthPicker: true });
+  if (cur === 'balanco') return mount(segBar(cur) + await balancoHtml());
+  if (cur === 'diario') {
+    const dd = await api.daily(state.month, state.uso, state.today);
+    return mount(segBar(cur) + dailyCard(dd));
+  }
+  const cats = await api.categories(state.month, state.uso);
+  return mount(segBar(cur) + categoriasHtml(cats));
+}
+
+/** Categorias: rosca com as 8 maiores (+ Outras) e lista com valor, % e variação. */
+function categoriasHtml(cats) {
   const total = cats.reduce((s, c) => s + c.total, 0);
-  mount(`
-    <a class="lead lead-link" href="${lancHref({ tipo: 'Despesa' })}">Total de despesas em ${esc(fmtMonth(state.month).toLowerCase())}: <strong>${fmtMoney(total)}</strong>${state.uso !== 'Todos' ? ` · uso ${esc(state.uso)}` : ''}</a>
-    ${card('Por categoria', hBars(cats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }))}
-    <p class="fine">A variação compara com a média dos 3 meses anteriores. Toque numa categoria para ver o detalhe.</p>
-    ${dailyCard(dd)}`);
+  if (!total) return card('Despesas por categoria', '<p class="muted">Nenhuma despesa neste mês.</p>');
+  const top = cats.slice(0, 8).map((c, i) => ({ ...c, cor: i }));
+  const resto = cats.slice(8);
+  const partes = resto.length ? [...top, { categoria: 'Outras', total: resto.reduce((s, c) => s + c.total, 0), cor: 8, outras: true }] : top;
+  const linha = (c) => {
+    const cor = c.cor ?? 9;
+    const delta = c.variacao == null ? '' : ` · <span class="delta ${c.variacao > 0.1 ? 'up' : c.variacao < -0.1 ? 'down' : ''}">${c.variacao > 0 ? '+' : ''}${fmtPct(c.variacao)} vs média</span>`;
+    return `<li><a class="cat-row" href="#/gastos/${encodeURIComponent(c.categoria)}"><span class="dot c${cor}"></span>
+      <span class="cat-name">${esc(c.categoria)}</span>
+      <span class="cat-val"><span>${fmtMoney(c.total)}</span><em>${fmtPct(c.total / total)}${delta}</em></span>${icon('right')}</a></li>`;
+  };
+  return `${card(`Despesas · ${fmtMonth(state.month)}`,
+    donut(partes.map((p) => ({ valor: p.total, cor: p.cor })), { total, label: 'Despesas' })
+    + `<ul class="cat-list">${cats.map((c, i) => linha({ ...c, cor: i < 8 ? i : 9 })).join('')}</ul>`,
+    `<a class="link" href="${lancHref({ tipo: 'Despesa' })}">Lançamentos</a>`)}
+    <p class="fine">Percentual sobre o total de despesas do mês. A variação compara com a média dos 3 meses anteriores.${state.uso !== 'Todos' ? ` Filtro: uso ${esc(state.uso)}.` : ''}</p>`;
+}
+
+/** Balanço: entradas x saídas dos últimos 12 meses até o mês escolhido, com tabela mês a mês. */
+async function balancoHtml() {
+  const idx = state.months.indexOf(state.month);
+  const meses = state.months.slice(Math.max(0, idx - 11), idx + 1);
+  const linhas = await Promise.all(meses.map(async (m) => {
+    const s = await api.summary(m, state.uso);
+    return { key: m, label: fmtMonthShort(m).slice(0, 3), mes: m, entradas: s.receitas, saidas: s.despesas, resultado: s.saldo };
+  }));
+  const tot = linhas.reduce((a, l) => ({ e: a.e + l.entradas, s: a.s + l.saidas }), { e: 0, s: 0 });
+  const n = linhas.length || 1;
+  const cur = linhas[linhas.length - 1];
+  const cls = (v) => (v >= 0 ? 'in' : 'out');
+  const tabela = `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Resultado</th></tr></thead><tbody>
+    ${[...linhas].reverse().map((l) => `<tr class="${l.key === state.month ? 'is-current' : ''}">
+      <td><a href="${lancHref({ mes: l.mes })}">${esc(fmtMonthShort(l.mes))}</a></td>
+      <td class="in">${fmtNum(l.entradas)}</td><td class="out">${fmtNum(l.saidas)}</td><td class="${cls(l.resultado)}">${fmtNum(l.resultado)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Média</td><td>${fmtNum(tot.e / n)}</td><td>${fmtNum(tot.s / n)}</td><td>${fmtNum((tot.e - tot.s) / n)}</td></tr></tfoot></table></div>`;
+  return `<div class="kpis">
+      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Entradas · ${esc(fmtMonthShort(state.month))}</span><strong class="pos">${fmtMoney(cur?.entradas)}</strong></a>
+      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Saídas · ${esc(fmtMonthShort(state.month))}</span><strong class="neg">${fmtMoney(cur?.saidas)}</strong></a>
+    </div>
+    ${card('Entradas x Saídas', `${gBars(linhas, { highlight: state.month, href: (p) => lancHref({ mes: p.key }) })}
+      <div class="legend-inline"><span><i class="li-in"></i>Entradas</span><span><i class="li-out"></i>Saídas</span></div>`,
+      `<span class="fine">${linhas.length} ${linhas.length === 1 ? 'mês' : 'meses'}</span>`)}
+    ${card('Mês a mês', tabela, '<span class="fine">em R$</span>')}
+    <p class="fine">Entradas sem venda de imóvel; transferências entre contas e pagamento de fatura não entram. Toque num mês para ver os lançamentos.</p>`;
 }
 
 function dailyCard(dd) {
@@ -251,7 +309,7 @@ function txItem(t, { showDate = false } = {}) {
 }
 
 async function viewCategoria(cat) {
-  renderTopbar({ title: cat, back: '#/gastos', monthPicker: true });
+  renderTopbar({ title: cat, back: '#/relatorios/categorias', monthPicker: true });
   const d = await api.categoryDetail(cat, state.month, state.uso);
   const trend = d.trend.map((t) => ({ key: t.mes, label: fmtMonthShort(t.mes), valor: t.total }));
   const media = trend.length > 1 ? trend.slice(0, -1).reduce((s, t) => s + t.valor, 0) / (trend.length - 1) : null;
@@ -552,7 +610,7 @@ async function route({ keepScroll = false } = {}) {
   try {
     if (r === 'lancamentos') await viewLancamentos(param);
     else if (r === 'gastos' && param) await viewCategoria(param);
-    else if (r === 'gastos') await viewGastos();
+    else if (r === 'gastos' || r === 'relatorios') await viewRelatorios(param);
     else if (r === 'investimentos') await viewInvestimentos();
     else if (r === 'previsto') await viewPrevisto();
     else if (r === 'mais') await viewMais(param);

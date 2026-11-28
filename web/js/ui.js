@@ -17,6 +17,9 @@ let hidden = false;
 export const setHidden = (v) => { hidden = Boolean(v); };
 const MASK = 'R$ •••••';
 export const fmtMoney = (v) => (v == null ? '—' : hidden ? MASK : money.format(v));
+const plain = new Intl.NumberFormat(CONFIG.LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Número sem "R$" (tabelas estreitas, com a moeda no cabeçalho). */
+export const fmtNum = (v) => (v == null ? '—' : hidden ? '•••' : plain.format(v));
 export const fmtMoneyShort = (v) => (v == null ? '—' : hidden ? MASK : moneyShort.format(v));
 export const fmtCompact = (v) => (v == null ? '—' : hidden ? '•••' : compact.format(v));
 export const fmtPct = (v) => (v == null ? '—' : pct.format(v));
@@ -86,6 +89,36 @@ export function dayBars(days, { highlight } = {}) {
     return `<div class="daybar ${d.dia === highlight ? 'is-current' : ''}" title="${esc(d.dia.slice(8))}: ${fmtMoney(d.total)}">
       <div class="daybar-track">${h ? `<div class="daybar-fill" data-h="${h.toFixed(1)}"></div>` : ''}</div>
       <span class="daybar-label">${showLabel(i) ? Number(d.dia.slice(8)) : ''}</span></div>`;
+  }).join('')}</div>`;
+}
+
+// Rosca (participação de cada categoria). Segmentos via stroke-dasharray; cores por classe (CSP sem inline).
+export function donut(parts, { total, label = 'Total' } = {}) {
+  const sum = total ?? parts.reduce((s, p) => s + p.valor, 0);
+  const r = 80;
+  const C = 2 * Math.PI * r;
+  let off = 0;
+  const segs = parts.map((p, i) => {
+    const len = sum ? (p.valor / sum) * C : 0;
+    const gap = parts.length > 1 ? Math.min(2, len / 3) : 0;
+    const el = `<circle class="c${p.cor ?? i % 10}" r="${r}" cx="100" cy="100" stroke-dasharray="${Math.max(len - gap, 0).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;
+    off += len;
+    return el;
+  }).join('');
+  return `<div class="donut-wrap"><svg class="donut" viewBox="0 0 200 200" role="img" aria-label="Participação por categoria">
+    <circle class="track" r="${r}" cx="100" cy="100"/>${segs}</svg>
+    <div class="donut-center"><span>${esc(label)}</span><strong>${fmtMoney(sum)}</strong></div></div>`;
+}
+
+// Entradas x Saídas: duas colunas por mês. Com href, cada mês vira link.
+export function gBars(points, { highlight, href } = {}) {
+  const max = Math.max(...points.flatMap((p) => [p.entradas, p.saidas]), 1);
+  const h = (v) => (v > 0 ? Math.max(2, (v / max) * 100).toFixed(1) : '0');
+  return `<div class="gbars" role="img" aria-label="Entradas e saídas por mês">${points.map((p) => {
+    const inner = `<div class="gbar-cols"><div class="gbar-in" data-h="${h(p.entradas)}"></div><div class="gbar-out" data-h="${h(p.saidas)}"></div></div>
+      <span class="gbar-label">${esc(p.label)}</span>`;
+    const cls = `gbar ${p.key === highlight ? 'is-current' : ''}`;
+    return href ? `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: entradas ${fmtMoney(p.entradas)}, saídas ${fmtMoney(p.saidas)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`;
   }).join('')}</div>`;
 }
 
