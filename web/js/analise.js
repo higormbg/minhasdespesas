@@ -521,7 +521,7 @@ function planoCard(a) {
     <ul class="list">${p.opcoes.map(linha).join('')}</ul>
     <ul class="tips">
       <li>${icon('check', 'ico ico-sm')}<div><strong>Extras direto para o investimento</strong><span>PLR, 1/3 de férias e aumentos não entram na conta: investidos, adiantam a data ou permitem um padrão maior.</span></div></li>
-      <li>${icon('check', 'ico ico-sm')}<div><strong>Aluguel continua depois de parar</strong><span>Cada R$ 1 mil de aluguel exige R$ ${Math.round(12 / x.retirada)} mil a mais de patrimônio. Ter a casa quitada antes de parar reduz a meta nesse valor.</span></div></li>
+      <li>${icon('check', 'ico ico-sm')}<div><strong>Aluguel já está na conta</strong><span>Vocês escolheram alugar perto do trabalho enquanto o juro rende mais que o aluguel. O aluguel segue no gasto depois de parar (cada R$ 1 mil por mês pede R$ ${Math.round(12 / x.retirada)} mil de patrimônio). Vale reavaliar se os juros caírem muito ou na hora de parar, quando morar perto do trabalho deixa de pesar.</span></div></li>
       <li>${icon('check', 'ico ico-sm')}<div><strong>Troca de carro no orçamento</strong><span>Na aposentadoria, reserve no gasto mensal a troca dos veículos de tempos em tempos.</span></div></li>
     </ul>
     ${bens.length ? `<p class="fine">Bens fora da conta (perdem valor e um dia precisam ser trocados): ${bens.map(([n, v]) => `${esc(n)} ${fmtMoney(v)}`).join(' · ')}.</p>` : ''}
