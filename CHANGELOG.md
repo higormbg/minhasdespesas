@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.7.2 · 28/11/2026
+
+- Investimentos: banco/corretora onde cada aplicação está (sigla + nome; o emissor aparece à parte
+  quando é outro) e cartão **Por banco** com total e % de cada um; tocar filtra a carteira.
+  Planilha: coluna `Plataforma` (AN) na aba Investimentos; API envia `plataforma`.
+
 ## 1.7.1 · 28/11/2026
 
 - Previsto: o mês corrente aparece como "até o fim do mês" (só o que ainda falta) e sai do

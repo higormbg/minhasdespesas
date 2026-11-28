@@ -138,6 +138,7 @@ function handleInvestments_() {
       veredito: str_(r['Veredito']), diferenca: numOrNull_(r['Diferenca']),
       equivalente: eq !== null ? Math.round(eq) + '% do CDI' : null,
       classe: str_(r['Classe']), alertaFgc: str_(r['Alerta FGC']), situacao: str_(r['Situacao vencimento']),
+      plataforma: str_(r['Plataforma']),
     };
   });
   // Por mês: total e quantos investimentos têm saldo naquele mês (o app marca meses incompletos).

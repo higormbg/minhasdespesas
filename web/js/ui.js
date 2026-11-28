@@ -146,7 +146,7 @@ export function applyDims(root) {
 
 // Monograma de cada banco: sigla + cor própria do app (não reproduz logotipos das marcas).
 const BANKS = [
-  [/^ita[uú]/i, 'IT', 0], [/^nubank/i, 'NU', 1], [/^(mercado ?pago|mp\b)/i, 'MP', 3], [/^xp\b/i, 'XP', 5],
+  [/^ita[uú]/i, 'IT', 0], [/^nubank/i, 'NU', 1], [/^(mercado ?pago|mp\b)/i, 'MP', 3], [/^xp\b/i, 'XP', 5], [/^tesouro/i, 'TD', 4],
   [/^c6/i, 'C6', 8], [/^caixa/i, 'CX', 4], [/^sicredi/i, 'SI', 2], [/^wise/i, 'WS', 7], [/^avenue/i, 'AV', 6],
   [/^amazon/i, 'AZ', 9], [/^rai[oô]/i, 'RA', 7], [/^wiipo/i, 'WP', 2], [/^ticket/i, 'TK', 6], [/^fgts/i, 'FG', 9],
 ];

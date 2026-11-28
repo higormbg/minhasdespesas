@@ -448,7 +448,8 @@ async function viewInvestimentos() {
       ? `<ul class="list">${agenda.map((i) => { const d = daysBetween(state.today, i.vencimento); return `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · ${fmtDate(i.vencimento)} · ${fmtMoney(i.saldo)}</span></div>${badge(d < 0 ? 'Vencido' : d === 0 ? 'Hoje' : `${d} dias`, d <= 30 ? 'bad' : 'warn')}</li>`; }).join('')}</ul>`
       : '<p class="muted">Nada vence nos próximos 90 dias.</p>')}
     ${evolucaoCard(patrimonio, itens.length)}
-    ${card(`Carteira · ${itens.length}`, itens.length ? `<ul class="invest-list">${itens.map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}
+    ${porBancoCard(itens, total)}
+    ${card(`Carteira · ${filtrados(itens).length}${state.invPlat ? ` · ${esc(state.invPlat)}` : ''}`, itens.length ? `<ul class="invest-list">${filtrados(itens).map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}
     <p class="fine">Valores líquidos estimados descontam IOF e IR. A análise compara manter com resgatar e reaplicar; a decisão é de vocês.</p>`);
 }
 
@@ -462,12 +463,26 @@ function evolucaoCard(patrimonio, totalItens) {
     + (algum ? '<p class="fine">* Mês parcial: ainda faltam saldos de alguns investimentos naquela data, então a diferença não é rendimento. Fica completo conforme os extratos mensais chegam.</p>' : ''));
 }
 
+const filtrados = (itens) => (state.invPlat ? itens.filter((i) => i.plataforma === state.invPlat) : itens);
+
+/** Quanto há em cada banco/corretora; tocar filtra a carteira. */
+function porBancoCard(itens, total) {
+  const por = {};
+  itens.forEach((i) => { if (i.plataforma) por[i.plataforma] = (por[i.plataforma] || { valor: 0, n: 0 }); if (i.plataforma) { por[i.plataforma].valor += i.saldo || 0; por[i.plataforma].n += 1; } });
+  const lista = Object.entries(por).sort((a, b) => b[1].valor - a[1].valor);
+  if (!lista.length) return '';
+  return card('Por banco', `<ul class="list">${lista.map(([nome, x]) => `<li><button class="row row-link plat-row ${state.invPlat === nome ? 'is-active' : ''}" data-action="inv-plat" data-value="${esc(nome)}" aria-pressed="${state.invPlat === nome}">
+      ${bankAvatar(nome, nome)}<div><strong>${esc(nome)}</strong><span class="sub">${x.n} ${x.n === 1 ? 'investimento' : 'investimentos'} · ${fmtPct(total ? x.valor / total : 0)}</span></div>
+      <span class="row-value">${fmtMoney(x.valor)}</span></button></li>`).join('')}</ul>`,
+  state.invPlat ? '<button class="link-btn" data-action="inv-plat" data-value="">Ver todos</button>' : '<span class="fine">toque para filtrar</span>');
+}
+
 function investItem(i) {
   const venc = i.vencimento ? `vence ${fmtDate(i.vencimento)}` : 'sem vencimento';
   const tags = [i.isento ? badge('Isento de IR', 'ok') : '', i.fgc ? badge('FGC') : badge('Sem FGC', 'muted'), i.moeda ? badge(i.moeda) : ''].join('');
   const veredCls = /Manter|Levar/.test(i.veredito) ? 'ok' : /compensa/.test(i.veredito) ? 'warn' : 'muted';
   return `<li class="invest">
-    <div class="invest-top"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · ${esc(i.titular)} · ${esc(i.taxa)}</span></div><span class="row-value">${fmtMoney(i.saldo)}</span></div>
+    <div class="invest-top">${i.plataforma ? bankAvatar(i.plataforma, i.plataforma) : ''}<div><strong>${esc(i.produto)}</strong><span class="sub">${i.plataforma ? `<b class="plat">${esc(i.plataforma)}</b> · ` : ''}${i.instituicao && i.instituicao !== i.plataforma ? `emissor ${esc(i.instituicao)} · ` : ''}${esc(i.titular)} · ${esc(i.taxa)}</span></div><span class="row-value">${fmtMoney(i.saldo)}</span></div>
     <div class="invest-tags">${tags}</div>
     <dl class="invest-grid">
       <div><dt>Aplicado</dt><dd>${fmtMoney(i.aplicado)}</dd></div>
@@ -666,6 +681,11 @@ document.addEventListener('click', async (ev) => {
       toast(e.message || 'Não foi possível salvar.');
       api.reload().catch(() => {});
     }
+    return;
+  }
+  if (action === 'inv-plat') {
+    state.invPlat = state.invPlat === el.dataset.value || !el.dataset.value ? null : el.dataset.value;
+    route({ keepScroll: true });
     return;
   }
   if (action === 'unlock') {
