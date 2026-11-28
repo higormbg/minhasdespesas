@@ -2,7 +2,7 @@
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
 // Mantenha igual a CONFIG.VERSION (js/config.js). Mudar este valor publica uma versão nova.
-const VERSION = 'md-1.3.1';
+const VERSION = 'md-1.4.0';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   './js/api.js',
   './js/ui.js',
   './js/config.js',
+  './js/lock.js',
   './assets/icons/icon-192.png',
   './assets/icons/apple-touch-icon.png',
 ];

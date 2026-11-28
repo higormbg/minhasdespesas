@@ -32,11 +32,16 @@ Para **toda** requisição, nesta ordem:
    - `exp` no futuro;
    - `email_verified` verdadeiro;
    - e-mail presente na lista `ALLOWED_EMAILS`.
-2. Se tudo passar, emite uma **sessão própria**: payload com e-mail, expiração (14 dias) e versão, assinado com HMAC-SHA256 usando `SESSION_SECRET`.
+2. Se tudo passar, emite uma **sessão própria**: payload com e-mail, expiração (7 dias) e versão, assinado com HMAC-SHA256 usando `SESSION_SECRET`.
 3. Demais ações: valida assinatura (comparação em tempo constante), expiração, versão e se o e-mail **continua** na lista.
 4. Só então lê ou grava a planilha.
 5. Toda escrita é registrada na aba **Auditoria** com o e-mail já verificado, usando `LockService` para evitar concorrência.
 6. Limite simples de requisições por usuário (`CacheService`).
+7. **Renovação:** se faltam menos de 3 dias para a sessão vencer, a resposta traz uma sessão nova
+   (mesmas regras, nova expiração de 7 dias). Sessão sem uso por 7 dias expira.
+8. **Login negado:** conta Google válida fora de `ALLOWED_EMAILS` é registrada na Auditoria e gera
+   e-mail para `ALERT_EMAIL` (ou o primeiro da lista), no máximo 1 por hora por conta. O e-mail
+   tentado não volta para quem tentou.
 
 ## Dados no aparelho
 
@@ -44,11 +49,16 @@ Desde a versão 1.3.0 o app guarda o último snapshot no **IndexedDB** do própr
 na hora. Regras:
 
 - Só é usado com sessão válida (a validade é lida do token; quem autoriza continua sendo a API).
-- É apagado no **Sair**, quando a sessão expira (14 dias) e quando a API responde que a sessão
+- É apagado no **Sair**, quando a sessão expira (7 dias sem uso) e quando a API responde que a sessão
   foi revogada ou o e-mail perdeu acesso. Revogar sessões (`revokeAllSessions`) apaga o cache
   na próxima vez que o app abrir com internet.
 - Fica isolado na origem do site e protegido pela criptografia e pelo código do aparelho.
 - O service worker continua sem guardar nenhuma resposta da API.
+- **Bloqueio com Face ID** (opcional, Mais › Segurança): WebAuthn com o autenticador do próprio
+  aparelho e verificação do usuário obrigatória. Pede ao abrir e ao voltar depois de 5 minutos, e
+  esconde a tela na prévia do seletor de apps. É uma trava local, como a de app de banco: protege
+  contra quem pega o celular desbloqueado; a proteção dos dados continua sendo o login + a API.
+  Nenhum dado biométrico chega ao app. O iPhone pode listar a credencial em Ajustes › Senhas.
 - **Modo privacidade** (olho no topo): os valores em dinheiro são mascarados na geração da tela,
   então nem chegam ao HTML. A escolha fica salva no aparelho.
 
@@ -61,6 +71,7 @@ na hora. Regras:
 | `SPREADSHEET_ID` | ID da planilha |
 | `SESSION_SECRET` | Segredo aleatório, 64+ caracteres |
 | `SESSION_VERSION` | Número inteiro; incrementar invalida todas as sessões |
+| `ALERT_EMAIL` | Opcional. Quem recebe o alerta de login negado (padrão: primeiro de `ALLOWED_EMAILS`) |
 
 ## Rotação e incidentes
 

@@ -2,6 +2,7 @@
 
 import { CONFIG } from './config.js';
 import { api } from './api.js';
+import { lock } from './lock.js';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar,
@@ -108,11 +109,59 @@ function viewLogin() {
   if (CONFIG.MODE === 'live') initGoogleSignIn();
 }
 
+function viewLock() {
+  document.body.classList.add('is-login');
+  $topbar.innerHTML = '';
+  $tabbar.innerHTML = '';
+  $view.innerHTML = `
+    <div class="login">
+      <div class="login-logo">${icon('lock', 'ico ico-xl')}</div>
+      <h1>${esc(CONFIG.APP_NAME)}</h1>
+      <p class="muted">App bloqueado.</p>
+      <button class="btn btn-primary" data-action="unlock">Desbloquear com Face ID</button>
+      <button class="btn btn-ghost btn-neutral" data-action="logout">Sair e entrar com o Google</button>
+      <p class="credit">v${esc(CONFIG.VERSION)} · Desenvolvido por ${esc(CONFIG.AUTHOR)}</p>
+    </div>`;
+}
+
+async function tryUnlock() {
+  if (await lock.verify()) { await start(); return true; }
+  return false;
+}
+
+// ---------- Patrimônio (contas + investimentos) ----------
+
+const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
+
+/** Soma o que é conferido: investimentos (posição atual) + saldo das contas − faturas abertas. */
+function patrimonioTotal(accounts, invest) {
+  const investido = invest.itens.reduce((s, i) => s + (i.saldo || 0), 0);
+  let emConta = 0;
+  let faturas = 0;
+  accounts.filter((a) => !TIPOS_INVEST.has(a.tipo) && a.conferido && a.saldo != null).forEach((a) => {
+    if (a.tipo === 'Cartão de crédito') faturas += a.saldo; else emConta += a.saldo;
+  });
+  return { investido, emConta, faturas, total: investido + emConta + faturas };
+}
+
+function patrimonioCard(p) {
+  return `<a class="card networth" href="#/investimentos">
+    <span class="networth-label">Patrimônio</span>
+    <strong class="networth-total">${fmtMoney(p.total)}</strong>
+    <dl class="networth-grid">
+      <div><dt>Investimentos</dt><dd>${fmtMoney(p.investido)}</dd></div>
+      <div><dt>Em contas</dt><dd>${fmtMoney(p.emConta)}</dd></div>
+      <div><dt>Faturas abertas</dt><dd class="${p.faturas < 0 ? 'neg' : ''}">${fmtMoney(p.faturas)}</dd></div>
+    </dl>
+    <span class="fine">Só saldos conferidos nos extratos.</span>
+  </a>`;
+}
+
 async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, cats, split, insights, accounts] = await Promise.all([
+  const [sum, cats, split, insights, accounts, invest] = await Promise.all([
     api.summary(state.month, state.uso), api.categories(state.month, state.uso),
-    api.usoSplit(state.month), api.insights(), api.accounts(),
+    api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(),
   ]);
   const kpis = `<div class="kpis">
     <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${fmtMoney(sum.receitas)}</strong></a>
@@ -124,6 +173,7 @@ async function viewHome() {
   const topCats = cats.slice(0, 6);
   mount(`
     ${kpis}
+    ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
     ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
     ${card(`Gastos por categoria · ${fmtMonth(state.month)}`, hBars(topCats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }), `<a class="link" href="#/gastos">Todas</a>`)}
     ${state.uso === 'Todos' ? card('Despesas por uso', stacked([
@@ -265,20 +315,41 @@ async function lancResult() {
     ${card('', `<ul class="lanc-days">${grupos}</ul>`)}`;
 }
 
+const pctCdi = (taxa) => { const m = /([\d.,]+)% do CDI/.exec(taxa || ''); return m ? Number(m[1].replace(',', '.')) : null; };
+
+/** Pontos de atenção da carteira: troca que compensa, taxa promocional, limite do FGC. */
+function investAlerts(itens) {
+  const out = [];
+  itens.forEach((i) => {
+    if (/compensa/.test(i.veredito)) out.push({ i, cls: 'warn', txt: `Resgatar e reaplicar compensa${i.diferenca != null ? ` · ${fmtMoney(Math.abs(i.diferenca))} a mais em 1 ano` : ''}` });
+    const p = pctCdi(i.taxa);
+    if (p != null && p >= 125 && i.liquidez === 'Diária') out.push({ i, cls: 'muted', txt: `${String(p).replace('.', ',')}% do CDI com resgate diário: costuma ser taxa promocional. Confira até quando vale.` });
+    if (i.alertaFgc) out.push({ i, cls: 'bad', txt: i.alertaFgc });
+  });
+  return out;
+}
+
 async function viewInvestimentos() {
   renderTopbar({ title: 'Investimentos' });
-  const { itens, patrimonio } = await api.investments();
-  const total = patrimonio.length ? patrimonio[patrimonio.length - 1].valor : null;
-  const first = patrimonio.length ? patrimonio[0].valor : null;
-  const vencendo = itens.filter((i) => i.vencimento && daysBetween(state.today, i.vencimento) <= 90);
+  const { itens: raw, patrimonio } = await api.investments();
+  const itens = [...raw].sort((a, b) => (b.saldo || 0) - (a.saldo || 0));
+  const total = itens.reduce((s, i) => s + (i.saldo || 0), 0);
+  const rendimento = itens.reduce((s, i) => s + ((i.saldo || 0) - (i.aplicado || 0)), 0);
+  const agenda = itens
+    .filter((i) => i.vencimento && daysBetween(state.today, i.vencimento) <= 90)
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  const alertas = investAlerts(itens);
   mount(`
     <div class="kpis kpis-2">
       <div class="kpi"><span>Patrimônio investido</span><strong>${fmtMoney(total)}</strong></div>
-      <div class="kpi"><span>Variação no período</span><strong class="pos">${total == null ? '—' : fmtMoney(total - first)}</strong></div>
+      <div class="kpi"><span>Rendimento acumulado</span><strong class="${rendimento >= 0 ? 'pos' : 'neg'}">${fmtMoney(rendimento)}</strong></div>
     </div>
-    ${!patrimonio.length ? card('Evolução do patrimônio', '<p class="muted">O histórico começa a ser montado com os extratos de investimento.</p>') : card('Evolução do patrimônio', vBars(patrimonio.map((p) => ({ key: p.mes, label: fmtMonthShort(p.mes), valor: p.valor })), { highlight: patrimonio[patrimonio.length - 1]?.mes }))}
-    ${vencendo.length ? card('Vencimentos próximos', `<ul class="list">${vencendo.map((i) => `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · vence ${fmtDate(i.vencimento)}</span></div>${badge(`${daysBetween(state.today, i.vencimento)} dias`, 'warn')}</li>`).join('')}</ul>`) : ''}
-    ${card('Carteira', itens.length ? `<ul class="invest-list">${itens.map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}
+    ${alertas.length ? card(`Atenção · ${alertas.length}`, `<ul class="list">${alertas.map((a) => `<li class="row alert-row"><div><strong>${esc(a.i.produto)}</strong><span class="sub">${esc(a.i.instituicao)} · ${fmtMoney(a.i.saldo)}</span><span class="alert-txt ${a.cls}">${esc(a.txt)}</span></div></li>`).join('')}</ul>`) : ''}
+    ${card('Agenda de vencimentos · 90 dias', agenda.length
+      ? `<ul class="list">${agenda.map((i) => { const d = daysBetween(state.today, i.vencimento); return `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · ${fmtDate(i.vencimento)} · ${fmtMoney(i.saldo)}</span></div>${badge(d < 0 ? 'Vencido' : d === 0 ? 'Hoje' : `${d} dias`, d <= 30 ? 'bad' : 'warn')}</li>`; }).join('')}</ul>`
+      : '<p class="muted">Nada vence nos próximos 90 dias.</p>')}
+    ${!patrimonio.length ? card('Evolução do patrimônio', '<p class="muted">O histórico começa a ser montado com os extratos de investimento.</p>') : card('Evolução do patrimônio', vBars(patrimonio.map((p) => ({ key: p.mes, label: fmtMonthShort(p.mes), valor: p.valor })), { highlight: patrimonio[patrimonio.length - 1]?.mes }) + '<p class="fine">Os meses anteriores só têm os bancos já carregados naquela data.</p>')}
+    ${card(`Carteira · ${itens.length}`, itens.length ? `<ul class="invest-list">${itens.map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}
     <p class="fine">Valores líquidos estimados descontam IOF e IR. A análise compara manter com resgatar e reaplicar; a decisão é de vocês.</p>`);
 }
 
@@ -291,7 +362,7 @@ function investItem(i) {
     <div class="invest-tags">${tags}</div>
     <dl class="invest-grid">
       <div><dt>Aplicado</dt><dd>${fmtMoney(i.aplicado)}</dd></div>
-      <div><dt>Rendimento</dt><dd class="pos">${fmtMoney(i.saldo - i.aplicado)}</dd></div>
+      <div><dt>Rendimento</dt><dd class="${i.saldo - i.aplicado < 0 ? 'neg' : 'pos'}">${fmtMoney(i.saldo - i.aplicado)}</dd></div>
       <div><dt>Liquidez</dt><dd>${esc(i.liquidez)} · ${esc(venc)}</dd></div>
       <div><dt>Se resgatar hoje</dt><dd>${i.liquidoHoje == null ? 'Só no vencimento' : fmtMoney(i.liquidoHoje)}</dd></div>
       ${i.equivalente ? `<div><dt>Equivale a CDB</dt><dd>${esc(i.equivalente)}</dd></div>` : ''}
@@ -349,6 +420,7 @@ async function viewMais(section) {
       <li><a href="#/mais/insights">Todos os insights</a></li>
       <li><a href="${lancHref({})}">Todos os lançamentos do mês</a></li>
     </ul>`)}
+    ${CONFIG.MODE === 'live' ? card('Segurança', `<div id="lock-box"><p class="muted">Verificando o aparelho…</p></div>`) : ''}
     ${card('Sobre', `<p class="muted">${CONFIG.MODE === 'demo' ? 'Modo demonstração: todos os dados são fictícios.' : 'Dados protegidos: só usuários autorizados recebem informações da API.'}</p>
       <dl class="about">
         <div><dt>Versão</dt><dd>${esc(CONFIG.VERSION)} · ${fmtDate(CONFIG.RELEASE_DATE)}</dd></div>
@@ -357,6 +429,20 @@ async function viewMais(section) {
       </dl>`)}
     <button class="btn btn-ghost btn-neutral" data-action="refresh">Atualizar dados</button>
     <button class="btn btn-ghost" data-action="logout">Sair</button>`);
+  if (CONFIG.MODE === 'live') renderLockBox();
+}
+
+async function renderLockBox() {
+  const box = document.getElementById('lock-box');
+  if (!box) return;
+  const ok = await lock.supported();
+  if (!box.isConnected) return;
+  if (!ok) { box.innerHTML = '<p class="muted">Este aparelho não oferece Face ID, Touch ID ou senha do aparelho para o app.</p>'; return; }
+  box.innerHTML = lock.enabled()
+    ? `<p class="muted">${icon('lock', 'ico ico-sm')} Bloqueio ligado: o app pede Face ID ao abrir e ao voltar depois de 5 minutos.</p>
+       <button class="btn btn-ghost btn-neutral" data-action="lock-off">Desligar bloqueio</button>`
+    : `<p class="muted">Peça Face ID ao abrir o app, como no app do banco. Fica só neste aparelho.</p>
+       <button class="btn btn-primary" data-action="lock-on">Ligar bloqueio com Face ID</button>`;
 }
 
 // ---------- Login com Google (modo live) ----------
@@ -371,7 +457,7 @@ function initGoogleSignIn() {
       client_id: CONFIG.GOOGLE_CLIENT_ID,
       callback: async ({ credential }) => {
         mount('<div class="loading" role="status"><span class="spinner"></span>Entrando…</div>');
-        try { await api.loginWithGoogle(credential); await start(); }
+        try { await api.loginWithGoogle(credential); lock.markUnlocked(); await start(); }
         catch (e) { viewLogin(); toast(e.code === 'FORBIDDEN' ? 'Este e-mail não tem acesso.' : 'Não foi possível entrar.'); }
       },
       ux_mode: 'popup',
@@ -388,6 +474,20 @@ document.addEventListener('click', async (ev) => {
   if (!el) return;
   const action = el.dataset.action;
   if (action === 'login-demo') { await api.loginDemo(); await start(); }
+  if (action === 'unlock') {
+    el.disabled = true;
+    if (!(await tryUnlock())) { toast('Não foi possível confirmar. Tente de novo.'); if (el.isConnected) el.disabled = false; }
+  }
+  if (action === 'lock-on') {
+    el.disabled = true;
+    try { await lock.enable(); toast('Bloqueio ligado.'); } catch { toast('Bloqueio não ativado.'); }
+    renderLockBox();
+  }
+  if (action === 'lock-off') {
+    el.disabled = true;
+    toast(await lock.disable() ? 'Bloqueio desligado.' : 'Não foi possível confirmar.');
+    renderLockBox();
+  }
   if (action === 'logout') { await api.logout(); location.hash = ''; viewLogin(); }
   if (action === 'month-prev' || action === 'month-next') {
     const i = state.months.indexOf(state.month) + (action === 'month-next' ? 1 : -1);
@@ -444,6 +544,7 @@ window.addEventListener('hashchange', () => route());
 
 async function route({ keepScroll = false } = {}) {
   if (!api.isAuthenticated()) return viewLogin();
+  if (lock.isLocked()) return viewLock();
   document.body.classList.remove('is-login');
   const { route: r, param } = parseRoute();
   renderTabbar(r);
@@ -465,6 +566,12 @@ async function route({ keepScroll = false } = {}) {
 }
 
 async function start() {
+  if (lock.isLocked()) {
+    viewLock();
+    api.months().catch(() => { /* adianta os dados por trás do bloqueio */ });
+    tryUnlock(); // pede Face ID direto; se o sistema exigir um toque, fica o botão
+    return;
+  }
   // Mostra o "casco" na hora; os dados chegam depois (antes, a tela ficava vazia/preta).
   document.body.classList.remove('is-login');
   if (!api.isLoaded()) {
@@ -493,4 +600,51 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
   navigator.serviceWorker.register('./sw.js').catch(() => { /* sem SW */ });
 }
+// Bloqueio: ao sair do app esconde o conteúdo (prévia do seletor de apps) e,
+// se voltar depois de 5 minutos, pede Face ID de novo.
+document.addEventListener('visibilitychange', () => {
+  const hidden = document.visibilityState === 'hidden';
+  document.body.classList.toggle('is-shielded', hidden && lock.enabled());
+  if (lock.onVisibility(hidden) && api.isAuthenticated()) start();
+});
+
+// Puxar para baixo para atualizar (no topo da tela).
+(() => {
+  const LIMIAR = 80;
+  let y0 = null;
+  let dy = 0;
+  const ind = document.createElement('div');
+  ind.className = 'ptr';
+  ind.setAttribute('aria-hidden', 'true');
+  ind.innerHTML = '<span class="spinner"></span><span class="ptr-txt"></span>';
+  document.body.appendChild(ind);
+  const ativo = () => api.isAuthenticated() && !lock.isLocked() && !document.body.classList.contains('is-login') && CONFIG.MODE === 'live';
+  const pinta = () => {
+    const h = Math.min(dy / 2, 64);
+    ind.style.transform = `translateY(${h}px)`;
+    ind.style.opacity = String(Math.min(h / 40, 1));
+    ind.querySelector('.ptr-txt').textContent = dy > LIMIAR ? 'Solte para atualizar' : 'Puxe para atualizar';
+  };
+  const reset = () => { y0 = null; dy = 0; ind.classList.remove('is-loading'); ind.style.transform = ''; ind.style.opacity = '0'; };
+  window.addEventListener('touchstart', (e) => {
+    y0 = window.scrollY <= 0 && ativo() && e.touches.length === 1 ? e.touches[0].clientY : null;
+  }, { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || window.scrollY > 0) { dy = 0; return; }
+    pinta();
+  }, { passive: true });
+  window.addEventListener('touchend', async () => {
+    if (y0 == null) return;
+    const disparou = dy > LIMIAR;
+    y0 = null;
+    if (!disparou) return reset();
+    ind.classList.add('is-loading');
+    ind.querySelector('.ptr-txt').textContent = 'Atualizando…';
+    try { await api.reload(); toast('Dados atualizados.'); } catch { toast('Não foi possível atualizar.'); }
+    reset();
+  }, { passive: true });
+})();
+
 api.isAuthenticated() ? start() : viewLogin();

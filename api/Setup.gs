@@ -55,6 +55,7 @@ function marcarEdicaoManual(e) {
   if (e && e.range && e.range.getSheet().getName() === 'Parametros' && e.range.getA1Notation() === 'E10') return;
   var cel = sh.getRange('E10');
   cel.setValue(Number(cel.getValue() || 0) + 1);
+  CacheService.getScriptCache().remove(VERSION_CACHE_KEY); // o app vê a edição na próxima conferência
 }
 
 /** Rodar uma vez no editor: cria o gatilho de edição da planilha. */
@@ -70,4 +71,11 @@ function installEditTrigger() {
 function instalarGatilhos() {
   installWarmTrigger();
   installEditTrigger();
+}
+
+/** Rodar uma vez no editor (1.4.0): autoriza o envio de e-mail e manda um alerta de teste. */
+function testarAlerta() {
+  CacheService.getScriptCache().remove('alert:' + Utilities.base64EncodeWebSafe('teste@exemplo.com').slice(0, 200));
+  alertDeniedLogin_('teste@exemplo.com');
+  Logger.log('Alerta de teste enviado. Confira o e-mail e a aba Auditoria (linha "auth.negado").');
 }

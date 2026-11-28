@@ -136,6 +136,7 @@ function handleInvestments_() {
       liquidoHoje: numOrNull_(r['Liquido se resgatar hoje']), objetivo: str_(r['Objetivo']),
       veredito: str_(r['Veredito']), diferenca: numOrNull_(r['Diferenca']),
       equivalente: eq !== null ? Math.round(eq) + '% do CDI' : null,
+      classe: str_(r['Classe']), alertaFgc: str_(r['Alerta FGC']), situacao: str_(r['Situacao vencimento']),
     };
   });
   var byMonth = {};
@@ -191,9 +192,20 @@ function audit_(email, acao, aba, linha, anterior, novo) {
  * Versão dos dados = Parametros!E9 (o Claude incrementa a cada carga) + E10 (edições
  * manuais, contadas pelo gatilho marcarEdicaoManual). Muda a chave do cache e avisa o app.
  */
+/**
+ * Versão dos dados (Parametros E9.E10). Guardada 60 s no cache do servidor: a conferência
+ * "mudou algo?" deixa de abrir a planilha a cada abertura do app. A edição manual limpa o
+ * cache na hora (Setup.gs); a carga do Claude aparece em até 1 minuto.
+ */
+var VERSION_CACHE_KEY = 'dataVersion';
 function dataVersion_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get(VERSION_CACHE_KEY);
+  if (hit) return hit;
   var v = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Parametros').getRange('E9:E10').getValues();
-  return String(v[0][0] || '0') + '.' + String(v[1][0] || '0');
+  var version = String(v[0][0] || '0') + '.' + String(v[1][0] || '0');
+  cache.put(VERSION_CACHE_KEY, version, 60);
+  return version;
 }
 
 /**

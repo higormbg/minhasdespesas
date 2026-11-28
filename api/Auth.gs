@@ -4,11 +4,16 @@
  *   GOOGLE_CLIENT_ID, ALLOWED_EMAILS, SPREADSHEET_ID, SESSION_SECRET, SESSION_VERSION
  */
 
-var SESSION_TTL_SECONDS = 14 * 24 * 60 * 60; // 14 dias
+var SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;   // 7 dias
+var SESSION_RENEW_BELOW = 3 * 24 * 60 * 60;   // faltando menos de 3 dias, a API devolve uma sessão nova
+var ALERT_THROTTLE_SECONDS = 60 * 60;          // no máximo 1 alerta por e-mail negado por hora
 var VALID_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
+// Lidas uma vez por execução (cada chamada à API é uma execução nova).
+var PROPS_ = null;
 function prop_(key) {
-  var value = PropertiesService.getScriptProperties().getProperty(key);
+  if (!PROPS_) PROPS_ = PropertiesService.getScriptProperties().getProperties();
+  var value = PROPS_[key];
   if (!value) throw apiError_('MISCONFIGURED', 'Propriedade ausente: ' + key);
   return value;
 }
@@ -41,7 +46,11 @@ function verifyGoogleIdToken_(idToken) {
   if (VALID_ISSUERS.indexOf(info.iss) === -1) throw apiError_('UNAUTHENTICATED', 'Emissor inválido.');
   if (!info.exp || Number(info.exp) <= now) throw apiError_('UNAUTHENTICATED', 'Token expirado.');
   if (String(info.email_verified) !== 'true') throw apiError_('UNAUTHENTICATED', 'E-mail não verificado.');
-  if (!isAllowed_(info.email)) throw apiError_('FORBIDDEN', 'E-mail sem acesso.');
+  if (!isAllowed_(info.email)) {
+    var denied = apiError_('FORBIDDEN', 'E-mail sem acesso.');
+    denied.email = String(info.email).toLowerCase(); // só para o alerta; não volta ao cliente
+    throw denied;
+  }
 
   return String(info.email).toLowerCase();
 }
@@ -78,7 +87,7 @@ function issueSession_(email) {
   return payloadB64 + '.' + sign_(payloadB64);
 }
 
-/** Valida a sessão e devolve o e-mail. Revalida a lista de acesso a cada chamada. */
+/** Valida a sessão e devolve { email, exp }. Revalida a lista de acesso a cada chamada. */
 function verifySession_(token) {
   if (!token || typeof token !== 'string' || token.length > 2048) throw apiError_('UNAUTHENTICATED', 'Sessão ausente.');
   var parts = token.split('.');
@@ -89,7 +98,39 @@ function verifySession_(token) {
   if (!payload.exp || payload.exp <= Math.floor(Date.now() / 1000)) throw apiError_('UNAUTHENTICATED', 'Sessão expirada.');
   if (payload.v !== Number(prop_('SESSION_VERSION'))) throw apiError_('UNAUTHENTICATED', 'Sessão revogada.');
   if (!isAllowed_(payload.email)) throw apiError_('FORBIDDEN', 'E-mail sem acesso.');
-  return payload.email;
+  return { email: payload.email, exp: payload.exp };
+}
+
+/** Sessão perto de vencer: emite uma nova (renovação enquanto o app é usado). */
+function renewedSession_(session) {
+  var faltam = session.exp - Math.floor(Date.now() / 1000);
+  return faltam < SESSION_RENEW_BELOW ? issueSession_(session.email) : null;
+}
+
+/**
+ * Alguém com conta Google válida, fora da lista de acesso, tentou entrar.
+ * Registra na Auditoria e avisa por e-mail (ALERT_EMAIL ou o primeiro da lista), no máximo 1 vez por hora por e-mail.
+ */
+function alertDeniedLogin_(email) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var key = 'alert:' + Utilities.base64EncodeWebSafe(email || 'desconhecido').slice(0, 200);
+    if (cache.get(key)) return;
+    cache.put(key, '1', ALERT_THROTTLE_SECONDS);
+    audit_(email || '(desconhecido)', 'auth.negado', 'Auditoria', '', '', 'Tentativa de login negada');
+    var to = PropertiesService.getScriptProperties().getProperty('ALERT_EMAIL') || allowedEmails_()[0];
+    MailApp.sendEmail({
+      to: to,
+      subject: 'Minhas Despesas: tentativa de acesso negada',
+      body: 'Uma conta Google fora da lista de acesso tentou entrar no app.\n\n'
+        + 'Conta: ' + (email || '(desconhecida)') + '\n'
+        + 'Quando: ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + '\n\n'
+        + 'Nenhum dado foi enviado. Se não foi um de vocês testando, não precisa fazer nada: o acesso continua bloqueado.\n'
+        + 'Se acontecer de novo com frequência, vale trocar a SESSION_SECRET e revisar a lista ALLOWED_EMAILS.',
+    });
+  } catch (e) {
+    console.warn('Alerta de login negado não enviado: ' + e);
+  }
 }
 
 /** Limite simples: N requisições por minuto por usuário (ou por "anon" antes do login). */

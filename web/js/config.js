@@ -5,8 +5,8 @@
 export const CONFIG = Object.freeze({
   APP_NAME: 'Minhas Despesas',
   // A cada publicação: suba VERSION aqui e em sw.js, e registre no CHANGELOG.md.
-  VERSION: '1.3.1',
-  RELEASE_DATE: '2026-11-27',
+  VERSION: '1.4.0',
+  RELEASE_DATE: '2026-11-28',
   AUTHOR: 'Higor Gomes',
 
   // 'demo' usa dados fictícios (js/mock-data.js).

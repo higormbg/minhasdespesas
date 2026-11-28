@@ -85,6 +85,8 @@ async function request(action, params = {}) {
     redirect: 'follow',
   });
   const data = await res.json();
+  // Sessão renovada pela API (faltando poucos dias para vencer): guarda a nova.
+  if (data.ok && typeof data.session === 'string' && data.session.length < 2048) storageSet(SESSION_KEY, data.session);
   if (!data.ok) {
     if (data.error === 'UNAUTHENTICATED' || data.error === 'FORBIDDEN') clearLocal();
     const err = new Error(data.message || data.error || 'Erro na API');

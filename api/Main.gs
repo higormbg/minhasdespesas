@@ -10,7 +10,13 @@ var PUBLIC_ACTIONS = { 'auth.login': true };
 function handlers_() {
   return {
   'auth.login': function (params) {
-    var email = verifyGoogleIdToken_(params.idToken);
+    var email;
+    try {
+      email = verifyGoogleIdToken_(params.idToken);
+    } catch (e) {
+      if (e && e.code === 'FORBIDDEN') alertDeniedLogin_(e.email);
+      throw e;
+    }
     audit_(email, 'auth.login', '', '', '', 'Login');
     return { session: issueSession_(email), user: email };
   },
@@ -40,14 +46,19 @@ function doPost(e) {
     var handler = handlers_()[action];
     if (!handler) throw apiError_('NOT_FOUND', 'Ação desconhecida.');
 
-    var email = null;
+    var email = null, session = null;
     if (PUBLIC_ACTIONS[action]) {
       rateLimit_('anon', 30);
     } else {
-      email = verifySession_(body.session);
+      session = verifySession_(body.session);
+      email = session.email;
       rateLimit_(email, 120);
     }
-    return json_({ ok: true, result: handler(params, email) });
+    var out = { ok: true, result: handler(params, email) };
+    // Renovação: o app troca a sessão guardada quando recebe uma nova.
+    var renovada = session && action !== 'auth.logout' ? renewedSession_(session) : null;
+    if (renovada) out.session = renovada;
+    return json_(out);
   } catch (err) {
     var code = err && err.code ? err.code : 'INTERNAL';
     // Mensagem genérica para erros internos: não vazar detalhes.

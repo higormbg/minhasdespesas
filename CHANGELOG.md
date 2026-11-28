@@ -3,6 +3,25 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.4.0 · 28/11/2026
+
+- **Bloqueio com Face ID** (Mais › Segurança): o app pede Face ID, Touch ID ou a senha do aparelho
+  ao abrir e ao voltar depois de 5 minutos. Ao sair do app, a prévia no seletor de apps não mostra
+  valores. Usa WebAuthn com o autenticador do próprio aparelho; fica só naquele aparelho.
+- **Login de 7 dias renovável**: a sessão passa de 14 para 7 dias. Faltando menos de 3 dias, a API
+  devolve uma sessão nova e o app troca sozinho; quem usa toda semana não precisa entrar de novo.
+- **Alerta de acesso negado**: conta Google fora da lista que tentar entrar gera e-mail
+  (no máximo 1 por hora por conta) e linha na Auditoria. Nenhum dado é enviado.
+- **Patrimônio na tela inicial**: investimentos + saldo das contas − faturas abertas, só com
+  saldos conferidos.
+- **Aba Investir**: total pela posição atual, rendimento acumulado, cartão "Atenção" (troca que
+  compensa, taxa promocional, limite do FGC) e agenda de vencimentos de 90 dias com valor.
+- **Puxar para baixo para atualizar** em qualquer tela.
+- API: versão dos dados guardada 60 s no cache do servidor (a conferência ao abrir o app não abre
+  mais a planilha); edição manual limpa esse cache na hora. Script Properties lidas uma vez por
+  chamada. Investimentos trazem `classe`, `alertaFgc` e `situacao`.
+- API ganha permissão de enviar e-mail (`script.send_mail`), usada só no alerta acima.
+
 ## 1.3.1 · 27/11/2026
 
 - Corrige "d.tx.filter is not a function": um app 1.2.0 ainda em cache no celular recebia o

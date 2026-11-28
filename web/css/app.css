@@ -411,3 +411,33 @@ body.is-syncing .topbar::after { opacity: .9; animation: sync 1.1s ease-in-out i
   .av9 { --av-bg: #2a2925; --av-fg: #c9c6bd; }
 }
 .btn-retry { margin-top: 14px; }
+
+/* 1.4.0 · Patrimônio na tela inicial */
+.networth { display: grid; gap: 4px; color: inherit; text-decoration: none; }
+.networth-label { font-size: 12.5px; color: var(--muted); }
+.networth-total { font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.networth-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.networth-grid dt { font-size: 11.5px; color: var(--muted); }
+.networth-grid dd { margin: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+
+/* 1.4.0 · Alertas da carteira */
+.alert-row > div { display: grid; gap: 2px; }
+.alert-txt { font-size: 13px; padding: 6px 10px; border-radius: 10px; margin-top: 4px; background: var(--surface-2); }
+.alert-txt.warn { background: var(--warn-soft); color: var(--warn); }
+.alert-txt.bad { background: var(--bad-soft); color: var(--neg); }
+
+/* 1.4.0 · Bloqueio */
+.login .btn { min-width: 260px; }
+.lock-note { font-size: 12.5px; color: var(--muted); }
+#lock-box { display: grid; gap: 10px; }
+#lock-box .muted { display: flex; gap: 6px; align-items: flex-start; margin: 0; }
+/* Ao sair do app com bloqueio ligado, a prévia no seletor de apps não mostra valores. */
+body.is-shielded #view, body.is-shielded #topbar { visibility: hidden; }
+
+/* 1.4.0 · Puxar para atualizar */
+.ptr { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 4px); left: 50%; margin-left: -90px; width: 180px;
+  display: flex; gap: 8px; align-items: center; justify-content: center; padding: 6px 12px; border-radius: 99px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; color: var(--muted);
+  opacity: 0; transform: translateY(-48px); pointer-events: none; z-index: 30; transition: opacity .15s; }
+.ptr .spinner { width: 14px; height: 14px; animation-play-state: paused; }
+.ptr.is-loading .spinner { animation-play-state: running; }
