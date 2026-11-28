@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.8 · 28/11/2026
+
+- Lançamento manual mais rápido: depois de salvar, o lançamento aparece na hora e os dados são
+  conferidos com a planilha em segundo plano (antes esperava a planilha remontar tudo).
+- Receita negativa (ex.: variação cambial para baixo) aparece como "−R$ 0,25", não "+-R$ 0,25".
+
 ## Infra · 28/11/2026
 
 - **Deploy automático do Apps Script** (`.github/workflows/apps-script.yml`): push em `main` que

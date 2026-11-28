@@ -406,8 +406,10 @@ function dailyCard(dd) {
 function txItem(t, { showDate = false } = {}) {
   const rec = t.t === 'Receita';
   const meta = [showDate ? fmtDate(t.d) : null, t.c, t.a, t.u].filter(Boolean).map(esc).join(' · ');
+  // Receita negativa (ex.: variação cambial para baixo) aparece com "−", sem o "+".
+  const pos = rec && t.v >= 0;
   return `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${meta}</span></div>
-    <span class="row-value ${rec ? 'pos' : ''}">${rec ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}</span></li>`;
+    <span class="row-value ${pos ? 'pos' : ''}">${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}</span></li>`;
 }
 
 async function viewCategoria(cat) {

@@ -445,7 +445,13 @@ export const api = {
       return { ok: true };
     }
     const res = await request('tx.create', { ...input, nonce });
-    try { await this.reload(); } catch { refresh(meta.version); }
+    // Mostra na hora (sem esperar a planilha remontar o snapshot) e confirma em segundo plano.
+    if (dataset && Array.isArray(dataset.tx)) {
+      const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
+      dataset.tx.push({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso });
+      emit('data');
+    }
+    this.reload().catch(() => refresh(meta.version));
     return res;
   },
 };
