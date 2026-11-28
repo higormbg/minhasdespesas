@@ -207,11 +207,15 @@ async function viewHome() {
   // Mês corrente com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   const prevMes = state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? forecast.find((f) => f.mes === state.month) : null;
   const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
+  // Taxa de poupança projetada: receitas e despesas que ainda faltam no mês entram na conta.
+  const recFim = sum.receitas + (prevMes ? prevMes.itens.reduce((s, i) => s + Math.max(i.valor, 0), 0) : 0);
+  const despFim = sum.despesas - (prevMes ? prevMes.itens.reduce((s, i) => s + Math.min(i.valor, 0), 0) : 0);
+  const taxaFim = falta && recFim > 0 ? (recFim - despFim) / recFim : null;
   const kpis = `<div class="kpis">
     <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${fmtMoney(sum.receitas)}</strong></a>
     <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Despesas</span><strong>${fmtMoney(sum.despesas)}</strong></a>
     <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo)}</strong>${falta ? `<em class="kpi-hint">fim do mês: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo + falta)}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${fmtPct(sum.poupanca)}</strong></a>
+    <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${fmtPct(sum.poupanca)}</strong>${taxaFim !== null ? `<em class="kpi-hint">fim do mês: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${fmtPct(taxaFim)}</b></em>` : ''}</a>
   </div>`;
   const ins = insights.slice(0, 3).map(insightItem).join('');
   const topCats = cats.slice(0, 6);
@@ -731,7 +735,7 @@ async function viewMais(section) {
     ${CONFIG.MODE === 'live' ? card('Segurança', `<div id="lock-box"><p class="muted">Verificando o aparelho…</p></div>`) : ''}
     ${card('Sobre', `<p class="muted">${CONFIG.MODE === 'demo' ? 'Modo demonstração: todos os dados são fictícios.' : 'Dados protegidos: só usuários autorizados recebem informações da API.'}</p>
       <dl class="about">
-        <div><dt>Versão</dt><dd>${esc(CONFIG.VERSION)} · ${fmtDate(CONFIG.RELEASE_DATE)}</dd></div>
+        <div><dt>Versão</dt><dd>${esc(CONFIG.VERSION)} · ${CONFIG.BUILD ? esc(CONFIG.BUILD) : fmtDate(CONFIG.RELEASE_DATE)}</dd></div>
         <div><dt>Desenvolvido por</dt><dd>${esc(CONFIG.AUTHOR)}</dd></div>
         ${CONFIG.MODE === 'live' ? `<div><dt>Dados conferidos</dt><dd>${fmtStamp(api.status().checkedAt)}</dd></div>` : ''}
       </dl>`)}
