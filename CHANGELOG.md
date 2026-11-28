@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.2 · 28/11/2026
+
+- Atualização do app: procura versão nova toda vez que o app volta do segundo plano (o iPhone
+  não recarrega PWAs ao reabrir) e a cada 30 min; se a versão nova chega logo na abertura,
+  recarrega sozinho; depois disso, mostra a barra "Nova versão disponível".
+
 ## 1.8.1 · 28/11/2026
 
 - **Fechamento previsto do mês**: no Previsto, tabela "Já foi / Falta / Fim do mês" de receitas,
