@@ -3,6 +3,17 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.3.0 · 27/11/2026
+
+- **Modo privacidade**: olho no topo de todas as telas. Fechado, os valores em dinheiro viram
+  `R$ •••••` (nomes, datas e percentuais continuam). A escolha fica salva no aparelho.
+- **Abre na hora**: o último snapshot fica guardado no aparelho (IndexedDB) e o app confere a
+  versão na API em segundo plano, com uma linha animada no topo enquanto confere. A tela só se
+  redesenha se chegou dado novo. Cache apagado no logout e na sessão expirada ou revogada.
+- API: snapshot com lançamentos compactados (cerca de metade do tamanho), resposta mínima quando
+  a versão não mudou (`since`) e versão que também conta edições manuais na planilha (gatilho).
+- Mais › Sobre mostra quando os dados foram conferidos.
+
 ## 1.2.0 · 27/11/2026
 
 - Números clicáveis: receitas, despesas, saldo, divisão por uso, contas, meses do gráfico

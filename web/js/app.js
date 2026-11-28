@@ -4,16 +4,21 @@ import { CONFIG } from './config.js';
 import { api } from './api.js';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
-  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast,
+  icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden,
 } from './ui.js';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
+const PRIVACY_KEY = 'md_ocultar_valores';
+const prefGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem storage */ } };
 const state = {
   months: [],
   month: null,
   uso: 'Todos',
   today: CONFIG.MODE === 'demo' ? '2026-11-27' : new Date().toISOString().slice(0, 10),
+  hidden: prefGet(PRIVACY_KEY) === '1',
 };
+setHidden(state.hidden);
 
 const $view = document.getElementById('view');
 const $topbar = document.getElementById('topbar');
@@ -46,11 +51,14 @@ function renderTopbar({ title, back, monthPicker }) {
       ${back === 'history' ? `<button class="icon-btn" data-action="back" aria-label="Voltar">${icon('back')}</button>`
         : back ? `<a class="icon-btn" href="${back}" aria-label="Voltar">${icon('back')}</a>` : title ? '' : `<span class="brand">${esc(CONFIG.APP_NAME)}</span>`}
       ${title ? `<h1 class="title ${back ? '' : 'title-left'}">${esc(title)}</h1>` : '<span></span>'}
-      ${monthPicker ? `<div class="month-picker">
+      <div class="topbar-actions">
+        <button class="icon-btn eye" data-action="privacy" aria-pressed="${state.hidden}" aria-label="${state.hidden ? 'Mostrar valores' : 'Ocultar valores'}">${icon(state.hidden ? 'eyeOff' : 'eye')}</button>
+        ${monthPicker ? `<div class="month-picker">
         <button class="icon-btn" data-action="month-prev" aria-label="Mês anterior" ${idx <= 0 ? 'disabled' : ''}>${icon('left')}</button>
         <span class="month-label">${esc(fmtMonthShort(state.month))}</span>
         <button class="icon-btn" data-action="month-next" aria-label="Próximo mês" ${idx >= state.months.length - 1 ? 'disabled' : ''}>${icon('right')}</button>
-      </div>` : '<span></span>'}
+      </div>` : ''}
+      </div>
     </div>
     ${monthPicker ? `<div class="chips" role="group" aria-label="Filtrar por uso">${USOS.map((u) => `<button class="chip ${state.uso === u ? 'is-active' : ''}" data-action="uso" data-value="${esc(u)}" aria-pressed="${state.uso === u}">${esc(u)}</button>`).join('')}</div>` : ''}`;
 }
@@ -70,6 +78,7 @@ function lancHref(params = {}) {
 }
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const fmtStamp = (ms) => (ms ? new Date(ms).toLocaleString(CONFIG.LOCALE, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
 const fmtDay = (iso) => `${WEEKDAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** Esqueleto mostrado enquanto os dados chegam (evita tela vazia na abertura). */
@@ -343,6 +352,7 @@ async function viewMais(section) {
       <dl class="about">
         <div><dt>Versão</dt><dd>${esc(CONFIG.VERSION)} · ${fmtDate(CONFIG.RELEASE_DATE)}</dd></div>
         <div><dt>Desenvolvido por</dt><dd>${esc(CONFIG.AUTHOR)}</dd></div>
+        ${CONFIG.MODE === 'live' ? `<div><dt>Dados conferidos</dt><dd>${fmtStamp(api.status().checkedAt)}</dd></div>` : ''}
       </dl>`)}
     <button class="btn btn-ghost btn-neutral" data-action="refresh">Atualizar dados</button>
     <button class="btn btn-ghost" data-action="logout">Sair</button>`);
@@ -385,11 +395,37 @@ document.addEventListener('click', async (ev) => {
   if (action === 'uso') { state.uso = el.dataset.value; route(); }
   if (action === 'back') { if (history.length > 1) history.back(); else location.hash = '#/inicio'; }
   if (action === 'reload') location.reload();
+  if (action === 'privacy') {
+    state.hidden = !state.hidden;
+    setHidden(state.hidden);
+    prefSet(PRIVACY_KEY, state.hidden ? '1' : '0');
+    route({ keepScroll: true });
+  }
   if (action === 'refresh') {
     el.disabled = true;
     try { await api.reload(); toast('Dados atualizados.'); } catch { toast('Não foi possível atualizar.'); }
-    el.disabled = false;
+    if (el.isConnected) el.disabled = false;
   }
+});
+
+// Dados guardados abrem na hora; quando a API confirma algo novo, a tela atual se redesenha.
+let avisouOffline = false;
+api.onChange(async (type) => {
+  document.body.classList.toggle('is-syncing', type === 'sync');
+  if (type === 'auth') { viewLogin(); toast('Sua sessão expirou. Entre de novo.'); return; }
+  if (type === 'offline') {
+    if (!avisouOffline) { avisouOffline = true; toast('Sem conexão: mostrando os dados salvos.'); }
+    return;
+  }
+  if (type !== 'data' || !api.isAuthenticated()) return;
+  const { months, current } = await api.months();
+  const estavaNoAtual = state.month === state.months[state.months.length - 1];
+  state.months = months;
+  if (!months.includes(state.month) || estavaNoAtual) state.month = current;
+  const { route: r } = parseRoute();
+  const box = document.getElementById('lanc-result');
+  if (r === 'lancamentos' && box && lancCtx) { box.innerHTML = await lancResult(); applyDims(box); return; }
+  route({ keepScroll: true });
 });
 
 let buscaTimer = null;
@@ -405,7 +441,7 @@ document.addEventListener('input', (ev) => {
 
 window.addEventListener('hashchange', () => route());
 
-async function route() {
+async function route({ keepScroll = false } = {}) {
   if (!api.isAuthenticated()) return viewLogin();
   document.body.classList.remove('is-login');
   const { route: r, param } = parseRoute();
@@ -419,7 +455,7 @@ async function route() {
     else if (r === 'previsto') await viewPrevisto();
     else if (r === 'mais') await viewMais(param);
     else await viewHome();
-    window.scrollTo(0, 0);
+    if (!keepScroll) window.scrollTo(0, 0);
   } catch (e) {
     if (e.code === 'UNAUTHENTICATED') return viewLogin();
     mount(card('Algo deu errado', `<p class="muted">${esc(e.message)}</p>`));
