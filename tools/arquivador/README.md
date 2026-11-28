@@ -1,36 +1,41 @@
-# Arquivador
+# Arquivador e rotinas
 
-Move os arquivos já processados de `01 - Entrada` para `02 - Processados/AAAA-MM`
-e renomeia no padrão `AAAA-MM_Conta_tipo_periodo.ext`.
+Apps Script separado da API que cuida das rotinas no Google Drive:
+
+| Rotina | Quando | O que faz |
+|---|---|---|
+| `arquivarProcessados` | de hora em hora | Renomeia (`AAAA-MM_Conta_tipo_periodo.ext`) e move para `02 - Processados/AAAA-MM` os arquivos marcados como `Processado` na aba **Arquivos** |
+| `backupMensal` | dia 1, 3h | Copia a planilha para `03 - Backups` (uma cópia por mês; nada é apagado) |
+| `verificarLembretes` | todo dia, 8h | No dia 1, e-mail lembrando dos extratos. 365 dias depois da última troca do `SESSION_SECRET`, e-mail + aviso no app |
 
 ## Por que um projeto separado
 
-O conector do Drive usado pelo Claude só pode alterar arquivos que ele mesmo criou,
-então não consegue mover nem renomear o que vocês sobem. Mover arquivos exige o escopo
-amplo do Drive (`auth/drive`). Para a API do app continuar só com acesso à planilha,
-o arquivador é outro projeto, sem web app publicado: roda apenas por gatilho, na conta do Higor.
+O conector do Drive usado pelo Claude só altera arquivos que ele mesmo criou. Mover arquivos e
+copiar a planilha exigem o escopo amplo do Drive (`auth/drive`). Para a API do app continuar só
+com acesso à planilha, estas rotinas ficam em outro projeto, sem web app publicado: rodam apenas
+por gatilho, na conta do dono da planilha.
 
-## Fluxo
+## Fluxo dos arquivos
 
-1. O Claude processa um arquivo e grava uma linha na aba **Arquivos** com o ID, o nome
-   novo e `Status = Processado`.
-2. A cada hora o arquivador renomeia e move, e marca `Arquivado` (ou `Erro` com o motivo).
-3. Para refazer uma linha com erro, corrija e volte o status para `Processado`.
-   Para pular, use `Ignorar`.
-4. Se alguém mover o arquivo à mão para a `02`, tudo bem: ele é renomeado e vai
-   para a subpasta do mês do mesmo jeito.
+1. O Claude processa um arquivo e grava uma linha na aba **Arquivos** com o ID, o nome novo e
+   `Status = Processado`.
+2. O arquivador renomeia, move e marca `Arquivado` (ou `Erro`, com o motivo).
+3. Para refazer, corrija e volte o status para `Processado`. Para pular, use `Ignorar`.
+4. Arquivo movido à mão para a `02` também é renomeado e vai para a subpasta do mês.
 
-## Instalação (uma vez, uns 3 minutos)
+## Parâmetros (aba Parametros da planilha)
 
-1. Acesse <https://script.new> logado como seu e-mail e dê o nome
-   **Minhas Despesas - Arquivador**.
-2. Cole o conteúdo de `Arquivador.gs` no arquivo `Código.gs`.
-3. Configurações do projeto (engrenagem) → marque **Mostrar o arquivo de manifesto
-   "appsscript.json"** → volte ao editor e cole o `appsscript.json` desta pasta.
-4. Configurações do projeto → **Propriedades do script** → adicione
-   `SPREADSHEET_ID`, `PASTA_ENTRADA_ID` e `PASTA_PROCESSADOS_ID`
-   (os valores ficam fora do repositório; o Claude passa no chat).
-5. No editor, selecione a função `instalar` e clique em **Executar**. Autorize o acesso
-   ao Drive e às Planilhas.
+- **Última troca da chave de sessão (SESSION_SECRET)**: data; base do lembrete anual.
+- **Lembrete mensal de extratos (e-mail no dia 1)**: `Sim` ou `Não`.
+- **E-mails do lembrete de extratos**: lista separada por vírgula (vazio = só o dono).
 
-Pronto: os pendentes são arquivados na hora e depois de hora em hora.
+## Instalar ou atualizar (uns 3 minutos)
+
+1. Abra o projeto **Minhas Despesas - Arquivador** no Apps Script (conta dona da planilha).
+2. Substitua todo o conteúdo de `Arquivador.gs` pelo deste repositório.
+3. Substitua o `appsscript.json` (Configurações do projeto › "Mostrar o arquivo de manifesto").
+4. Configurações do projeto › **Propriedades do script**: `SPREADSHEET_ID`, `PASTA_ENTRADA_ID`,
+   `PASTA_PROCESSADOS_ID` e `PASTA_BACKUPS_ID` (valores na documentação privada, no Drive).
+5. Selecione `instalar` › **Executar** › autorize (Drive, Planilhas, gatilhos e envio de e-mail).
+
+Não é preciso **Implantar**: o projeto não é um web app.
