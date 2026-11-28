@@ -7,6 +7,7 @@ import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText,
 } from './ui.js';
+import { analisar, analiseHtml, prazoResgate } from './analise.js';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -31,6 +32,7 @@ const TABS = [
   { route: 'relatorios', label: 'Relatórios', icon: 'chart' },
   { route: 'investimentos', label: 'Investir', icon: 'invest' },
   { route: 'previsto', label: 'Previsto', icon: 'calendar' },
+  { route: 'analise', label: 'Análise', icon: 'pulse' },
   { route: 'mais', label: 'Mais', icon: 'more' },
 ];
 
@@ -312,14 +314,6 @@ function categoriasHtml(cats) {
 }
 
 // ---------- Liquidez: quanto dá para tirar, de onde e quando ----------
-
-/** Dias até o dinheiro cair: 0 = hoje (diária), n = D+n, null = só no vencimento. */
-function prazoResgate(i) {
-  const l = String(i.liquidez || '');
-  if (/di[aá]ria|imediat|d\+0/i.test(l)) return 0;
-  const m = /d\+(\d+)/i.exec(l);
-  return m ? Number(m[1]) : null;
-}
 
 function liquidezHtml(itens) {
   const valor = (i) => (i.liquidoHoje != null ? i.liquidoHoje : i.saldo || 0);
@@ -720,6 +714,12 @@ async function viewPrevisto() {
     <p class="fine">Contas variáveis usam a média dos últimos meses. Quando a conta real chega, o previsto do mês é trocado pelo valor real.</p>`);
 }
 
+async function viewAnalise() {
+  renderTopbar({ title: 'Saúde financeira' });
+  const d = await api.dataset();
+  mount(analiseHtml(analisar(d, state.today)));
+}
+
 async function viewMais(section) {
   if (section === 'insights') {
     renderTopbar({ title: 'Insights', back: '#/inicio' });
@@ -954,6 +954,7 @@ async function route({ keepScroll = false } = {}) {
     else if (r === 'gastos' || r === 'relatorios') await viewRelatorios(param);
     else if (r === 'investimentos') await viewInvestimentos();
     else if (r === 'previsto') await viewPrevisto();
+    else if (r === 'analise') await viewAnalise();
     else if (r === 'novo') await viewNovo();
     else if (r === 'mais') await viewMais(param);
     else await viewHome();

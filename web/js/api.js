@@ -395,6 +395,8 @@ export const api = {
   async forecast() { return (await load()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },
   async insights() { return (await load()).insights; },
+  /** Snapshot inteiro (somente leitura), para a aba Análise. */
+  async dataset() { return load(); },
 
   /** Opções do formulário de lançamento: categorias por tipo e contas (dia a dia primeiro). */
   async formOptions() {

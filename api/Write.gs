@@ -9,7 +9,7 @@ var ORIGEM_MANUAL = 'App (manual)';
 
 function handleCategoriesList_() {
   return rows_('Categorias').filter(function (r) { return r['Categoria']; }).map(function (r) {
-    return { nome: str_(r['Categoria']), tipo: str_(r['Tipo']) || 'Despesa' };
+    return { nome: str_(r['Categoria']), tipo: str_(r['Tipo']) || 'Despesa', natureza: str_(r['Natureza']) };
   });
 }
 

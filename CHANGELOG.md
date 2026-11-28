@@ -3,6 +3,25 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.0 · 28/11/2026
+
+- Nova aba **Análise** (saúde financeira da casa), calculada no aparelho com os mesmos dados:
+  - **Termômetro do mês:** quanto da renda do trabalho (salários e benefícios do Previsto) sobra
+    depois do "mês típico", com meta de 20%. Mostra à parte a taxa contando rendimentos.
+  - **Mês típico:** mediana de cada categoria nos últimos 6 meses fechados, para compras grandes
+    isoladas (carro, imposto da venda do imóvel, viagem grande) não distorcerem a conta.
+  - **Margem de segurança:** reserva que dá para usar em até 30 dias (contas + aplicações com
+    resgate até D+30 − faturas) em meses de custo essencial, com marcas em 6 e 12 meses.
+  - **E se perder o emprego?** Três cenários (Higor, Ângela, os dois): renda de quem continua,
+    seguro-desemprego (tabela 2026) e FGTS de quem saiu; quanto tempo a reserva aguenta no padrão
+    de hoje e só no essencial.
+  - **Pra onde vai o dinheiro:** essencial x opcional, categorias do mês típico e comparação com
+    a POF/IBGE (alimentação e moradia).
+  - **Tendências**, **Onde dá para economizar**, **Livre para aproveitar** e **Boas práticas**.
+- Planilha: nova coluna **Natureza** (Essencial/Opcional) na aba Categorias; a API passa a enviá-la
+  (API 1.9.0). Sem ela, o app usa a mesma classificação padrão.
+- Barra de abas com 6 itens.
+
 ## 1.8.9 · 28/11/2026
 
 - Modo privacidade: os valores escritos dentro dos **insights** (ex.: "R$ 8,5 mil em parcelas")
