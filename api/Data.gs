@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.4'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.6'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -173,7 +173,7 @@ function handleForecast_() {
  * dispensa que gerou o último seguro. O nome vem no fim do rótulo ("Admissão Higor", "… · Ângela").
  */
 function handlePerfil_() {
-  var out = { admissao: {}, pedidosSeguro: {}, anteriorInicio: {}, anteriorFim: {}, ultimoSeguro: {}, nascimento: {}, inss: {}, aposentadoria: {} };
+  var out = { admissao: {}, pedidosSeguro: {}, anteriorInicio: {}, anteriorFim: {}, ultimoSeguro: {}, nascimento: {}, inss: {}, aposentadoria: {}, bens: {} };
   var data = function (v) {
     if (v instanceof Date) return iso_(v);
     var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str_(v).trim());
@@ -188,12 +188,14 @@ function handlePerfil_() {
     [/^[ÚU]ltimo seguro-desemprego.*·\s*(.+)$/i, 'ultimoSeguro', data],
     [/^Nascimento\s*·\s*(.+)$/i, 'nascimento', data],
     [/^INSS estimado\s*·\s*(.+)$/i, 'inss', numero],
+    [/^Bem\s*·\s*(.+)$/i, 'bens', numero],
   ];
   // Parâmetros da aposentadoria (um valor só cada).
   var simples = [
     [/^Gasto mensal desejado na aposentadoria/i, 'gastoMensal'],
     [/^Retorno real esperado/i, 'retornoReal'],
     [/^Taxa de retirada/i, 'taxaRetirada'],
+    [/^Parar de trabalhar/i, 'idadeAlvo'],
   ];
   rows_('Parametros').forEach(function (r) {
     var p = str_(r['Parametro']).trim();
