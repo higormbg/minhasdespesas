@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.1 · 28/11/2026
+
+- Análise › "E se perder o emprego?": o seguro-desemprego agora é calculado **por pessoa**, pela
+  data de admissão e por quantas vezes já pediu (linhas novas na aba Parametros). Regra do 1º
+  pedido: mínimo de 12 meses de carteira; 4 parcelas de 12 a 23 meses, 5 a partir de 24. Quem
+  ainda não tem direito aparece com a data a partir da qual passa a ter (API 1.9.1).
+
 ## 1.9.0 · 28/11/2026
 
 - Nova aba **Análise** (saúde financeira da casa), calculada no aparelho com os mesmos dados:
