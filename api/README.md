@@ -1,12 +1,13 @@
 # API (Google Apps Script)
 
-Status: **esqueleto de segurança pronto; endpoints de dados parciais.** O app roda em modo `demo` até a fase de instalação.
+Status: **completa para as telas do MVP** (início, gastos, categoria, investimentos, previsto, reembolsos, contas, insights). O app roda em modo `demo` até `MODE` virar `live`.
 
 ## Arquivos
 
 - `Main.gs`: roteamento, tratamento de erro, ações públicas x protegidas.
 - `Auth.gs`: validação do ID token do Google, sessão HMAC de 14 dias, lista de acesso, limite de requisições.
 - `Data.gs`: leitura da planilha e auditoria.
+- `Setup.gs`: `setupCheck()` (confere configuração e pede autorizações) e `revokeAllSessions()` (derruba todas as sessões).
 - `appsscript.json`: manifesto (fuso, escopos mínimos, Web App).
 
 ## Configuração (Script Properties)
@@ -20,6 +21,8 @@ Em **Configurações do projeto > Propriedades do script**:
 | `SPREADSHEET_ID` | ID da planilha "Minhas Despesas - Base de Dados" |
 | `SESSION_SECRET` | rode `generateSessionSecret()` no editor e copie o resultado do log |
 | `SESSION_VERSION` | `1` |
+
+Depois de preencher, rode `setupCheck()` no editor: ele pede as autorizações e confere tudo sem mostrar segredos.
 
 ## Implantação
 

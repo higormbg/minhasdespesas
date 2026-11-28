@@ -3,72 +3,174 @@
  * Os nomes das abas e colunas seguem a planilha "Minhas Despesas - Base de Dados".
  */
 
+var TZ = 'America/Sao_Paulo';
+
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
   if (!sh) throw apiError_('MISCONFIGURED', 'Aba não encontrada: ' + name);
   return sh;
 }
 
-/** Lê uma aba como lista de objetos, usando a primeira linha como cabeçalho. */
+/** Lê uma aba como lista de objetos, usando a primeira linha como cabeçalho. Cache por requisição. */
+var ROWS_CACHE_ = {};
 function rows_(name) {
+  if (ROWS_CACHE_[name]) return ROWS_CACHE_[name];
   var values = sheet_(name).getDataRange().getValues();
   var header = values.shift();
-  return values
+  ROWS_CACHE_[name] = values
     .filter(function (r) { return r.some(function (c) { return c !== '' && c !== null; }); })
     .map(function (r) {
       var o = {};
       header.forEach(function (h, i) { o[h] = r[i]; });
       return o;
     });
+  return ROWS_CACHE_[name];
 }
 
 function ym_(d) {
-  return d instanceof Date ? Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM') : String(d).slice(0, 7);
+  return d instanceof Date ? Utilities.formatDate(d, TZ, 'yyyy-MM') : String(d || '').slice(0, 7);
+}
+function iso_(d) {
+  return d instanceof Date ? Utilities.formatDate(d, TZ, 'yyyy-MM-dd') : (d ? String(d) : null);
+}
+function num_(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function numOrNull_(v) { return v === '' || v === null || v === undefined || !isFinite(Number(v)) ? null : Number(v); }
+function str_(v) { return v === null || v === undefined ? '' : String(v); }
+
+function monthShift_(ym, k) {
+  var d = new Date(ym + '-15T12:00:00');
+  d.setMonth(d.getMonth() + k);
+  return ym_(d);
 }
 
 function filterUso_(uso) {
   return function (r) { return !uso || uso === 'Todos' || r['Uso'] === uso; };
 }
 
+function lancamentos_() {
+  return rows_('Lancamentos').filter(function (r) { return r['Data'] instanceof Date; });
+}
+
+// ---------- Handlers ----------
+
 function handleMonths_() {
   var months = {};
-  rows_('Lancamentos').forEach(function (r) { if (r['Data']) months[ym_(r['Data'])] = true; });
+  lancamentos_().forEach(function (r) { months[ym_(r['Data'])] = true; });
   var list = Object.keys(months).sort();
   return { months: list, current: list[list.length - 1] || ym_(new Date()) };
 }
 
 function handleSummary_(p) {
-  var tx = rows_('Lancamentos').filter(function (r) { return r['Data'] && ym_(r['Data']) === p.month; }).filter(filterUso_(p.uso));
+  var tx = lancamentos_().filter(function (r) { return ym_(r['Data']) === p.month; }).filter(filterUso_(p.uso));
   var receitas = 0, despesas = 0;
   tx.forEach(function (r) {
-    if (r['Tipo'] === 'Receita') receitas += Number(r['Valor liquido']) || 0;
-    if (r['Tipo'] === 'Despesa') despesas -= Number(r['Valor liquido']) || 0;
+    if (r['Tipo'] === 'Receita' && r['Categoria'] !== 'Venda de imóvel') receitas += num_(r['Valor liquido']);
+    if (r['Tipo'] === 'Despesa') despesas -= num_(r['Valor liquido']);
   });
   return { month: p.month, receitas: receitas, despesas: despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
 }
 
 function handleCategories_(p) {
-  var all = rows_('Lancamentos').filter(function (r) { return r['Tipo'] === 'Despesa' && r['Data']; }).filter(filterUso_(p.uso));
+  var all = lancamentos_().filter(function (r) { return r['Tipo'] === 'Despesa'; }).filter(filterUso_(p.uso));
   var sumFor = function (month) {
     var out = {};
-    all.forEach(function (r) { if (ym_(r['Data']) === month) out[r['Categoria']] = (out[r['Categoria']] || 0) - (Number(r['Valor liquido']) || 0); });
+    all.forEach(function (r) { if (ym_(r['Data']) === month) out[r['Categoria']] = (out[r['Categoria']] || 0) - num_(r['Valor liquido']); });
     return out;
   };
-  var prevMonths = [1, 2, 3].map(function (k) {
-    var d = new Date(p.month + '-15T12:00:00'); d.setMonth(d.getMonth() - k); return ym_(d);
-  });
   var cur = sumFor(p.month);
-  var prev = prevMonths.map(sumFor);
+  var prev = [1, 2, 3].map(function (k) { return sumFor(monthShift_(p.month, -k)); });
   return Object.keys(cur).map(function (cat) {
     var media = prev.reduce(function (s, m) { return s + (m[cat] || 0); }, 0) / prev.length;
     return { categoria: cat, total: cur[cat], media: media || null, variacao: media ? (cur[cat] - media) / media : null };
-  }).sort(function (a, b) { return b.total - a.total; });
+  }).filter(function (c) { return c.total > 0; }).sort(function (a, b) { return b.total - a.total; });
+}
+
+function handleUsoSplit_(p) {
+  var out = { Comum: 0, Higor: 0, 'Ângela': 0 };
+  lancamentos_().forEach(function (r) {
+    if (r['Tipo'] === 'Despesa' && ym_(r['Data']) === p.month) out[r['Uso']] = (out[r['Uso']] || 0) - num_(r['Valor liquido']);
+  });
+  return out;
+}
+
+function handleCategory_(p) {
+  var all = lancamentos_().filter(function (r) { return r['Tipo'] === 'Despesa' && r['Categoria'] === p.categoria; }).filter(filterUso_(p.uso));
+  var trend = [5, 4, 3, 2, 1, 0].map(function (k) {
+    var m = monthShift_(p.month, -k);
+    return { mes: m, total: all.filter(function (r) { return ym_(r['Data']) === m; }).reduce(function (s, r) { return s - num_(r['Valor liquido']); }, 0) };
+  });
+  var tx = all.filter(function (r) { return ym_(r['Data']) === p.month; });
+  var porConta = {}, porUso = {};
+  tx.forEach(function (r) {
+    porConta[r['Conta']] = (porConta[r['Conta']] || 0) - num_(r['Valor liquido']);
+    porUso[r['Uso']] = (porUso[r['Uso']] || 0) - num_(r['Valor liquido']);
+  });
+  return {
+    categoria: p.categoria, trend: trend, porConta: porConta, porUso: porUso,
+    lancamentos: tx.sort(function (a, b) { return b['Data'] - a['Data']; }).map(function (r) {
+      return { data: iso_(r['Data']), descricao: str_(r['Descricao']), valor: num_(r['Valor liquido']), contaNome: str_(r['Conta']), uso: str_(r['Uso']) };
+    }),
+  };
 }
 
 function handleAccounts_() {
-  return rows_('Contas').filter(function (r) { return r['Ativa'] !== 'Não'; }).map(function (r) {
-    var iso = function (d) { return d instanceof Date ? Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd') : String(d || ''); };
-    return { nome: r['Conta'], tipo: r['Tipo'], titular: r['Titular'], saldo: Number(r['Saldo conferido']) || 0, saldoEm: iso(r['Saldo em']), ultimaCarga: iso(r['Ultima carga']) };
+  return rows_('Contas').filter(function (r) { return r['Ativa'] !== 'Não' && r['Conta']; }).map(function (r) {
+    var conferido = numOrNull_(r['Saldo conferido']);
+    return {
+      nome: str_(r['Conta']), tipo: str_(r['Tipo']), titular: str_(r['Titular']) || '—',
+      saldo: conferido !== null ? conferido : numOrNull_(r['Saldo calculado']),
+      conferido: conferido !== null,
+      saldoEm: iso_(r['Saldo em']), ultimaCarga: iso_(r['Ultima carga']),
+    };
+  });
+}
+
+function handleInvestments_() {
+  var itens = rows_('Investimentos').filter(function (r) { return r['ID']; }).map(function (r) {
+    var eq = numOrNull_(r['Equivalente tributado (% CDI)']);
+    return {
+      id: str_(r['ID']), instituicao: str_(r['Instituicao']), produto: str_(r['Produto']), titular: str_(r['Titular']),
+      taxa: str_(r['Taxa contratada']), vencimento: iso_(r['Vencimento']), liquidez: str_(r['Liquidez']),
+      isento: r['Isento IR'] === 'Sim', fgc: r['Garantia FGC'] === 'Sim',
+      aplicado: num_(r['Valor aplicado']), saldo: num_(r['Saldo bruto']),
+      liquidoHoje: numOrNull_(r['Liquido se resgatar hoje']), objetivo: str_(r['Objetivo']),
+      veredito: str_(r['Veredito']), diferenca: numOrNull_(r['Diferenca']),
+      equivalente: eq !== null ? Math.round(eq) + '% do CDI' : null,
+    };
+  });
+  var byMonth = {};
+  rows_('Historico Invest').forEach(function (r) {
+    if (r['Data referencia'] instanceof Date) { var m = ym_(r['Data referencia']); byMonth[m] = (byMonth[m] || 0) + num_(r['Saldo bruto']); }
+  });
+  var patrimonio = Object.keys(byMonth).sort().slice(-12).map(function (m) { return { mes: m, valor: byMonth[m] }; });
+  return { itens: itens, patrimonio: patrimonio };
+}
+
+function handleForecast_() {
+  var byMonth = {};
+  rows_('Previsto').forEach(function (r) {
+    var m = str_(r['Mes']);
+    if (!m) return;
+    (byMonth[m] = byMonth[m] || []).push({ descricao: str_(r['Descricao']), valor: num_(r['Valor considerado']), tipo: str_(r['Tipo']), status: str_(r['Status']) });
+  });
+  return Object.keys(byMonth).sort().map(function (m) { return { mes: m, itens: byMonth[m] }; });
+}
+
+function handleReimbursements_() {
+  return rows_('Reembolsos').filter(function (r) { return r['ID']; }).map(function (r) {
+    return {
+      id: str_(r['ID']), descricao: str_(r['Descricao']), quemDeve: str_(r['Quem deve']), tipo: str_(r['Tipo']),
+      combinado: num_(r['Valor combinado']), recebido: num_(r['Recebido']), status: str_(r['Status']),
+      dias: numOrNull_(r['Dias em aberto']),
+    };
+  });
+}
+
+function handleInsights_() {
+  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Insights');
+  if (!sh) return [];
+  return rows_('Insights').filter(function (r) { return r['Ativo'] !== 'Não' && r['Titulo']; }).map(function (r) {
+    return { tipo: str_(r['Tipo']), titulo: str_(r['Titulo']), texto: str_(r['Texto']), valor: numOrNull_(r['Valor']) };
   });
 }
 

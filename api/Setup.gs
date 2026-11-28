@@ -1,0 +1,31 @@
+/**
+ * Funções de manutenção, rodadas manualmente no editor do Apps Script.
+ * Não fazem parte da API (não estão em HANDLERS) e não imprimem segredos.
+ */
+
+/** Confere a configuração e pede as autorizações necessárias (planilha e chamadas externas). */
+function setupCheck() {
+  var keys = ['GOOGLE_CLIENT_ID', 'ALLOWED_EMAILS', 'SPREADSHEET_ID', 'SESSION_SECRET', 'SESSION_VERSION'];
+  var props = PropertiesService.getScriptProperties();
+  keys.forEach(function (k) { Logger.log('%s: %s', k, props.getProperty(k) ? 'ok' : 'FALTANDO'); });
+  Logger.log('E-mails autorizados: %s', allowedEmails_().length);
+  Logger.log('Tamanho do segredo: %s caracteres (mínimo recomendado: 64)', prop_('SESSION_SECRET').length);
+
+  var ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  Logger.log('Planilha: %s', ss.getName());
+  ['Lancamentos', 'Contas', 'Previsto', 'Auditoria'].forEach(function (n) {
+    var sh = ss.getSheetByName(n);
+    Logger.log('Aba %s: %s', n, sh ? (sh.getLastRow() - 1) + ' linhas' : 'NÃO ENCONTRADA');
+  });
+
+  var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=teste', { muteHttpExceptions: true });
+  Logger.log('Endpoint do Google acessível: %s (400 é o esperado para um token de teste)', res.getResponseCode());
+}
+
+/** Invalida todas as sessões abertas (celular perdido, retirar acesso). */
+function revokeAllSessions() {
+  var props = PropertiesService.getScriptProperties();
+  var v = Number(props.getProperty('SESSION_VERSION') || '1') + 1;
+  props.setProperty('SESSION_VERSION', String(v));
+  Logger.log('SESSION_VERSION agora é %s. Todos precisarão entrar de novo.', v);
+}
