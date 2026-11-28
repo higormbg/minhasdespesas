@@ -62,33 +62,58 @@ function parcelaSeguro(media) {
   return Math.min(Math.max(v, 1621), REFS.SEGURO_TETO);
 }
 
-/** Meses de carteira entre a admissão e hoje (fração de 15 dias ou mais conta como mês). */
-function mesesCarteira(admissao, today) {
-  if (!admissao) return null;
-  const [y1, m1, d1] = admissao.split('-').map(Number);
-  const [y2, m2, d2] = today.split('-').map(Number);
-  let meses = (y2 - y1) * 12 + (m2 - m1);
-  let dias = d2 - d1 + 1;
-  if (dias < 0) { meses -= 1; dias += 30; }
-  return Math.max(0, meses + (dias >= 15 ? 1 : 0));
+// ---------- Seguro-desemprego (Lei 7.998/90 e Res. CODEFAT) ----------
+
+const DIA = 86400000;
+const t = (iso) => Date.parse(`${iso}T12:00:00Z`);
+const isoDe = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** Soma k meses a uma data ISO (dia limitado ao fim do mês). */
+function addMeses(iso, k) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const ult = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
+  return isoDe(Date.UTC(y, m - 1 + k, Math.min(d, ult), 12));
+}
+/** Meses trabalhados dentro de [de, ate]: dias somados; sobra de 15 dias ou mais conta como mês. */
+function mesesNoPeriodo(vinculos, de, ate) {
+  const dias = soma(vinculos.map((v) => Math.max(0, (Math.min(t(v.fim), t(ate)) - Math.max(t(v.ini), t(de))) / DIA + 1)));
+  return Math.floor(dias / 30) + (dias % 30 >= 15 ? 1 : 0);
 }
 
-const addMeses = (iso, k) => { const [y, m] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + k, 1)); return t.toISOString().slice(0, 7); };
-
 /**
- * Parcelas do seguro-desemprego (Lei 7.998/90, art. 4º): depende de quantas vezes já pediu e dos
- * meses de carteira. 1º pedido: mínimo 12 meses (4 parcelas; 5 com 24+). 2º: mínimo 9 (3/4/5).
- * 3º em diante: mínimo 6 (3/4/5). Conta só o emprego atual (data de admissão na planilha).
+ * Parcelas do seguro se a pessoa fosse dispensada na data `dia`.
+ * 1º pedido: 12 meses de salário nos últimos 18; 2º: 9 nos últimos 12; 3º em diante: os 6 meses
+ * anteriores. Do 2º pedido em diante, só 16 meses depois da dispensa que gerou o seguro anterior.
+ * Parcelas pelos meses trabalhados nos últimos 36: 3 (só do 2º pedido em diante), 4 (12 a 23), 5 (24+).
  */
+function seguroNaData(p, dia) {
+  const vinculos = [{ ini: p.admissao, fim: dia }];
+  if (p.anteriorFim) vinculos.push({ ini: p.anteriorInicio || addMeses(dia, -40), fim: p.anteriorFim });
+  const n = p.pedidos;
+  const [janela, minimo] = n === 0 ? [18, 12] : n === 1 ? [12, 9] : [6, 6];
+  const naJanela = mesesNoPeriodo(vinculos, addMeses(dia, -janela), dia);
+  const carencia = n > 0 && p.ultimoSeguro && dia < addMeses(p.ultimoSeguro, 16);
+  const em36 = mesesNoPeriodo(vinculos, addMeses(dia, -36), dia);
+  const parcelas = carencia || naJanela < minimo ? 0 : em36 >= 24 ? 5 : em36 >= 12 ? 4 : n > 0 ? 3 : 0;
+  return { parcelas, naJanela, minimo, janela, em36, carencia };
+}
+
 export function seguroDe(pessoa, perfil, today) {
-  const adm = perfil?.admissao?.[pessoa];
-  const pedidos = perfil?.pedidosSeguro?.[pessoa] ?? 0;
-  const meses = mesesCarteira(adm, today);
-  const minimo = pedidos === 0 ? 12 : pedidos === 1 ? 9 : 6;
-  if (meses == null) return { pessoa, meses: null, parcelas: REFS.SEGURO_PARCELAS_SEM_DATA, minimo, pedidos };
-  const parcelas = meses < minimo ? 0 : meses >= 24 ? 5 : meses >= 12 ? 4 : 3;
-  const ym = adm.slice(0, 7);
-  return { pessoa, meses, parcelas, minimo, pedidos, direitoEm: meses < minimo ? addMeses(ym, minimo) : null, cincoEm: meses < 24 ? addMeses(ym, 24) : null };
+  const p = {
+    admissao: perfil?.admissao?.[pessoa], pedidos: perfil?.pedidosSeguro?.[pessoa] ?? 0,
+    anteriorInicio: perfil?.anteriorInicio?.[pessoa], anteriorFim: perfil?.anteriorFim?.[pessoa], ultimoSeguro: perfil?.ultimoSeguro?.[pessoa],
+  };
+  if (!p.admissao) return { pessoa, semData: true, parcelas: REFS.SEGURO_PARCELAS_SEM_DATA };
+  const hoje = seguroNaData(p, today);
+  // Projeção: em que mês passa a ter direito e quando chega a 5 parcelas (continuando no emprego).
+  let direitoEm = null;
+  let cincoEm = null;
+  for (let k = 1; k <= 36 && (!direitoEm || !cincoEm); k++) {
+    const dia = addMeses(today, k);
+    const s = seguroNaData(p, dia);
+    if (!hoje.parcelas && !direitoEm && s.parcelas) direitoEm = { mes: dia.slice(0, 7), parcelas: s.parcelas };
+    if (s.parcelas === 5 && !cincoEm) cincoEm = dia.slice(0, 7);
+  }
+  return { pessoa, ...hoje, pedidos: p.pedidos, direitoEm, cincoEm: hoje.parcelas === 5 ? null : cincoEm };
 }
 
 /** Meses até a reserva acabar. Infinity quando a renda que sobra cobre o custo. */
@@ -286,8 +311,13 @@ function reservaCard(a) {
 
 function seguroTxt(x) {
   const quem = esc(x.pessoa);
-  if (x.meses == null) return `Seguro de ${quem}: ${x.parcelas}× ${fmtMoney(x.valor)} (sem data de admissão na planilha).`;
-  if (!x.parcelas) return `${quem} ainda não tem direito ao seguro (${x.meses} ${x.meses === 1 ? 'mês' : 'meses'} de carteira; precisa de ${x.minimo}, a partir de ${esc(fmtMonthShort(x.direitoEm))}).`;
+  if (x.semData) return `Seguro de ${quem}: ${x.parcelas}× ${fmtMoney(x.valor)} (sem data de admissão na planilha).`;
+  if (!x.parcelas) {
+    const motivo = x.carencia ? 'está na carência de 16 meses do seguro anterior'
+      : `tem ${x.naJanela} dos ${x.minimo} meses de carteira exigidos nos últimos ${x.janela}`;
+    const quando = x.direitoEm ? ` Passa a ter direito em ${esc(fmtMonthShort(x.direitoEm.mes))}, com ${x.direitoEm.parcelas} parcelas.` : '';
+    return `${quem} ainda não teria seguro: ${motivo}.${quando}`;
+  }
   return `Seguro de ${quem}: ${x.parcelas}× ${fmtMoney(x.valor)}${x.cincoEm ? ` (5 parcelas a partir de ${esc(fmtMonthShort(x.cincoEm))})` : ''}.`;
 }
 
@@ -306,7 +336,7 @@ function cenariosCard(a) {
     </li>`;
   };
   return card('E se perder o emprego?', `<ul class="scn-list">${a.cenarios.map(linha).join('')}</ul>
-    <p class="fine">Quanto tempo a reserva de 30 dias + o FGTS de quem saiu aguentam pagando o mês típico (ou só o essencial), somando a renda de quem continua trabalhando e o seguro-desemprego. Não conta rescisão, multa de 40% do FGTS nem rendimentos da reserva, então a conta é conservadora. Seguro: parcela de ${fmtCent(REFS.SEGURO_TETO)} para salário médio acima de ${fmtCent(REFS.SEGURO_FAIXA_MAX)} (tabela 2026). Parcelas pelo tempo de carteira desde a admissão (aba Parametros): no 1º pedido, mínimo de 12 meses; 4 parcelas de 12 a 23 meses e 5 a partir de 24.</p>`);
+    <p class="fine">Quanto tempo a reserva de 30 dias + o FGTS de quem saiu aguentam pagando o mês típico (ou só o essencial), somando a renda de quem continua trabalhando e o seguro-desemprego. Não conta rescisão, multa de 40% do FGTS nem rendimentos da reserva, então a conta é conservadora. Seguro: parcela de ${fmtCent(REFS.SEGURO_TETO)} para salário médio acima de ${fmtCent(REFS.SEGURO_FAIXA_MAX)} (tabela 2026). Direito e parcelas pelo histórico de carteira e de pedidos anteriores (aba Parametros): 1º pedido exige 12 meses de carteira nos últimos 18; 2º, 9 nos últimos 12 e 16 meses desde a dispensa do seguro anterior; 4 parcelas com 12 a 23 meses trabalhados nos últimos 36 e 5 com 24 ou mais.</p>`);
 }
 
 function ondeVaiCard(a) {

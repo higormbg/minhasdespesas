@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.2 · 28/11/2026
+
+- Seguro-desemprego com o histórico completo: emprego anterior (início e fim), carência de
+  16 meses desde a dispensa que gerou o seguro anterior, regra do 2º pedido (9 meses nos últimos
+  12) e parcelas pelos meses trabalhados nos últimos 36. Mostra em que mês a pessoa passa a ter
+  direito e com quantas parcelas (API 1.9.2; linhas novas na aba Parametros).
+
 ## 1.9.1 · 28/11/2026
 
 - Análise › "E se perder o emprego?": o seguro-desemprego agora é calculado **por pessoa**, pela
