@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## Arquivador · 28/11/2026 (correção)
+
+- O envio do resumo falhava ao descobrir o e-mail do dono (o Google exige uma permissão extra para isso). Agora usa o primeiro endereço da lista de e-mails dos lembretes, sem pedir nova autorização.
+
 ## 1.9.12 · 28/11/2026
 
 - Análise: card **Fase de usufruir**. Depois de parar, compara viver só da renda com gastar o

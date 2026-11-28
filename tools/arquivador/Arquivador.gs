@@ -156,7 +156,7 @@ function verificarLembretes() {
   var ss = SpreadsheetApp.openById(cfg.sheetId);
   var tz = Session.getScriptTimeZone();
   var props = PropertiesService.getScriptProperties();
-  var dono = Session.getEffectiveUser().getEmail();
+  var dono = donoEmail_(ss);
   var hoje = new Date();
 
   var chave = parametro_(ss, 'Última troca da chave de sessão');
@@ -235,10 +235,20 @@ function envioManualDoResumo_() {
   }
 }
 
+/**
+ * E-mail do dono para avisos só dele. Session.getEffectiveUser exige o escopo
+ * userinfo.email, que o manifesto não pede (pedir obrigaria a reautorizar os
+ * gatilhos); então usa o primeiro endereço da lista de e-mails dos lembretes.
+ */
+function donoEmail_(ss) {
+  var lista = String(parametro_(ss, 'E-mails do lembrete de extratos') || '').split(/[,;\s]+/).filter(Boolean);
+  if (lista.length) return lista[0];
+  try { return Session.getEffectiveUser().getEmail(); } catch (e) { return ''; }
+}
+
 /** Monta e envia o resumo do mês (AAAA-MM). Devolve a lista de destinatários. */
 function enviarResumo_(ss, cfg, mes, parcial) {
-  var dono = Session.getEffectiveUser().getEmail();
-  var para = String(parametro_(ss, 'E-mails do lembrete de extratos') || '').trim() || dono;
+  var para = String(parametro_(ss, 'E-mails do lembrete de extratos') || '').trim() || donoEmail_(ss);
   var r = dadosDoResumo_(ss, mes);
   var pasta = DriveApp.getFolderById(cfg.entradaId).getUrl();
   var nomeMes = MESES_[Number(mes.slice(5, 7)) - 1] + ' de ' + mes.slice(0, 4);
