@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.6'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.8'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -196,6 +196,9 @@ function handlePerfil_() {
     [/^Retorno real esperado/i, 'retornoReal'],
     [/^Taxa de retirada/i, 'taxaRetirada'],
     [/^Parar de trabalhar/i, 'idadeAlvo'],
+    [/^CDI anual atual/i, 'cdi'],
+    [/^Im[oó]vel equivalente/i, 'imovel'],
+    [/^Valoriza[cç][aã]o do im[oó]vel/i, 'valorizacao'],
   ];
   rows_('Parametros').forEach(function (r) {
     var p = str_(r['Parametro']).trim();

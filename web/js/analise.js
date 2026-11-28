@@ -305,12 +305,28 @@ export function analisar(d, today) {
     ],
   };
 
+  // Alugar x comprar: custo anual de ter o imóvel (rendimento que deixa de ganhar, menos a
+  // valorização, mais IPTU e manutenção) contra o aluguel pago hoje.
+  const aluguelMes = mediana(janela.map((m) => -soma(d.tx.filter((x) => x.t === 'Despesa' && x.d.startsWith(m) && /aluguel/i.test(x.s)).map((x) => x.v))));
+  const cdi = pct(ap.cdi, null);
+  const imovel = ap.imovel || aluguelMes * 200;
+  const valorizacao = pct(ap.valorizacao, 0.045);
+  const IR_LONGO = 0.15;
+  const CUSTO_DONO = 0.01; // IPTU e manutenção por ano, sobre o valor do imóvel
+  const moradia = aluguelMes > 0 && cdi ? (() => {
+    const aluguelAno = aluguelMes * 12;
+    const liquido = cdi * (1 - IR_LONGO);
+    const custoDono = imovel * (liquido - valorizacao + CUSTO_DONO);
+    const cdiVirada = (aluguelAno / imovel + valorizacao - CUSTO_DONO) / (1 - IR_LONGO);
+    return { aluguelMes, aluguelAno, imovel, imovelEstimado: !ap.imovel, cdi, liquido, valorizacao, custoDono, cdiVirada, folga: custoDono - aluguelAno };
+  })() : null;
+
   return {
     janela, ano, cats, custo, essencial, opcional, mediaReal, salarioReal, rendimentos, outras,
     renda, rendaFixa, reserva, aplicRapida, emConta, faturas, longo, fgts,
     cenarios: [cenario('Higor'), cenario('Ângela'), cenario('os dois')],
     serie: ano.map((m) => ({ mes: m, total: totalMes[m] || 0 })),
-    subindo, caindo, grandes, independencia,
+    subindo, caindo, grandes, independencia, moradia,
   };
 }
 
@@ -529,6 +545,22 @@ function planoCard(a) {
   `<span class="fine">alvo: ${alvo.idade} anos</span>`);
 }
 
+function moradiaCard(a) {
+  const m = a.moradia;
+  if (!m) return '';
+  const alerta = m.custoDono <= m.aluguelAno * 1.1;
+  return card('Alugar ou comprar', `
+    <div class="kpis">
+      <div class="kpi"><span>Aluguel por ano</span><strong>${fmtMoney(m.aluguelAno)}</strong><em class="kpi-hint">${fmtMoney(m.aluguelMes)}/mês (mediana)</em></div>
+      <div class="kpi"><span>Ter o imóvel custaria</span><strong class="${alerta ? 'neg' : ''}">${fmtMoney(m.custoDono)}</strong><em class="kpi-hint">por ano</em></div>
+    </div>
+    <p class="lead">${alerta
+    ? `<b class="neg">Hora de refazer a conta:</b> com o CDI em ${fmtPct(m.cdi)}, comprar já custa quase o mesmo que alugar.`
+    : `Alugar segue valendo: o dinheiro investido rende ${fmtMoney(m.folga)} por ano a mais do que o aluguel custa. O aviso acende se o CDI cair para perto de <b>${fmtPct(m.cdiVirada)}</b> (hoje ${fmtPct(m.cdi)}).`}</p>
+    <p class="fine">Ter o imóvel = rendimento líquido que o valor do imóvel deixaria de dar (${fmtPct(m.liquido)} ao ano, CDI menos IR) − valorização (${fmtPct(m.valorizacao)}) + 1% de IPTU e manutenção. Imóvel de ${fmtMoney(m.imovel)}${m.imovelEstimado ? ', estimado em 200 aluguéis (ajuste em Parametros › Imóvel equivalente)' : ''}. CDI da aba Parametros. Condomínio fica de fora porque existe nos dois casos.</p>`,
+  badge(alerta ? 'Revisar' : 'Alugar', alerta ? 'warn' : 'ok'));
+}
+
 function livreCard(a) {
   const guardar = REFS.META_POUPANCA * a.rendaFixa;
   const teto = a.rendaFixa - a.essencial - guardar;
@@ -557,6 +589,6 @@ function praticasCard() {
 
 export function analiseHtml(a) {
   if (!a.janela.length) return card('Análise', '<p class="muted">A análise aparece depois do primeiro mês fechado.</p>');
-  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), planoCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
+  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), planoCard(a), moradiaCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
 }
 
