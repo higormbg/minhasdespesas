@@ -25,7 +25,7 @@
   Trocou de emprego? Atualize a admissão e o emprego anterior.
 - Aposentadoria (aba **Parametros**): **Nascimento · <nome>**, **INSS estimado · <nome>** (simulação do Meu INSS),
   **Gasto mensal desejado na aposentadoria**, **Retorno real esperado**, **Taxa de retirada**,
-  **Parar de trabalhar (idade)** e **Bem · <nome>** (valor FIPE de carro, moto etc., só informativo).
+  **Parar de trabalhar (idade)**, **Planejar até (idade)**, **Reserva para cuidados** e **Bem · <nome>** (valor FIPE de carro, moto etc., só informativo).
 
 ## Pastas no Google Drive
 
