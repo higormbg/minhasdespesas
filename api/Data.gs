@@ -157,7 +157,9 @@ function handleForecast_() {
   rows_('Previsto').forEach(function (r) {
     var m = str_(r['Mes']);
     if (!m) return;
-    (byMonth[m] = byMonth[m] || []).push({ descricao: str_(r['Descricao']), valor: num_(r['Valor considerado']), tipo: str_(r['Tipo']), status: str_(r['Status']) });
+    var dia = numOrNull_(r['Dia']);
+    (byMonth[m] = byMonth[m] || []).push({ descricao: str_(r['Descricao']), valor: num_(r['Valor considerado']), tipo: str_(r['Tipo']), status: str_(r['Status']),
+      dia: dia ? Math.min(Math.max(Math.round(dia), 1), 31) : null, conta: str_(r['Conta']) });
   });
   return Object.keys(byMonth).sort().map(function (m) { return { mes: m, itens: byMonth[m] }; });
 }

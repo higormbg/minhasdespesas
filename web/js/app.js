@@ -475,6 +475,26 @@ async function viewNovo() {
   </form>`);
 }
 
+/** Itens do mês em ordem de dia, com data e conta (quando a planilha informa o dia). */
+function previstoItens(d) {
+  const [y, m] = d.mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const itens = [...d.itens].sort((a, b) => (a.dia ?? 99) - (b.dia ?? 99) || a.valor - b.valor);
+  return itens.map((i) => {
+    let quando = '';
+    if (i.dia) {
+      const dia = Math.min(i.dia, ultimo);
+      const iso = `${d.mes}-${String(dia).padStart(2, '0')}`;
+      const passou = iso < state.today;
+      quando = `<span class="prev-dia ${passou ? 'is-past' : ''}"><strong>${String(dia).padStart(2, '0')}</strong><em>${WEEKDAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]}</em></span>`;
+    } else {
+      quando = '<span class="prev-dia"><strong>—</strong></span>';
+    }
+    const sub = [i.conta, i.status && i.status !== 'Previsto' ? i.status : null].filter(Boolean).map(esc).join(' · ');
+    return `<li class="row prev-row">${quando}<div><strong>${esc(i.descricao)}</strong>${sub ? `<span class="sub">${sub}</span>` : ''}</div><span class="row-value ${i.valor > 0 ? 'pos' : ''}">${fmtMoney(i.valor)}</span></li>`;
+  });
+}
+
 async function viewPrevisto() {
   renderTopbar({ title: 'Previsto · 12 meses' });
   const rows = await api.forecast();
@@ -487,7 +507,7 @@ async function viewPrevisto() {
   mount(`
     ${card('Despesas fixas previstas', vBars(data.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: data.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
     ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}</strong><span class="sub">Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
-      <ul class="list">${d.itens.map((i) => `<li class="row"><span>${esc(i.descricao)}</span><span class="row-value ${i.valor > 0 ? 'pos' : ''}">${fmtMoney(i.valor)}</span></li>`).join('')}</ul></details>`).join('')}
+      <ul class="list">${previstoItens(d).join('')}</ul></details>`).join('')}
     <p class="fine">Contas variáveis usam a média dos últimos meses. Quando a conta real chega, o previsto do mês é trocado pelo valor real.</p>`);
 }
 

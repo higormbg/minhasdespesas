@@ -591,3 +591,10 @@ a { color: var(--accent); }
 /* 1.6.1 */
 .vbar.is-partial .vbar-fill { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, transparent) 0 5px, transparent 5px 9px); outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -1px; }
 body.has-fab .view { padding-bottom: 88px; }
+
+/* 1.6.2 · Previsto com dia */
+.prev-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; }
+.prev-dia { display: grid; justify-items: center; line-height: 1.1; padding: 4px 0; border-radius: 8px; background: var(--surface-2); }
+.prev-dia strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.prev-dia em { font-style: normal; font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+.prev-dia.is-past { opacity: .5; }

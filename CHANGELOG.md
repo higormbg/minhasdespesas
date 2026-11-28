@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.6.2 · 28/11/2026
+
+- **Previsto com dia**: cada item mostra o dia (e o dia da semana) e a conta, em ordem de data;
+  dias já passados ficam esmaecidos. Planilha: colunas `Dia` e `Conta` na aba Previsto
+  (recorrentes pelo dia da aba Recorrentes; parcelas pela data da compra).
+
 ## 1.6.1 · 28/11/2026
 
 - Evolução do patrimônio marca como **parcial** (barra hachurada e `*`) o mês que tem menos
