@@ -1,0 +1,27 @@
+# Dados financeiros e arquivos de banco: nunca versionar
+*.xlsx
+*.xls
+*.csv
+*.ofx
+*.qfx
+*.pdf
+data/
+dados/
+exports/
+
+# Segredos e configurações pessoais
+.env
+.env.*
+*.pem
+*.key
+.clasp.json
+.clasprc.json
+credentials*.json
+service-account*.json
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+node_modules/

@@ -1,0 +1,94 @@
+// Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
+// Todo texto vindo de dados passa por esc() antes de ir para o HTML.
+
+import { CONFIG } from './config.js';
+
+const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
+const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
+const pct = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'percent', maximumFractionDigits: 0 });
+const compact = new Intl.NumberFormat(CONFIG.LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
+const MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MONTHS_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const fmtMoney = (v) => (v == null ? '—' : money.format(v));
+export const fmtMoneyShort = (v) => (v == null ? '—' : moneyShort.format(v));
+export const fmtCompact = (v) => (v == null ? '—' : compact.format(v));
+export const fmtPct = (v) => (v == null ? '—' : pct.format(v));
+export const fmtMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_FULL[m - 1]} ${y}`; };
+export const fmtMonthShort = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_PT[m - 1]}/${String(y).slice(2)}`; };
+export const fmtDate = (iso) => { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
+export function freshness(saldoEm, today) {
+  const d = daysBetween(saldoEm, today);
+  if (d <= 7) return { label: 'Em dia', cls: 'ok', dias: d };
+  if (d <= 30) return { label: 'Atenção', cls: 'warn', dias: d };
+  return { label: 'Desatualizado', cls: 'bad', dias: d };
+}
+
+export const ICONS = {
+  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>',
+  chart: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
+  invest: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  left: '<path d="M15 5l-7 7 7 7"/>',
+  right: '<path d="M9 5l7 7-7 7"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+};
+export const icon = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+
+// Barras horizontais clicáveis (categorias)
+export function hBars(items, { href } = {}) {
+  const max = Math.max(...items.map((i) => i.total), 1);
+  return `<ul class="hbars">${items.map((i) => {
+    const w = Math.max(2, (i.total / max) * 100);
+    const delta = i.variacao == null ? '' : `<span class="delta ${i.variacao > 0.1 ? 'up' : i.variacao < -0.1 ? 'down' : ''}">${i.variacao > 0 ? '+' : ''}${fmtPct(i.variacao)}</span>`;
+    const inner = `<div class="hbar-top"><span class="hbar-label">${esc(i.categoria)}</span><span class="hbar-value">${fmtMoney(i.total)}${delta}</span></div>
+      <div class="hbar-track"><div class="hbar-fill" data-w="${w.toFixed(1)}"></div></div>`;
+    return `<li>${href ? `<a class="hbar" href="${href(i)}">${inner}</a>` : `<div class="hbar">${inner}</div>`}</li>`;
+  }).join('')}</ul>`;
+}
+
+// Colunas verticais (tendência mensal)
+export function vBars(points, { highlight } = {}) {
+  const max = Math.max(...points.map((p) => p.valor), 1);
+  const dense = points.length > 8;
+  return `<div class="vbars ${dense ? 'is-dense' : ''}" role="img" aria-label="Evolução mensal">${points.map((p) => {
+    const h = Math.max(3, (p.valor / max) * 100);
+    return `<div class="vbar ${p.key === highlight ? 'is-current' : ''}">
+      <span class="vbar-value">${fmtCompact(p.valor)}</span>
+      <div class="vbar-track"><div class="vbar-fill" data-h="${h.toFixed(1)}"></div></div>
+      <span class="vbar-label">${esc(p.label)}</span></div>`;
+  }).join('')}</div>`;
+}
+
+// Barra empilhada (divisão por uso)
+const SEG = { Comum: 's0', Higor: 's1', 'Ângela': 's2' };
+const ORDER = ['Comum', 'Higor', 'Ângela'];
+export function stacked(input) {
+  const parts = [...input].sort((a, b) => (ORDER.indexOf(a.label) + 99 * (ORDER.indexOf(a.label) < 0)) - (ORDER.indexOf(b.label) + 99 * (ORDER.indexOf(b.label) < 0)));
+  const total = parts.reduce((s, p) => s + p.valor, 0) || 1;
+  return `<div class="stacked" role="img" aria-label="Divisão por uso">${parts.map((p, i) =>
+    `<div class="stacked-seg ${SEG[p.label] || `s${i}`}" data-w="${((p.valor / total) * 100).toFixed(1)}"></div>`).join('')}</div>
+    <ul class="legend">${parts.map((p, i) => `<li><span class="dot ${SEG[p.label] || `s${i}`}"></span>${esc(p.label)}<strong>${fmtMoney(p.valor)}</strong><em>${fmtPct(p.valor / total)}</em></li>`).join('')}</ul>`;
+}
+
+// Aplica larguras/alturas via CSSOM (permitido pela CSP sem 'unsafe-inline').
+export function applyDims(root) {
+  root.querySelectorAll('[data-w]').forEach((el) => { el.style.width = `${el.dataset.w}%`; });
+  root.querySelectorAll('[data-h]').forEach((el) => { el.style.height = `${el.dataset.h}%`; });
+}
+
+export const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;
+
+export function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
