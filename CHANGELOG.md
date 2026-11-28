@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.3 · 28/11/2026
+
+- Previsto: cartão **Saldo mês a mês e acumulado** (gráfico do acumulado + tabela com receitas,
+  despesas, saldo e acumulado de cada mês, a partir do fechamento previsto do mês atual).
+  Opção "Com gasto médio" (padrão): quando as contas fixas do mês ficam abaixo da média real de
+  despesas dos últimos 3 meses, usa a média, para contar o gasto do dia a dia; "Só o previsto"
+  mostra só o cadastrado.
+
 ## 1.8.2 · 28/11/2026
 
 - Atualização do app: procura versão nova toda vez que o app volta do segundo plano (o iPhone

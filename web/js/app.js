@@ -619,6 +619,41 @@ function fechamentoCard(real, prev) {
     <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.itens.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nada'}). Gastos novos de cartão ainda não entram.</p>`);
 }
 
+function shiftMonthLocal(ym, k) {
+  let [y, m] = ym.split('-').map(Number);
+  m += k; y += Math.floor((m - 1) / 12); m = (((m - 1) % 12) + 12) % 12 + 1;
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+
+/** Saldo de cada mês e acumulado, a partir do fechamento previsto do mês atual. */
+function saldoAcumuladoCard(data, atual, real, media) {
+  const modo = state.prevModo || (media ? 'media' : 'previsto');
+  let acc = 0;
+  const linhas = data.map((d) => {
+    let rec = d.rec;
+    let desp = d.desp;
+    if (atual && d.mes === atual.mes) { rec += real.receitas; desp += real.despesas; }
+    else if (modo === 'media' && media > desp) desp = media;
+    const saldo = rec - desp;
+    acc += saldo;
+    return { mes: d.mes, rec, desp, saldo, acc };
+  });
+  const cls = (v) => (v >= 0 ? 'in' : 'out');
+  const tabela = `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Acumulado</th></tr></thead><tbody>
+    ${linhas.map((l) => `<tr class="${atual && l.mes === atual.mes ? 'is-current' : ''}"><td>${esc(fmtMonthShort(l.mes))}</td><td>${fmtNum(l.rec)}</td><td>${fmtNum(l.desp)}</td><td class="${cls(l.saldo)}">${fmtNum(l.saldo)}</td><td class="${cls(l.acc)}"><strong>${fmtNum(l.acc)}</strong></td></tr>`).join('')}
+    </tbody></table></div>`;
+  const toggle = media ? `<div class="seg seg-btn" role="radiogroup">
+      <button type="button" class="${modo === 'media' ? 'is-active' : ''}" data-action="prev-modo" data-value="media" aria-checked="${modo === 'media'}">Com gasto médio</button>
+      <button type="button" class="${modo === 'previsto' ? 'is-active' : ''}" data-action="prev-modo" data-value="previsto" aria-checked="${modo === 'previsto'}">Só o previsto</button></div>` : '';
+  const ultimo = linhas[linhas.length - 1];
+  return card('Saldo mês a mês e acumulado', `${toggle}
+    ${vBars(linhas.map((l) => ({ key: l.mes, label: fmtMonthShort(l.mes).slice(0, 3), valor: Math.max(l.acc, 0) })), { highlight: ultimo?.mes })}
+    ${tabela}
+    <p class="fine">Em R$. Acumulado = soma dos saldos desde ${atual ? `o fechamento previsto de ${esc(fmtMonth(atual.mes).toLowerCase())}` : 'o primeiro mês'}.
+    ${modo === 'media' ? `"Com gasto médio": nos meses em que as contas fixas previstas ficam abaixo de ${fmtMoney(media)} (média das despesas reais dos últimos 3 meses), usa a média, porque mercado, restaurante e compras do dia a dia não estão no Previsto.` : '"Só o previsto": só contas fixas, parcelas e salários cadastrados; o gasto do dia a dia não entra, então o acumulado real tende a ser menor.'}</p>`,
+    `<span class="fine">${ultimo ? `${esc(fmtMonthShort(ultimo.mes))}: <b class="${cls(ultimo.acc) === 'in' ? 'pos' : 'neg'}">${fmtMoney(ultimo.acc)}</b>` : ''}</span>`);
+}
+
 async function viewPrevisto() {
   renderTopbar({ title: 'Previsto · 12 meses' });
   const rows = await api.forecast();
@@ -633,8 +668,13 @@ async function viewPrevisto() {
   const atual = data.find((d) => d.mes === mesAtual);
   const real = atual ? await api.summary(mesAtual, 'Todos') : null;
   const maxDesp = Math.max(...cheios.map((d) => d.desp));
+  // Gasto médio real dos 3 últimos meses fechados (para projetar o que não é conta fixa).
+  const passados = await Promise.all([1, 2, 3].map((k) => api.summary(shiftMonthLocal(mesAtual, -k), 'Todos')));
+  const comDados = passados.filter((p) => p.despesas > 0);
+  const media = comDados.length ? comDados.reduce((s, p) => s + p.despesas, 0) / comDados.length : 0;
   mount(`
     ${atual ? fechamentoCard(real, atual) : ''}
+    ${saldoAcumuladoCard(data, atual, real, media)}
     ${card('Despesas fixas previstas', vBars(cheios.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: cheios.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
     ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
       <ul class="list">${previstoItens(d).join('')}</ul></details>`).join('')}
@@ -754,6 +794,11 @@ document.addEventListener('click', async (ev) => {
       toast(e.message || 'Não foi possível salvar.');
       api.reload().catch(() => {});
     }
+    return;
+  }
+  if (action === 'prev-modo') {
+    state.prevModo = el.dataset.value;
+    route({ keepScroll: true });
     return;
   }
   if (action === 'inv-plat') {
