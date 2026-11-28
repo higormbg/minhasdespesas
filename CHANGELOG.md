@@ -3,6 +3,15 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.10 · 28/11/2026
+
+- Corrige o app abrir na versão anterior depois de atualizar (era preciso fechar e abrir de novo):
+  o cache da versão nova não é mais sobrescrito por cópias antigas guardadas pelo navegador.
+- O app confere a versão publicada ao abrir, ao voltar para ele e a cada 30 minutos; se houver
+  uma mais nova, aparece a barra "Versão X disponível · toque para atualizar", que baixa e recarrega
+  na hora. Se o caminho normal falhar, limpa o cache do app e baixa tudo de novo.
+- Mais › Sobre: "Última publicada" e o botão "Procurar versão nova".
+
 ## Arquivador · 28/11/2026
 
 - Resumo mensal por e-mail no dia 1 (substitui o lembrete simples): o mês que fechou, aporte x meta,

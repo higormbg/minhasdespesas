@@ -2,7 +2,7 @@
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
 // Mantenha igual a CONFIG.VERSION (js/config.js). Mudar este valor publica uma versão nova.
-const VERSION = 'md-1.9.9';
+const VERSION = 'md-1.9.10';
 const SHELL = [
   './',
   './index.html',
@@ -57,13 +57,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   // Só intercepta GET do próprio site. API (outro domínio) passa direto, sem cache.
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  // Cache primeiro (abre na hora) e atualiza o cache em segundo plano.
+  // Conferência de versão (sw.js?t=…) vai sempre ao servidor.
+  if (url.pathname.endsWith('/sw.js')) return;
+  // Cache primeiro: o casco desta versão foi baixado inteiro na instalação e não é mais
+  // sobrescrito. (Antes, uma cópia antiga do navegador podia voltar para o cache depois de
+  // atualizar, e o app abria na versão anterior até fechar e abrir de novo.)
   event.respondWith(caches.open(VERSION).then(async (cache) => {
     const cached = await cache.match(event.request, { ignoreSearch: true });
-    const network = fetch(event.request)
-      .then((res) => { if (res.ok) cache.put(event.request, res.clone()); return res; })
-      .catch(() => cached || Response.error());
-    if (cached) { event.waitUntil(network); return cached; }
-    return network;
+    if (cached) return cached;
+    return fetch(event.request);
   }));
 });
