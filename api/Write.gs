@@ -92,3 +92,49 @@ function handleTxCreate_(p, email) {
     tipo + ' ' + valor.toFixed(2) + ' · ' + descricao + ' · ' + categoria + ' · ' + conta + ' · ' + uso);
   return { ok: true, linha: linha };
 }
+
+// ---------- Contas a pagar: "Já paguei" ----------
+
+function handlePaymentsList_() {
+  return rows_('Pagamentos').filter(function (r) { return r['Chave']; }).map(function (r) {
+    return { chave: str_(r['Chave']), pagoEm: r['Pago em'] instanceof Date ? Utilities.formatDate(r['Pago em'], TZ, "yyyy-MM-dd'T'HH:mm") : str_(r['Pago em']), por: str_(r['Por']) };
+  });
+}
+
+/**
+ * Marca (ou desmarca) uma conta como paga. Chave: "AAAA-MM|ID" (item do Previsto)
+ * ou "AAAA-MM|FAT|<conta>" (fatura de cartão). Só grava na aba Pagamentos.
+ */
+function handlePayMark_(p, email) {
+  rateLimit_('write:' + email, 30);
+  p = p || {};
+  var chave = String(p.chave || '');
+  if (!/^\d{4}-\d{2}\|[^\u0000-\u001f=+@]{1,100}$/.test(chave)) throw apiError_('INVALID', 'Pagamento inválido.');
+  var pagar = p.pago !== false;
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  var sh;
+  try {
+    sh = sheet_('Pagamentos');
+    var last = sh.getLastRow();
+    var chaves = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    var idx = chaves.indexOf(chave);
+    if (pagar && idx === -1) {
+      var venc = /^\d{4}-\d{2}-\d{2}$/.test(String(p.vencimento || '')) ? String(p.vencimento) : '';
+      var valor = Math.round(Number(p.valor) * 100) / 100;
+      sh.appendRow([chave, cleanText_(p.descricao, 120), isFinite(valor) ? valor : '', venc, new Date(), email]);
+    } else if (!pagar && idx !== -1) {
+      sh.deleteRow(idx + 2);
+    } else {
+      return { ok: true, semMudanca: true };
+    }
+    var par = sheet_('Parametros').getRange('E10');
+    par.setValue(Number(par.getValue() || 0) + 1);
+    CacheService.getScriptCache().remove(VERSION_CACHE_KEY);
+  } finally {
+    lock.releaseLock();
+  }
+  audit_(email, pagar ? 'pay.mark' : 'pay.unmark', 'Pagamentos', chave, '', pagar ? 'Marcado como pago' : 'Desmarcado');
+  return { ok: true };
+}

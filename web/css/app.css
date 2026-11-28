@@ -598,3 +598,21 @@ body.has-fab .view { padding-bottom: 88px; }
 .prev-dia strong { font-size: 15px; font-variant-numeric: tabular-nums; }
 .prev-dia em { font-style: normal; font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
 .prev-dia.is-past { opacity: .5; }
+
+/* 1.7.0 · Contas a pagar */
+.bills.has-late { box-shadow: inset 4px 0 0 var(--neg), var(--shadow); }
+.bill { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; }
+.bill + .bill { border-top: 1px solid var(--border); }
+.bill-right { display: grid; justify-items: end; gap: 6px; }
+.bill-when.bad { color: var(--neg); font-weight: 600; }
+.bill-when.warn { color: var(--warn); font-weight: 600; }
+.prev-dia.is-bad { background: var(--bad-soft); color: var(--neg); }
+.prev-dia.is-warn { background: var(--warn-soft); color: var(--warn); }
+.btn-pay { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--accent); color: var(--accent); background: transparent;
+  border-radius: var(--radius-sm); padding: 4px 10px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 32px; }
+.btn-pay:active { background: var(--accent-soft); }
+.btn-pay .ico { width: 15px; height: 15px; }
+.link-btn { border: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 600; padding: 2px 0; cursor: pointer; }
+.bill.is-paid strong { text-decoration: line-through; color: var(--muted); }
+.bill > div:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+.bill > div:nth-child(2) strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -37,6 +37,7 @@ function handlers_() {
   'insights.list': handleInsights_,
   'meta.categories': handleCategoriesList_,
   'tx.create': handleTxCreate_,
+  'pay.mark': handlePayMark_,
   };
 }
 

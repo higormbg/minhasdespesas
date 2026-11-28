@@ -312,6 +312,43 @@ function categoryDetail(d, categoria, month, uso) {
   return { categoria, trend, porConta, porUso, lancamentos: tx.map((t) => ({ data: t.d, descricao: t.s, valor: t.v, contaNome: t.a, uso: t.u })) };
 }
 
+// ---------- Contas a pagar ----------
+
+const isoAdd = (iso, n) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+const dateIn = (ym, dia) => `${ym}-${String(Math.min(dia, lastDay(ym))).padStart(2, '0')}`;
+
+function bills(d, today, dias) {
+  const ini = isoAdd(today, -15);
+  const fim = isoAdd(today, dias);
+  const tipoConta = Object.fromEntries((d.accounts || []).map((a) => [a.nome, a.tipo]));
+  const pagos = new Map((d.pagamentos || []).map((p) => [p.chave, p]));
+  const meses = [shiftMonth(today.slice(0, 7), -1), today.slice(0, 7), shiftMonth(today.slice(0, 7), 1)];
+  const out = [];
+  // Despesas previstas fora do cartão (aluguel, energia, boletos…). As do cartão saem na fatura.
+  (d.forecast || []).filter((f) => meses.includes(f.mes)).forEach((f) => f.itens.forEach((i) => {
+    if (i.tipo !== 'Despesa' || !i.dia || !i.id || tipoConta[i.conta] === 'Cartão de crédito') return;
+    out.push({ key: `${f.mes}|${i.id}`, data: dateIn(f.mes, i.dia), descricao: i.descricao, conta: i.conta, valor: -i.valor, realizado: i.status && i.status !== 'Previsto' });
+  }));
+  // Faturas de cartão, pelo dia de vencimento cadastrado na conta.
+  (d.accounts || []).filter((a) => a.tipo === 'Cartão de crédito' && a.diaVencimento).forEach((a) => {
+    meses.forEach((m) => {
+      const data = dateIn(m, a.diaVencimento);
+      const recente = a.conferido && a.saldo < 0 && a.saldoEm && a.saldoEm >= isoAdd(data, -40) && a.saldoEm <= data;
+      out.push({ key: `${m}|FAT|${a.nome}`, data, descricao: `Fatura ${a.nome.replace(/ Cart[aã]o$/i, '')}`, conta: a.nome, valor: recente ? -a.saldo : null, fatura: true, saldoEm: recente ? a.saldoEm : null });
+    });
+  });
+  return out
+    .filter((b) => b.data >= ini && b.data <= fim)
+    .map((b) => {
+      const p = pagos.get(b.key);
+      const dias = Math.round((Date.parse(b.data) - Date.parse(today)) / 86400000);
+      return { ...b, pago: Boolean(p) || Boolean(b.realizado), pagoPor: p?.por || (b.realizado ? 'extrato' : null), dias };
+    })
+    .filter((b) => !(b.realizado && b.dias < 0) && !(b.fatura && !pagos.has(b.key) && b.dias < -5 && b.valor == null))
+    .sort((a, b) => a.data.localeCompare(b.data) || (b.valor || 0) - (a.valor || 0));
+}
+
 // ---------- API pública do módulo ----------
 
 export const api = {
@@ -376,6 +413,25 @@ export const api = {
     cats = [...cats].sort((a, b) => (uso[b.nome] || 0) - (uso[a.nome] || 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
     const contas = rankAccounts(d).filter((a) => !['Investimento', 'Conta de investimento', 'FGTS'].includes(a.tipo)).map((a) => a.nome);
     return { categorias: cats, contas };
+  },
+
+  /** Contas a pagar: vencidas não pagas (até 15 dias) e as dos próximos `dias` dias. */
+  async bills(today, dias = 7) {
+    return bills(await load(), today, dias);
+  },
+
+  /** Marca/desmarca "Já paguei". Atualiza na hora no aparelho e grava na planilha. */
+  async markPaid(bill, pago = true) {
+    const d = await load();
+    d.pagamentos = (d.pagamentos || []).filter((x) => x.chave !== bill.key);
+    if (pago) d.pagamentos.push({ chave: bill.key, pagoEm: new Date().toISOString().slice(0, 16), por: 'você' });
+    emit('data');
+    if (DEMO) return { ok: true };
+    try {
+      return await request('pay.mark', { chave: bill.key, pago, descricao: bill.descricao, valor: bill.valor, vencimento: bill.data });
+    } finally {
+      refresh(null);
+    }
   },
 
   /** Grava um lançamento manual (API valida tudo de novo) e baixa os dados atualizados. */

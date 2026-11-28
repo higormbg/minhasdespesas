@@ -147,6 +147,44 @@ function patrimonioTotal(accounts, invest) {
   return { investido, emConta, faturas, total: investido + emConta + faturas };
 }
 
+// ---------- Contas a pagar ----------
+
+const billsByKey = new Map();
+
+function quandoTxt(b) {
+  if (b.dias < 0) return { txt: `atrasada ${-b.dias} ${b.dias === -1 ? 'dia' : 'dias'}`, cls: 'bad' };
+  if (b.dias === 0) return { txt: 'vence hoje', cls: 'bad' };
+  if (b.dias === 1) return { txt: 'vence amanhã', cls: 'warn' };
+  return { txt: `em ${b.dias} dias`, cls: b.dias <= 3 ? 'warn' : '' };
+}
+
+/** Lembrete no Início: o que vence nos próximos 7 dias e o que atrasou, com "Já paguei". */
+function aPagarCard(list) {
+  billsByKey.clear();
+  list.forEach((b) => billsByKey.set(b.key, b));
+  const abertas = list.filter((b) => !b.pago);
+  const pagas = list.filter((b) => b.pago);
+  if (!abertas.length && !pagas.length) return '';
+  const linha = (b) => {
+    const q = quandoTxt(b);
+    const dia = b.data.slice(8, 10);
+    const valor = b.valor != null ? fmtMoney(b.valor) : '<span class="muted">ver fatura</span>';
+    return `<li class="bill ${b.pago ? 'is-paid' : ''}">
+      <span class="prev-dia ${q.cls && !b.pago ? `is-${q.cls}` : ''}"><strong>${dia}</strong><em>${WEEKDAYS[new Date(`${b.data}T12:00:00Z`).getUTCDay()]}</em></span>
+      <div><strong>${esc(b.descricao)}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' ? 'extrato' : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span></div>
+      <div class="bill-right"><span class="row-value">${valor}</span>
+        ${b.realizado ? '' : b.pago
+    ? `<button class="link-btn" data-action="despagar" data-key="${esc(b.key)}">Desfazer</button>`
+    : `<button class="btn-pay" data-action="pagar" data-key="${esc(b.key)}">${icon('check', 'ico ico-sm')}Paguei</button>`}</div></li>`;
+  };
+  const atrasadas = abertas.filter((b) => b.dias < 0).length;
+  const titulo = abertas.length ? `A pagar · ${abertas.length}${atrasadas ? ` · ${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}` : ''}` : 'A pagar · tudo em dia';
+  return `<section class="card bills ${atrasadas ? 'has-late' : ''}"><header class="card-head"><h2>${esc(titulo)}</h2><span class="fine">próximos 7 dias</span></header>
+    ${abertas.length ? `<ul class="list">${abertas.map(linha).join('')}</ul>` : '<p class="muted">Nada vencendo nos próximos 7 dias.</p>'}
+    ${pagas.length ? `<details class="more"><summary><span>Pagas · ${pagas.length}</span></summary><ul class="list">${pagas.map(linha).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
 function patrimonioCard(p) {
   return `<a class="card networth" href="#/investimentos">
     <span class="networth-label">Patrimônio</span>
@@ -162,9 +200,9 @@ function patrimonioCard(p) {
 
 async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, cats, split, insights, accounts, invest] = await Promise.all([
+  const [sum, cats, split, insights, accounts, invest, contas] = await Promise.all([
     api.summary(state.month, state.uso), api.categories(state.month, state.uso),
-    api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(),
+    api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(), api.bills(state.today),
   ]);
   const kpis = `<div class="kpis">
     <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${fmtMoney(sum.receitas)}</strong></a>
@@ -175,6 +213,7 @@ async function viewHome() {
   const ins = insights.slice(0, 3).map(insightItem).join('');
   const topCats = cats.slice(0, 6);
   mount(`
+    ${aPagarCard(contas)}
     ${kpis}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
     ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
@@ -610,6 +649,19 @@ document.addEventListener('click', async (ev) => {
       ['valor', 'descricao', 'data', 'observacao', 'conta'].forEach((k) => { if (keep[k] && g.elements[k]) g.elements[k].value = keep[k]; });
     } else {
       el.parentElement.querySelectorAll('button').forEach((b) => { const on = b === el; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on)); });
+    }
+    return;
+  }
+  if (action === 'pagar' || action === 'despagar') {
+    const b = billsByKey.get(el.dataset.key);
+    if (!b) return;
+    el.disabled = true;
+    try {
+      await api.markPaid(b, action === 'pagar');
+      toast(action === 'pagar' ? `${b.descricao}: marcado como pago.` : 'Desfeito.');
+    } catch (e) {
+      toast(e.message || 'Não foi possível salvar.');
+      api.reload().catch(() => {});
     }
     return;
   }

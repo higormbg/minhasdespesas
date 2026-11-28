@@ -121,6 +121,7 @@ function handleAccounts_() {
       saldo: conferido !== null ? conferido : numOrNull_(r['Saldo calculado']),
       conferido: conferido !== null,
       saldoEm: iso_(r['Saldo em']), ultimaCarga: iso_(r['Ultima carga']),
+      diaVencimento: numOrNull_(r['Dia vencimento']), diaFechamento: numOrNull_(r['Dia fechamento']),
     };
   });
 }
@@ -158,7 +159,7 @@ function handleForecast_() {
     var m = str_(r['Mes']);
     if (!m) return;
     var dia = numOrNull_(r['Dia']);
-    (byMonth[m] = byMonth[m] || []).push({ descricao: str_(r['Descricao']), valor: num_(r['Valor considerado']), tipo: str_(r['Tipo']), status: str_(r['Status']),
+    (byMonth[m] = byMonth[m] || []).push({ id: str_(r['ID']), descricao: str_(r['Descricao']), valor: num_(r['Valor considerado']), tipo: str_(r['Tipo']), status: str_(r['Status']),
       dia: dia ? Math.min(Math.max(Math.round(dia), 1), 31) : null, conta: str_(r['Conta']) });
   });
   return Object.keys(byMonth).sort().map(function (m) { return { mes: m, itens: byMonth[m] }; });
@@ -246,6 +247,7 @@ function buildSnapshot_(fmt) {
     accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
     categorias: handleCategoriesList_(),
+    pagamentos: handlePaymentsList_(),
   };
 }
 

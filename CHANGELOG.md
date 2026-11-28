@@ -3,6 +3,18 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.7.0 · 28/11/2026
+
+- **Contas a pagar** no topo do Início: o que vence nos próximos 7 dias e o que atrasou
+  (até 15 dias), com dia, conta, valor e quanto falta. Entram as despesas previstas fora do
+  cartão (aluguel, energia, internet, boletos) e as faturas de cada cartão pelo dia de
+  vencimento cadastrado em Contas (com o valor conferido, quando houver).
+- Botão **Paguei**: some da lista na hora, para os dois (grava na aba nova **Pagamentos**).
+  "Desfazer" na seção Pagas. Item já realizado pelo extrato aparece como pago sozinho.
+- API `pay.mark` (exige a API 1.7.0): valida a chave, grava com o e-mail verificado, sobe a
+  versão dos dados e registra na Auditoria. Snapshot traz `pagamentos`, dia de vencimento e
+  fechamento dos cartões e o `id` de cada item do Previsto.
+
 ## 1.6.2 · 28/11/2026
 
 - **Previsto com dia**: cada item mostra o dia (e o dia da semana) e a conta, em ordem de data;

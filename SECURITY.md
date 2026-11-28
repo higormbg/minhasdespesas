@@ -43,9 +43,12 @@ Para **toda** requisição, nesta ordem:
    e-mail para `ALERT_EMAIL` (ou o primeiro da lista), no máximo 1 por hora por conta. O e-mail
    tentado não volta para quem tentou.
 
-## Escrita pelo app (lançamento manual)
+## Escrita pelo app (lançamento manual e "Paguei")
 
-Única escrita permitida: `tx.create`. A API valida tudo de novo (o formulário é só conveniência):
+Escritas permitidas: `tx.create` e `pay.mark`. `pay.mark` só grava ou apaga uma linha da aba
+Pagamentos, com chave validada (`AAAA-MM|ID` ou `AAAA-MM|FAT|conta`), e-mail verificado e Auditoria.
+
+Em `tx.create`: A API valida tudo de novo (o formulário é só conveniência):
 data no intervalo de 1 ano para trás e 60 dias para frente, tipo Despesa ou Receita, valor entre
 0,01 e 1.000.000, categoria existente na aba Categorias, conta ativa na aba Contas, uso válido.
 Texto livre perde caracteres de controle e ganha `'` na frente se começar com `= + - @` (não vira
