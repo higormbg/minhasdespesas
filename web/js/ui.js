@@ -44,6 +44,7 @@ export const ICONS = {
   chart: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
   invest: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   left: '<path d="M15 5l-7 7 7 7"/>',
@@ -145,6 +146,7 @@ export function stacked(input, { href } = {}) {
 export function applyDims(root) {
   root.querySelectorAll('[data-w]').forEach((el) => { el.style.width = `${el.dataset.w}%`; });
   root.querySelectorAll('[data-h]').forEach((el) => { el.style.height = `${el.dataset.h}%`; });
+  root.querySelectorAll('[data-l]').forEach((el) => { el.style.left = `${el.dataset.l}%`; });
 }
 
 // Monograma de cada banco: sigla + cor própria do app (não reproduz logotipos das marcas).

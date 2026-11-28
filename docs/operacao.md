@@ -11,6 +11,16 @@
    A pasta 01 fica só com o que ainda falta processar.
 6. O Claude atualiza o previsto, os parâmetros (CDI, IPCA) e os insights.
 
+## Aba Análise
+
+- Usa os últimos 6 meses fechados (mediana por categoria) e a renda fixa do **Previsto**: mantenha
+  salários e benefícios do Previsto em dia (aumento, troca de emprego), senão o termômetro erra.
+- **Essencial x opcional** vem da coluna **Natureza** na aba **Categorias**. Categoria nova sem
+  natureza conta como opcional (exceto as essenciais padrão do app).
+- Referências usadas (em `web/js/analise.js`, objeto `REFS`): meta de poupança 20%, reserva de
+  6 meses do essencial (CLT) e 12 de folga, seguro-desemprego 2026 (teto R$ 2.518,65, 5 parcelas).
+  Atualizar o teto do seguro todo janeiro.
+
 ## Pastas no Google Drive
 
 | Pasta | Uso |
