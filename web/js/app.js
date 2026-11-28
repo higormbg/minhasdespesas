@@ -677,7 +677,7 @@ function saldoAcumuladoCard(data, atual, real, media, mediaRend, pat) {
     ${vBars(linhas.map((l) => ({ key: l.mes, label: fmtMonthShort(l.mes).slice(0, 3), valor: Math.max(l.acc, 0) })), { highlight: ultimo?.mes })}
     <p class="fine">Em 12 meses: <b class="${variacao >= 0 ? 'pos' : 'neg'}">${variacao >= 0 ? '+' : ''}${fmtMoney(variacao)}</b> sobre o patrimônio de hoje.</p>
     ${tabela}
-    <p class="fine">Em R$. Parte do patrimônio conferido hoje (investimentos + contas − faturas; ainda sem os dados da Ângela) e soma o saldo de cada mês${atual ? `; de ${esc(fmtMonth(atual.mes).toLowerCase())} só entra o que ainda falta` : ''}.
+    <p class="fine">Em R$. Parte do patrimônio conferido hoje (investimentos + contas − faturas, dos dois) e soma o saldo de cada mês${atual ? `; de ${esc(fmtMonth(atual.mes).toLowerCase())} só entra o que ainda falta` : ''}.
     ${modo === 'media' ? `"Com gasto médio": despesas = contas fixas previstas ou a média real dos últimos 3 meses (${fmtMoney(media)}), o que for maior, porque o gasto do dia a dia não está no Previsto; receitas = previstas + rendimentos médios dos investimentos (${fmtMoney(mediaRend)}/mês).` : '"Só o previsto": só contas fixas, parcelas e salários cadastrados, sem gasto do dia a dia e sem rendimentos.'}</p>`,
     `<span class="fine">${ultimo ? `${esc(fmtMonthShort(ultimo.mes))}: <b class="${cls(ultimo.acc) === 'in' ? 'pos' : 'neg'}">${fmtMoney(ultimo.acc)}</b>` : ''}</span>`);
 }

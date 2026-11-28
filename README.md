@@ -1,6 +1,6 @@
 # Minhas Despesas
 
-App web (PWA) de finanças do casal: gastos por categoria e por uso, reembolsos, previsto x realizado, carteira de investimentos e insights de economia.
+App web (PWA) de finanças do casal: gastos por categoria e por uso, contas a pagar, reembolsos, previsto de 12 meses, carteira de investimentos e liquidez, insights e uma aba de **Análise** (saúde financeira, reserva, cenários de desemprego, independência financeira e meta de aporte).
 
 > **Este repositório é público e contém apenas a interface.** Nenhum dado financeiro, extrato, token, segredo ou credencial fica aqui. Os dados ficam numa planilha privada no Google, e a API só responde a usuários autenticados e autorizados. Veja [SECURITY.md](SECURITY.md).
 
@@ -31,10 +31,11 @@ web/                 Interface publicada no GitHub Pages
   js/app.js          Rotas e telas
   js/ui.js           Componentes e gráficos (SVG/CSS, sem dependências)
   js/lock.js         Bloqueio com Face ID (WebAuthn local)
+  js/analise.js      Aba Análise (cálculos no aparelho)
 api/                 Código do Apps Script (implantado via clasp ou colado no editor)
 tools/arquivador/    Apps Script separado que arquiva os extratos processados no Drive
-docs/                Arquitetura e operação
-.github/workflows/   Deploy do `web/` no GitHub Pages
+docs/                Arquitetura (fluxograma e organograma) e operação
+.github/workflows/   Deploy do `web/` no Pages e do Apps Script (clasp)
 ```
 
 ## Rodar localmente
@@ -53,5 +54,5 @@ Sem build e sem dependências de terceiros em tempo de execução.
 
 ## Roadmap
 
-- **Onda 1 (MVP):** categorias, uso (Comum/Higor/Ângela), filtros, reembolsos, previsto de 12 meses, conferência de saldo.
-- **Onda 2:** insights de investimento, resumo por e-mail, calendário de vencimentos, pacote do IR, auditoria pelo app, lançamento rápido, backup.
+- **Feito:** categorias e uso, filtros, reembolsos, previsto de 12 meses, conferência de saldo, contas a pagar, lançamento manual, Face ID, liquidez, análise de saúde financeira e aposentadoria, deploy automático, backup mensal.
+- **Próximos:** orçamento por categoria com acompanhamento da meta de aporte, pacote do IR, resumo mensal por e-mail.
