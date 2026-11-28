@@ -243,6 +243,9 @@ a.hbar:hover { background: var(--surface-2); }
 .login h1 { font-size: 26px; }
 .login-logo { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; background: var(--accent); color: #fff; }
 .login .fine { display: flex; align-items: center; gap: 6px; }
+/* Rede de segurança: se o botão do Google cair no modo sem estilo, ele não estoura a tela. */
+#gsi-button { min-height: 44px; max-width: 320px; width: 100%; display: flex; justify-content: center; overflow: hidden; }
+#gsi-button svg { width: 20px; height: 20px; flex: none; }
 
 /* Barra de abas */
 .tabbar {
