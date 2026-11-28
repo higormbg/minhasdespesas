@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.0'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.1'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -167,6 +167,27 @@ function handleForecast_() {
   return Object.keys(byMonth).sort().map(function (m) { return { mes: m, itens: byMonth[m] }; });
 }
 
+/**
+ * Dados de emprego para a aba Análise (Parametros): data de admissão de cada um e quantas vezes
+ * já pediu seguro-desemprego. Linhas "Admissão <nome>" e "Seguro-desemprego já pedido (vezes) · <nome>".
+ */
+function handlePerfil_() {
+  var out = { admissao: {}, pedidosSeguro: {} };
+  rows_('Parametros').forEach(function (r) {
+    var p = str_(r['Parametro']).trim();
+    var v = r['Valor'];
+    var m = /^Admiss[aã]o\s+(.+)$/i.exec(p);
+    if (m) {
+      var iso = v instanceof Date ? iso_(v) : (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str_(v)) || []).slice(1).reverse().join('-');
+      if (iso) out.admissao[m[1].trim()] = iso;
+      return;
+    }
+    m = /^Seguro-desemprego j[aá] pedido.*·\s*(.+)$/i.exec(p);
+    if (m && v !== '' && isFinite(Number(v))) out.pedidosSeguro[m[1].trim()] = Number(v);
+  });
+  return out;
+}
+
 function handleReimbursements_() {
   return rows_('Reembolsos').filter(function (r) { return r['ID']; }).map(function (r) {
     return {
@@ -250,6 +271,7 @@ function buildSnapshot_(fmt) {
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
     categorias: handleCategoriesList_(),
     pagamentos: handlePaymentsList_(),
+    perfil: handlePerfil_(),
   };
 }
 
