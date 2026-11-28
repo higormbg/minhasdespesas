@@ -1,0 +1,26 @@
+# Operação
+
+## Rotina mensal
+
+1. Dia 1: lembrete no iPhone.
+2. Salvar extratos, faturas e prints na pasta **Minhas Despesas / 01 - Entrada** do Google Drive.
+3. Pedir ao Claude (Projeto "Minhas Despesas"): "processa a Entrada".
+4. O Claude padroniza, categoriza, marca uso e reembolsos, confere saldos e grava na planilha.
+5. Arquivos processados vão para **02 - Processados / AAAA-MM**.
+6. O Claude atualiza o previsto, os parâmetros (CDI, IPCA) e os insights.
+
+## Pastas no Google Drive
+
+| Pasta | Uso |
+|---|---|
+| `Minhas Despesas/` | Raiz, com a planilha "Minhas Despesas - Base de Dados" |
+| `01 - Entrada` | Arquivos novos a processar |
+| `02 - Processados` | Arquivos já carregados, por mês |
+| `03 - Backups` | Cópia mensal da planilha |
+| `04 - Documentação` | Planejamento e guias |
+
+## Segurança no dia a dia
+
+- Trocar `SESSION_SECRET` uma vez por ano.
+- Celular perdido: trocar `SESSION_SECRET` (ou incrementar `SESSION_VERSION`) e encerrar sessões do Google na conta afetada.
+- Nunca subir arquivos de banco para o GitHub. O `.gitignore` bloqueia os formatos comuns.
