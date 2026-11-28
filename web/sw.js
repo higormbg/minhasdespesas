@@ -2,7 +2,7 @@
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
 // Mantenha igual a CONFIG.VERSION (js/config.js). Mudar este valor publica uma versão nova.
-const VERSION = 'md-1.8.4';
+const VERSION = 'md-1.8.5';
 const SHELL = [
   './',
   './index.html',
@@ -17,13 +17,31 @@ const SHELL = [
   './assets/icons/apple-touch-icon.png',
 ];
 
+// Busca cada arquivo direto do servidor. O "?v=" fura o cache da CDN do GitHub Pages, que pode
+// entregar a versão anterior por alguns minutos depois de publicar; sem isso a versão nova
+// guardava arquivos velhos e só aparecia depois de fechar e abrir o app.
+async function fresh(url) {
+  const res = await fetch(new Request(`${url}${url.includes('?') ? '&' : '?'}v=${VERSION}`, { cache: 'reload' }));
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return res;
+}
+
 self.addEventListener('install', (event) => {
-  // cache: 'reload' garante que a versão nova venha da rede, não do cache HTTP.
-  event.waitUntil(
-    caches.open(VERSION)
-      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil((async () => {
+    const files = await Promise.all(SHELL.map(async (u) => [u, await fresh(u)]));
+    // Confere se o config.js baixado é mesmo desta versão; se não for, a instalação falha
+    // e o navegador tenta de novo mais tarde, em vez de guardar arquivos velhos.
+    const cfg = files.find(([u]) => u === './js/config.js')[1];
+    if (!(await cfg.clone().text()).includes(`'${VERSION.replace('md-', '')}'`)) throw new Error('config.js desatualizado');
+    const cache = await caches.open(VERSION);
+    await Promise.all(files.map(([u, res]) => cache.put(u, res)));
+    await self.skipWaiting();
+  })());
+});
+
+// O app pergunta a versão do service worker para conferir se está rodando o código certo.
+self.addEventListener('message', (event) => {
+  if (event.data === 'version' && event.source) event.source.postMessage({ version: VERSION });
 });
 
 self.addEventListener('activate', (event) => {

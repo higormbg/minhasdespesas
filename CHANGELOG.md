@@ -3,6 +3,15 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.8.5 · 28/11/2026
+
+- Atualização do app: ao tocar em "Nova versão disponível", o app às vezes recarregava ainda na
+  versão anterior e só mudava depois de fechar e abrir. Causa: logo após publicar, a CDN do
+  GitHub Pages ainda entregava alguns arquivos antigos e a versão nova os guardava. Agora o
+  service worker baixa cada arquivo furando esse cache, confere se o `config.js` é da versão
+  certa (se não for, tenta de novo mais tarde) e o app recarrega sozinho uma vez se a tela estiver
+  com código de uma versão diferente da do service worker.
+
 ## 1.8.4 · 28/11/2026
 
 - Previsto: o acumulado vira **patrimônio projetado**. Parte do patrimônio conferido hoje e soma
