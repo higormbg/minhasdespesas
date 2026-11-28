@@ -240,8 +240,22 @@ export function analisar(d, today) {
     let pat = patrimonio;
     for (let m = 0; m <= 600; m++) {
       const dia = addMeses(today, m);
-      const inssAtivo = soma(Object.entries({ Higor: 65, 'Ângela': 62 }).map(([p, idade]) => (nasc[p] && inss[p] && addMeses(nasc[p], idade * 12) <= dia ? inss[p] : 0)));
-      const meta = Math.max(0, gastoDepois - inssAtivo) * 12 / retirada;
+      // Quanto precisa ter nesta data: banca o gasto inteiro até cada um começar a receber o INSS
+      // (65 anos Higor, 62 Ângela) e, depois, só a diferença, sacando a taxa de retirada.
+      const eventos = Object.entries({ Higor: 65, 'Ângela': 62 })
+        .filter(([p]) => nasc[p] && inss[p])
+        .map(([p, idade]) => ({ anos: Math.max(0, (t(addMeses(nasc[p], idade * 12)) - t(dia)) / (365.25 * DIA)), valor: inss[p] }))
+        .sort((x, y) => x.anos - y.anos);
+      let gasto = gastoDepois * 12;
+      let meta = 0;
+      let antes = 0;
+      eventos.forEach((e) => {
+        const n = e.anos - antes;
+        if (n > 0) meta += gasto * (1 - (1 + retorno) ** -n) / retorno * (1 + retorno) ** -antes;
+        gasto = Math.max(0, gasto - e.valor * 12);
+        antes = e.anos;
+      });
+      meta += gasto / retirada * (1 + retorno) ** -antes;
       if (pat >= meta) return { meses: m, ano: Number(dia.slice(0, 4)), meta, idade: Object.fromEntries(Object.keys(nasc).map((p) => [p, Math.floor((t(dia) - t(nasc[p])) / (365.25 * DIA))])) };
       pat += pat * rm + (rendaMes - gastoHoje);
     }
@@ -450,7 +464,7 @@ function independenciaCard(a) {
     <h3 class="sub-h">Em quanto tempo o patrimônio paga tudo</h3>
     <ul class="list">${x.cenarios.map(linha).join('')}</ul>
     ${faltam.length ? `<p class="lead">Para contar o INSS a partir dos 65 (Higor) e 62 (Ângela), preencha na aba Parametros: ${esc(faltam.join(' e '))}.</p>` : ''}
-    <p class="fine">Independência financeira: quando o patrimônio, sacando ${fmtPct(x.retirada)} ao ano (meta = ${Math.round(12 / x.retirada)} vezes o gasto mensal; com 4%, é a regra dos 300), paga o padrão de vida sem acabar. Projeção em valores de hoje, com retorno de ${fmtPct(x.retorno)} ao ano acima da inflação, aportando a cada mês a renda do trabalho com 13º (${fmtMoney(x.rendaMes)}) menos o gasto do cenário. PLR, férias e aumentos ficam de fora; INSS entra só com idade e valor preenchidos.${x.gastoAposentado ? ` Gasto na aposentadoria: ${fmtMoney(x.gastoAposentado)}/mês (Parametros).` : ''}</p>`);
+    <p class="fine">Independência financeira: quando o patrimônio, sacando ${fmtPct(x.retirada)} ao ano (meta = ${Math.round(12 / x.retirada)} vezes o gasto mensal; com 4%, é a regra dos 300), paga o padrão de vida sem acabar. Projeção em valores de hoje, com retorno de ${fmtPct(x.retorno)} ao ano acima da inflação, aportando a cada mês a renda do trabalho com 13º (${fmtMoney(x.rendaMes)}) menos o gasto do cenário. PLR, férias e aumentos ficam de fora. Com o INSS preenchido, o patrimônio só precisa bancar tudo até a idade do INSS (65 homem, 62 mulher) e, depois, a diferença.${x.gastoAposentado ? ` Gasto na aposentadoria: ${fmtMoney(x.gastoAposentado)}/mês (Parametros).` : ''}</p>`);
 }
 
 function livreCard(a) {

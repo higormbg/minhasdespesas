@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.5 · 28/11/2026
+
+- Independência financeira: o INSS agora entra como "ponte". A meta passa a ser o valor que banca
+  o gasto inteiro até cada um começar a receber o INSS e, depois, só a diferença (antes o INSS só
+  contava depois de atingida a idade).
+
 ## 1.9.4 · 28/11/2026
 
 - Análise › **Quando dá para parar de trabalhar**: patrimônio de hoje (com FGTS), quanto ele já
