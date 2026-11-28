@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.8 · 28/11/2026
+
+- Análise › **Alugar ou comprar**: compara o aluguel do ano com o custo de ter um imóvel
+  equivalente (rendimento líquido que deixaria de ganhar − valorização + IPTU e manutenção) e
+  mostra o CDI em que a conta vira. Acende o aviso "Revisar" quando comprar passa a custar quase o
+  mesmo que alugar (API 1.9.8; usa o CDI da aba Parametros).
+
 ## 1.9.7 · 28/11/2026
 
 - Meta de aporte: a dica sobre aluguel passa a refletir a decisão do casal (alugar perto do
