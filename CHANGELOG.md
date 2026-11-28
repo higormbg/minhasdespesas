@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.7 · 28/11/2026
+
+- Meta de aporte: a dica sobre aluguel passa a refletir a decisão do casal (alugar perto do
+  trabalho enquanto o juro rende mais que o aluguel); o aluguel segue dentro do gasto da aposentadoria.
+
 ## 1.9.6 · 28/11/2026
 
 - Análise › **Meta de aporte**: quanto investir por mês e até quanto gastar para parar numa idade
