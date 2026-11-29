@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.22';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.22';
-import { lock } from './lock.js?v=1.9.22';
+import { CONFIG } from './config.js?v=1.9.23';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.23';
+import { lock } from './lock.js?v=1.9.23';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.22';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.22';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.22';
+} from './ui.js?v=1.9.23';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.23';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.23';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -418,28 +418,49 @@ function liquidezHtml(itens) {
 async function balancoHtml() {
   const idx = state.months.indexOf(state.month);
   const meses = state.months.slice(Math.max(0, idx - 11), idx + 1);
+  const mesHoje = state.today.slice(0, 7);
+  // Mês atual e futuros: soma o que ainda está no Previsto (só em "Todos": o Previsto não tem uso).
+  const forecast = state.uso === 'Todos' ? await api.forecast() : [];
+  const pendente = (m) => {
+    const f = m >= mesHoje && forecast.find((x) => x.mes === m);
+    const itens = f ? f.itens.filter((i) => !i.fatura && (!i.status || i.status === 'Previsto')) : [];
+    return { rec: itens.reduce((t, i) => t + Math.max(i.valor, 0), 0), desp: -itens.reduce((t, i) => t + Math.min(i.valor, 0), 0) };
+  };
   const linhas = await Promise.all(meses.map(async (m) => {
     const s = await api.summary(m, state.uso);
-    return { key: m, label: fmtMonthShort(m).slice(0, 3), mes: m, entradas: s.receitas, saidas: s.despesas, resultado: s.saldo };
+    const p = pendente(m);
+    const temPrev = p.rec > 0 || p.desp > 0;
+    return {
+      key: m, label: fmtMonthShort(m).slice(0, 3), mes: m, entradas: s.receitas, saidas: s.despesas, resultado: s.saldo,
+      ...(temPrev ? { prevEntradas: s.receitas + p.rec, prevSaidas: s.despesas + p.desp, prevResultado: s.saldo + p.rec - p.desp } : {}),
+    };
   }));
-  const tot = linhas.reduce((a, l) => ({ e: a.e + l.entradas, s: a.s + l.saidas }), { e: 0, s: 0 });
-  const n = linhas.length || 1;
+  // Média só dos meses fechados: o mês atual e os futuros ainda estão incompletos.
+  const fechados = linhas.filter((l) => l.mes < mesHoje);
+  const tot = fechados.reduce((a, l) => ({ e: a.e + l.entradas, s: a.s + l.saidas }), { e: 0, s: 0 });
+  const n = fechados.length || 1;
   const cur = linhas[linhas.length - 1];
   const cls = (v) => (v >= 0 ? 'in' : 'out');
+  const prevTxt = (v, c) => `<small class="tbl-prev ${c}">prev. ${fmtNum(v)}</small>`;
+  const algumPrev = linhas.some((l) => l.prevResultado !== undefined);
+  const rotPrev = state.month > mesHoje ? 'com o previsto' : 'fim do mês';
   const tabela = `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Resultado</th></tr></thead><tbody>
     ${[...linhas].reverse().map((l) => `<tr class="${l.key === state.month ? 'is-current' : ''}">
       <td><a href="${lancHref({ mes: l.mes })}">${esc(fmtMonthShort(l.mes))}</a></td>
-      <td class="in">${fmtNum(l.entradas)}</td><td class="out">${fmtNum(l.saidas)}</td><td class="${cls(l.resultado)}">${fmtNum(l.resultado)}</td></tr>`).join('')}
-    </tbody><tfoot><tr><td>Média</td><td>${fmtNum(tot.e / n)}</td><td>${fmtNum(tot.s / n)}</td><td>${fmtNum((tot.e - tot.s) / n)}</td></tr></tfoot></table></div>`;
+      <td class="in">${fmtNum(l.entradas)}${l.prevEntradas !== undefined && l.prevEntradas !== l.entradas ? prevTxt(l.prevEntradas, 'in') : ''}</td>
+      <td class="out">${fmtNum(l.saidas)}${l.prevSaidas !== undefined && Math.abs(l.prevSaidas - l.saidas) > 0.004 ? prevTxt(l.prevSaidas, 'out') : ''}</td>
+      <td class="${cls(l.resultado)}">${fmtNum(l.resultado)}${l.prevResultado !== undefined ? prevTxt(l.prevResultado, cls(l.prevResultado)) : ''}</td></tr>`).join('')}
+    </tbody>${fechados.length ? `<tfoot><tr><td>Média</td><td>${fmtNum(tot.e / n)}</td><td>${fmtNum(tot.s / n)}</td><td>${fmtNum((tot.e - tot.s) / n)}</td></tr></tfoot>` : ''}</table></div>`;
+  const hint = (v, c) => `<em class="kpi-hint">${rotPrev}: <b class="${c}">${fmtMoney(v)}</b></em>`;
   return `<div class="kpis">
-      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Entradas · ${esc(fmtMonthShort(state.month))}</span><strong class="pos">${fmtMoney(cur?.entradas)}</strong></a>
-      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Saídas · ${esc(fmtMonthShort(state.month))}</span><strong class="neg">${fmtMoney(cur?.saidas)}</strong></a>
+      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Entradas · ${esc(fmtMonthShort(state.month))}</span><strong class="pos">${fmtMoney(cur?.entradas)}</strong>${cur?.prevEntradas !== undefined && cur.prevEntradas !== cur.entradas ? hint(cur.prevEntradas, 'pos') : ''}</a>
+      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Saídas · ${esc(fmtMonthShort(state.month))}</span><strong class="neg">${fmtMoney(cur?.saidas)}</strong>${cur?.prevSaidas !== undefined && Math.abs(cur.prevSaidas - cur.saidas) > 0.004 ? hint(cur.prevSaidas, 'neg') : ''}</a>
     </div>
     ${card('Entradas x Saídas', `${gBars(linhas, { highlight: state.month, href: (p) => lancHref({ mes: p.key }) })}
-      <div class="legend-inline"><span><i class="li-in"></i>Entradas</span><span><i class="li-out"></i>Saídas</span></div>`,
+      <div class="legend-inline"><span><i class="li-in"></i>Entradas</span><span><i class="li-out"></i>Saídas</span>${algumPrev ? '<span><i class="li-prev"></i>Previsto</span>' : ''}</div>`,
       `<span class="fine">${linhas.length} ${linhas.length === 1 ? 'mês' : 'meses'}</span>`)}
     ${card('Mês a mês', tabela, '<span class="fine">em R$</span>')}
-    <p class="fine">Entradas sem venda de imóvel; reembolsos abatem as saídas; transferências entre contas e pagamento de fatura não entram. Toque num mês para ver os lançamentos.</p>`;
+    <p class="fine">Entradas sem venda de imóvel; reembolsos abatem as saídas; transferências entre contas e pagamento de fatura não entram.${algumPrev ? ' "prev." e a parte clara das barras somam o que ainda está no Previsto (salários, contas fixas, parcelas), sem o gasto do dia a dia. A média usa só os meses fechados.' : ''} Toque num mês para ver os lançamentos.</p>`;
 }
 
 // ---------- Ano e semestre: o período inteiro, um mês compensando o outro ----------
