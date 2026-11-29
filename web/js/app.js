@@ -53,7 +53,7 @@ function renderTabbar(active) {
   $tabbar.innerHTML = TABS.map((t) => `<a href="#/${t.route}" class="tab ${active === t.route ? 'is-active' : ''}" ${active === t.route ? 'aria-current="page"' : ''}>${icon(t.icon)}<span>${t.label}</span></a>`).join('');
 }
 
-function renderTopbar({ title, back, monthPicker, usoChips }) {
+function renderTopbar({ title, back, monthPicker, usoChips, visao }) {
   const idx = state.months.indexOf(state.month);
   $topbar.innerHTML = `
     <div class="topbar-row">
@@ -69,7 +69,15 @@ function renderTopbar({ title, back, monthPicker, usoChips }) {
       </div>` : ''}
       </div>
     </div>
-    ${monthPicker || usoChips ? `<div class="chips" role="group" aria-label="Filtrar por uso">${USOS.map((u) => `<button class="chip ${state.uso === u ? 'is-active' : ''}" data-action="uso" data-value="${esc(u)}" aria-pressed="${state.uso === u}">${esc(u)}</button>`).join('')}</div>` : ''}`;
+    ${monthPicker || usoChips ? `<div class="chips" role="group" aria-label="Filtrar por uso">${USOS.map((u) => `<button class="chip ${state.uso === u ? 'is-active' : ''}" data-action="uso" data-value="${esc(u)}" aria-pressed="${state.uso === u}">${esc(u)}</button>`).join('')}</div>` : ''}
+    ${monthPicker || usoChips || visao ? visaoToggle() : ''}`;
+}
+
+/** Chave das datas do cartão: pelo vencimento da fatura (padrão) ou pelo dia da compra. */
+function visaoToggle() {
+  const v = api.visao();
+  const b = (val, label) => `<button type="button" class="${v === val ? 'is-active' : ''}" aria-pressed="${v === val}" data-action="visao" data-value="${val}">${label}</button>`;
+  return `<div class="visao-row"><span>Cartão pela data de</span><div class="visao-seg" role="group" aria-label="Datas das compras no cartão">${b('pagamento', 'Pagamento')}${b('compra', 'Compra')}</div></div>`;
 }
 
 function mount(html) {
@@ -739,7 +747,7 @@ function dailyCard(dd) {
  */
 function txItem(t, { showDate = false } = {}) {
   const rec = t.t === 'Receita';
-  const meta = [showDate ? fmtDate(t.d) : null, t.c, t.a, t.u].filter(Boolean).map(esc).join(' · ');
+  const meta = [showDate ? fmtDate(t.d) : null, t.dc ? `compra ${fmtDate(t.dc).slice(0, 5)}` : null, t.c, t.a, t.u].filter(Boolean).map(esc).join(' · ');
   if (!rec && t.v > 0) {
     return `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${meta} · abate o gasto</span></div>
       <span class="row-value pos">−${fmtMoney(t.v)}</span></li>`;
@@ -988,7 +996,7 @@ function previstoItens(d) {
     } else {
       quando = '<span class="prev-dia"><strong>—</strong></span>';
     }
-    const sub = [i.conta, i.quando?.antecipado ? `antecipado: dia ${i.dia} cai no fim de semana` : null,
+    const sub = [i.conta, i.compraEm ? `compra ${i.compraEm.slice(8, 10)}/${i.compraEm.slice(5, 7)} · vence na fatura` : null, i.quando?.antecipado ? `antecipado: dia ${i.dia} cai no fim de semana` : null,
       i.status && i.status !== 'Previsto' ? i.status : null].filter(Boolean).map(esc).join(' · ');
     return `<li class="row prev-row">${quando}<div><strong>${esc(i.descricao)}</strong>${sub ? `<span class="sub">${sub}</span>` : ''}</div><span class="row-value ${i.valor > 0 ? 'pos' : ''}">${fmtMoney(i.valor)}</span></li>`;
   });
@@ -1004,7 +1012,7 @@ function fechamentoCard(real, prev) {
       <tr><td>Receitas</td><td>${fmtNum(real.receitas)}</td><td class="in">${prev.rec ? '+' + fmtNum(prev.rec) : '—'}</td><td class="in"><strong>${fmtNum(rec)}</strong></td></tr>
       <tr><td>Despesas</td><td>${fmtNum(real.despesas)}</td><td class="out">${prev.desp ? '+' + fmtNum(prev.desp) : '—'}</td><td class="out"><strong>${fmtNum(desp)}</strong></td></tr>
     </tbody><tfoot><tr><td>Saldo</td><td class="${real.saldo >= 0 ? 'in' : 'out'}">${fmtNum(real.saldo)}</td><td></td><td class="${saldo >= 0 ? 'in' : 'out'}"><strong>${fmtNum(saldo)}</strong></td></tr></tfoot></table>
-    <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.pendentes.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nenhuma receita'}). Gastos novos de cartão ainda não entram.</p>`);
+    <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.pendentes.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nenhuma receita'}). ${api.visao() === 'compra' ? 'Compras no cartão contam no dia da compra.' : 'Compras no cartão contam no mês em que a fatura vence; as já feitas aparecem como "Fatura" nos meses seguintes.'}</p>`);
 }
 
 function shiftMonthLocal(ym, k) {
@@ -1053,7 +1061,7 @@ function saldoAcumuladoCard(data, atual, real, media, mediaRend, pat) {
 }
 
 async function viewPrevisto() {
-  renderTopbar({ title: 'Previsto · 12 meses' });
+  renderTopbar({ title: 'Previsto · 12 meses', visao: true });
   const rows = await api.forecast();
   const mesAtual = state.today.slice(0, 7);
   // Nos totais entra só o que ainda não aconteceu: o que já veio está nos lançamentos.
@@ -1062,8 +1070,12 @@ async function viewPrevisto() {
     const conta = r.mes === mesAtual ? r.itens.filter(pendente) : r.itens;
     const rec = conta.filter((i) => i.valor > 0).reduce((s, i) => s + i.valor, 0);
     const desp = Math.abs(conta.filter((i) => i.valor < 0).reduce((s, i) => s + i.valor, 0));
-    return { ...r, rec, desp, saldo: rec - desp, pendentes: conta };
+    // Fatura de compras já feitas: já está no saldo devedor do cartão (patrimônio de hoje).
+    const fat = Math.abs(conta.filter((i) => i.fatura && i.valor < 0).reduce((s, i) => s + i.valor, 0));
+    return { ...r, rec, desp, saldo: rec - desp, pendentes: conta, fat };
   });
+  // Na projeção do patrimônio a fatura já feita não sai de novo: ela já foi descontada hoje.
+  const dataProj = data.map((d) => (d.fat ? { ...d, desp: d.desp - d.fat, saldo: d.saldo + d.fat } : d));
   // O mês corrente só tem o que ainda falta (o resto já está nos lançamentos): fora do gráfico.
   const cheios = data.filter((d) => d.mes > mesAtual);
   const atual = data.find((d) => d.mes === mesAtual);
@@ -1094,7 +1106,7 @@ async function viewPrevisto() {
     + `<p class="fine">Destaque no mês de ${tipo === 'Receita' ? 'maior receita prevista' : 'maior despesa fixa'}.</p>`);
   mount(`
     ${atual ? fechamentoCard(real, atual) : ''}
-    ${saldoAcumuladoCard(data, atual, real, media, mediaRend, pat)}
+    ${saldoAcumuladoCard(dataProj, atual, real, media, mediaRend, pat)}
     <nav class="seg seg-btn seg-sub" role="radiogroup" aria-label="Filtrar o Previsto">${TIPOS_SEG.map(([v, l]) => `<button type="button" role="radio" aria-checked="${state.prevTipo === v}" class="${state.prevTipo === v ? 'is-active' : ''}" data-action="prev-tipo" data-value="${v}">${l}</button>`).join('')}</nav>
     ${grafico}
     ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}${resumoMes(d)}</span></span>${valorMes(d)}</summary>
@@ -1103,7 +1115,7 @@ async function viewPrevisto() {
 }
 
 async function viewAnalise() {
-  renderTopbar({ title: 'Saúde financeira' });
+  renderTopbar({ title: 'Saúde financeira', visao: true });
   const d = await api.dataset();
   mount(analiseHtml(analisar(d, state.today)));
 }
@@ -1225,6 +1237,16 @@ document.addEventListener('click', async (ev) => {
     }
     return;
   }
+  if (action === 'visao') {
+    if (api.visao() === el.dataset.value) return;
+    api.setVisao(el.dataset.value);
+    const { months, current } = await api.months();
+    state.months = months;
+    if (!months.includes(state.month)) state.month = current;
+    toast(el.dataset.value === 'compra' ? 'Cartão pela data da compra.' : 'Cartão pela data de pagamento da fatura.');
+    route({ keepScroll: true });
+    return;
+  }
   if (action === 'rent-modo') {
     state.rentModo = el.dataset.value;
     route({ keepScroll: true });
@@ -1297,7 +1319,7 @@ api.onChange(async (type) => {
   }
   if (type !== 'data' || !api.isAuthenticated()) return;
   const { months, current } = await api.months();
-  const estavaNoAtual = state.month === state.months[state.months.length - 1];
+  const estavaNoAtual = state.month === current || state.month === state.months[state.months.length - 1];
   state.months = months;
   if (!months.includes(state.month) || estavaNoAtual) state.month = current;
   const { route: r } = parseRoute();
