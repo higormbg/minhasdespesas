@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.13'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.14'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -201,12 +201,17 @@ function rentabilidadeReal_() {
 var INDICES_ERRO_ = null;
 function indices_() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('indices:v2');
+  var hit = cache.get('indices:v3');
   if (hit) return JSON.parse(hit);
   var props = PropertiesService.getScriptProperties();
   try {
+    var hoje = new Date();
+    var ini = new Date(hoje.getFullYear(), hoje.getMonth() - 48, 1);
+    var inicio = Utilities.formatDate(ini, TZ, 'dd/MM/yyyy');
+    var fim = Utilities.formatDate(hoje, TZ, 'dd/MM/yyyy');
     var serie = function (codigo) {
-      var res = UrlFetchApp.fetch('https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + codigo + '/dados/ultimos/48?formato=json',
+      // O BC limita "últimos N" a poucos valores (48 dá HTTP 400): pede o período por data.
+      var res = UrlFetchApp.fetch('https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + codigo + '/dados?formato=json&dataInicial=' + inicio + '&dataFinal=' + fim,
         { muteHttpExceptions: true, headers: { Accept: 'application/json' } });
       if (res.getResponseCode() !== 200) throw new Error('BCB ' + codigo + ': HTTP ' + res.getResponseCode());
       var map = {};
@@ -223,7 +228,7 @@ function indices_() {
       return { mes: m, cdi: cdi[m] !== undefined ? cdi[m] : null, ipca: ipca[m] !== undefined ? ipca[m] : null };
     }).slice(-48);
     var json = JSON.stringify(out);
-    cache.put('indices:v2', json, 43200);
+    cache.put('indices:v3', json, 43200);
     props.setProperty('INDICES_ULTIMO', json);
     return out;
   } catch (e) {
