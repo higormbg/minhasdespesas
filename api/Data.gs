@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.15'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.16'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -249,7 +249,7 @@ function handleForecast_() {
     if (!m) return;
     var dia = numOrNull_(r['Dia']);
     (byMonth[m] = byMonth[m] || []).push({ id: str_(r['ID']), descricao: str_(r['Descricao']), valor: num_(r['Valor considerado']), tipo: str_(r['Tipo']), status: str_(r['Status']),
-      dia: dia ? Math.min(Math.max(Math.round(dia), 1), 31) : null, conta: str_(r['Conta']) });
+      dia: dia ? Math.min(Math.max(Math.round(dia), 1), 31) : null, conta: str_(r['Conta']), categoria: str_(r['Categoria']), sub: str_(r['Subcategoria']) });
   });
   return Object.keys(byMonth).sort().map(function (m) { return { mes: m, itens: byMonth[m] }; });
 }
@@ -363,13 +363,18 @@ function dataVersion_() {
  * Cerca de metade do tamanho do formato com chaves.
  */
 function compactTx_(list) {
-  var dict = { t: [], c: [], a: [], u: [] };
-  var idx = { t: {}, c: {}, a: {}, u: {} };
+  var dict = { t: [], c: [], a: [], u: [], sb: [] };
+  var idx = { t: {}, c: {}, a: {}, u: {}, sb: {} };
   function id(k, v) {
     if (!(v in idx[k])) { idx[k][v] = dict[k].length; dict[k].push(v); }
     return idx[k][v];
   }
-  var rows = list.map(function (t) { return [t.d, t.s, t.v, id('t', t.t), id('c', t.c), id('a', t.a), id('u', t.u)]; });
+  // 8º campo (opcional): subcategoria, por exemplo o nome da viagem. Só vem quando preenchida.
+  var rows = list.map(function (t) {
+    var row = [t.d, t.s, t.v, id('t', t.t), id('c', t.c), id('a', t.a), id('u', t.u)];
+    if (t.sb) row.push(id('sb', t.sb));
+    return row;
+  });
   return { f: 2, dict: dict, rows: rows };
 }
 
@@ -380,7 +385,7 @@ function buildSnapshot_(fmt) {
     .filter(function (r) { return r['Tipo'] === 'Receita' || r['Tipo'] === 'Despesa'; })
     .map(function (r) {
       return { d: iso_(r['Data']), s: str_(r['Descricao']), v: Math.round(num_(r['Valor liquido']) * 100) / 100,
-        t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum' };
+        t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum', sb: str_(r['Subcategoria']) };
     });
   return {
     version: dataVersion_() + '-' + API_CODE_VERSION, geradoEm: new Date().toISOString(),
