@@ -1,7 +1,7 @@
 // Checagem automática de performance e segurança, rodada a cada push (.github/workflows/checks.yml).
 // Não usa dados reais: gera um histórico fictício grande para medir o app no pior caso.
 // Uso local: node tools/checks/verificar.mjs
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
@@ -90,6 +90,19 @@ linha(!perigosos, `Código do app: ${perigosos ? perigosos.join(', ') : 'sem eva
 if (perigosos) falhas.push(`Uso perigoso no app: ${perigosos.join(', ')}`);
 const versoes = [readFileSync(path.join(raiz, 'web/js/config.js'), 'utf8').match(/VERSION: '([^']+)'/)?.[1], readFileSync(path.join(raiz, 'web/sw.js'), 'utf8').match(/md-([\d.]+)/)?.[1]];
 linha(versoes[0] === versoes[1], `Versão igual no app e no service worker: ${versoes.join(' / ')}`);
+// Todo arquivo local do app é pedido com "?v=<versão>" (tools/versao.mjs): endereço novo a cada
+// versão, para o iPhone não reaproveitar da memória o JavaScript da versão anterior.
+{
+  const webDir = path.join(raiz, 'web');
+  const fontes = ['index.html', ...readdirSync(path.join(webDir, 'js')).filter((n) => n.endsWith('.js')).map((n) => `js/${n}`)];
+  const erradas = [];
+  for (const f of fontes) {
+    const s = readFileSync(path.join(webDir, f), 'utf8');
+    const refs = [...s.matchAll(/(?:from\s+|import\(|(?:href|src)=)["']((?:\.\/|css\/|js\/)[\w-]+\.(?:js|css))(\?v=[\d.]+)?["']/g)];
+    refs.filter((m) => m[2] !== `?v=${versoes[0]}`).forEach((m) => erradas.push(`${f}: ${m[1]}${m[2] || ''}`));
+  }
+  linha(!erradas.length, erradas.length ? `Arquivos sem ?v=${versoes[0]} (rode node tools/versao.mjs ${versoes[0]}): ${erradas.join(', ')}` : `Arquivos do app pedidos com ?v=${versoes[0]}`);
+}
 if (versoes[0] !== versoes[1]) falhas.push(`Versões diferentes: config.js ${versoes[0]}, sw.js ${versoes[1]}`);
 
 avisos.forEach((a) => console.log(`! ${a}`));

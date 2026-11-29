@@ -1,7 +1,13 @@
 # Histórico de versões
 
 A versão aparece no app em **Mais › Sobre** e na tela de login.
-A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
+A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
+
+## 1.9.21 · 29/11/2026
+
+- Corrige a barra "Versão nova disponível · toque para atualizar" que, no iPhone, recarregava e continuava na versão anterior até fechar e abrir o app. O iPhone reaproveitava da memória o JavaScript antigo, que tinha o mesmo endereço. Agora cada arquivo do app tem a versão no endereço (`?v=`), e uma versão nova é sempre baixada do zero.
+- Se mesmo assim a tela seguir na versão antiga, o segundo toque limpa o cache do app e baixa tudo de novo.
+- `tools/versao.mjs` sobe a versão em todos os lugares; a checagem automática confere se nenhum arquivo ficou sem a versão.
 
 ## 1.9.20 · 29/11/2026
 
