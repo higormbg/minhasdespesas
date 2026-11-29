@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.16'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.17'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -316,6 +316,25 @@ function handleReimbursements_() {
   });
 }
 
+/**
+ * Metas mensais (orçamento) da aba Metas: nome, categorias (separadas por ;), uso
+ * (Todos, Comum, Higor, Ângela), valor mensal, ativa e ordem. Sem a aba, lista vazia.
+ */
+function handleMetas_() {
+  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Metas');
+  if (!sh) return [];
+  return rows_('Metas').filter(function (r) { return str_(r['Meta']) && str_(r['Ativa']).toLowerCase() !== 'não' && str_(r['Ativa']).toLowerCase() !== 'nao'; })
+    .map(function (r) {
+      return {
+        nome: str_(r['Meta']),
+        categorias: str_(r['Categorias']).split(';').map(function (c) { return c.trim(); }).filter(String),
+        uso: str_(r['Uso']) || 'Todos', valor: num_(r['Valor mensal']), ordem: numOrNull_(r['Ordem']), obs: str_(r['Observacao']),
+        desde: r['Desde'] instanceof Date ? ym_(r['Desde']) : null,
+      };
+    })
+    .sort(function (a, b) { return (a.ordem == null ? 999 : a.ordem) - (b.ordem == null ? 999 : b.ordem); });
+}
+
 function handleInsights_() {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Insights');
   if (!sh) return [];
@@ -395,6 +414,7 @@ function buildSnapshot_(fmt) {
     categorias: handleCategoriesList_(),
     pagamentos: handlePaymentsList_(),
     perfil: handlePerfil_(),
+    metas: handleMetas_(),
   };
 }
 

@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.26 · 29/11/2026 (API 1.9.17)
+
+- **Metas do mês (orçamento).** Card no Início e aba nova Relatórios › Metas: cada meta mostra quanto já foi gasto, a meta, quanto resta (e por dia) e o status (Dentro, Acima do ritmo, Passou). A linha fina na barra é o ritmo do mês.
+- Orçamento do casal por categoria + **valor livre de cada um** (Higor e Ângela). "Falta marcar de quem foi" avisa quando roupas e cuidados ficam sem dono; "Fora das metas" lista o que nenhuma meta cobre.
+- As metas contam pela data da compra. Ficam na aba Metas da planilha (Meta, Categorias, Uso, Valor mensal, Ativa, Ordem, Observacao, Desde); começam em dez/2026.
+- Checagem automática: sintaxe de cada módulo do app.
+
 ## 1.9.25 · 29/11/2026 (API 1.9.16)
 
 - Relatórios › Categoria › Viagem: card **Por viagem**, com quanto cada viagem custou (histórico inteiro), quanto já foi pago, quanto falta (parcelas no Previsto) e o período. Toque para ver os lançamentos e as parcelas que faltam. Usa a data da compra mesmo na visão por pagamento. Outras categorias com subcategoria mostram "Por subcategoria".
