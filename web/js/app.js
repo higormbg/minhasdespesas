@@ -300,8 +300,16 @@ async function viewRelatorios(param) {
     return mount(segBar(cur) + dailyCard(dd));
   }
   const tipo = sub === 'receitas' ? 'Receita' : 'Despesa';
-  const cats = await api.categories(state.month, state.uso, tipo);
-  return mount(segBar(cur) + categoriasHtml(cats, tipo));
+  const [cats, sum] = await Promise.all([api.categories(state.month, state.uso, tipo), api.summary(state.month, state.uso)]);
+  // Reembolsos sem categoria de gasto: a diferença entre a soma das categorias e o gasto líquido do mês.
+  const abat = tipo === 'Despesa' ? Math.max(0, cats.reduce((x, c) => x + c.total, 0) - sum.despesas) : 0;
+  return mount(segBar(cur) + categoriasHtml(cats, tipo, abat));
+}
+
+/** Linha de fechamento das categorias: reembolsos recebidos abatem o gasto. */
+function abatLinha(abat, liquido) {
+  return `<div class="abat"><span>Reembolsos recebidos</span><span class="pos">−${fmtMoney(abat)}</span></div>
+    <div class="abat abat-total"><span>Gasto líquido</span><strong>${fmtMoney(liquido)}</strong></div>`;
 }
 
 /** Despesas | Receitas (links) e o seletor de ordem das listas de categorias. */
@@ -325,7 +333,7 @@ function ordenarCats(lista, valor, variacao) {
 }
 
 /** Categorias: rosca com as 8 maiores (+ Outras) e lista com valor, % e variação. */
-function categoriasHtml(cats, tipo = 'Despesa') {
+function categoriasHtml(cats, tipo = 'Despesa', abat = 0) {
   const rec = tipo === 'Receita';
   const nomeTipo = rec ? 'Receitas' : 'Despesas';
   const seg = tipoCatSeg(tipo, (v) => (v === 'Receita' ? '#/relatorios/categorias/receitas' : '#/relatorios/categorias'));
@@ -346,7 +354,8 @@ function categoriasHtml(cats, tipo = 'Despesa') {
   };
   return `${seg}${card(`${nomeTipo} · ${fmtMonth(state.month)}`,
     donut(partes.map((p) => ({ valor: p.total, cor: p.cor })), { total, label: nomeTipo })
-    + `<div class="list-tools">${ordemCatSel(true)}</div><ul class="cat-list">${lista.map(linha).join('')}</ul>`,
+    + `<div class="list-tools">${ordemCatSel(true)}</div><ul class="cat-list">${lista.map(linha).join('')}</ul>`
+    + (abat >= 0.5 ? abatLinha(abat, total - abat) : ''),
     `<a class="link" href="${lancHref({ tipo })}">Lançamentos</a>`)}
     <p class="fine">Percentual sobre o total de ${nomeTipo.toLowerCase()} do mês. A variação compara com a média dos 3 meses anteriores.${rec && cats.some((c) => c.categoria === 'Venda de imóvel') ? ' Inclui a venda de imóvel, que fica fora das entradas no resto do app.' : ''}${state.uso !== 'Todos' ? ` Filtro: uso ${esc(state.uso)}.` : ''}</p>`;
 }
@@ -416,7 +425,7 @@ async function balancoHtml() {
       <div class="legend-inline"><span><i class="li-in"></i>Entradas</span><span><i class="li-out"></i>Saídas</span></div>`,
       `<span class="fine">${linhas.length} ${linhas.length === 1 ? 'mês' : 'meses'}</span>`)}
     ${card('Mês a mês', tabela, '<span class="fine">em R$</span>')}
-    <p class="fine">Entradas sem venda de imóvel; transferências entre contas e pagamento de fatura não entram. Toque num mês para ver os lançamentos.</p>`;
+    <p class="fine">Entradas sem venda de imóvel; reembolsos abatem as saídas; transferências entre contas e pagamento de fatura não entram. Toque num mês para ver os lançamentos.</p>`;
 }
 
 // ---------- Ano e semestre: o período inteiro, um mês compensando o outro ----------
@@ -668,6 +677,7 @@ function periodoHtml(d, sel, tipoCat = 'Despesa') {
   const brutas = Object.entries(fonte).filter(([, v]) => v > 0).map(([nome, v]) => ({ nome, v, var: media(nome, v) }));
   const lista = ordenarCats(brutas, (c) => c.v, ant ? (c) => c.var : null);
   const totalCats = brutas.reduce((s, c) => s + c.v, 0) || 1;
+  const abatPeriodo = rec ? 0 : Math.max(0, totalCats - tot.saidas);
   const linhaCat = (c) => {
     const x = c.var;
     const alta = rec ? x < -0.1 : x > 0.1;
@@ -681,6 +691,7 @@ function periodoHtml(d, sel, tipoCat = 'Despesa') {
   const segCat = tipoCatSeg(tipoCat, (v) => `#/relatorios/ano/${p.id}${v === 'Receita' ? '/receitas' : ''}`);
   const cats = card(rec ? 'De onde veio' : 'Para onde foi', `${segCat}<div class="list-tools">${ordemCatSel(Boolean(ant))}</div>
     ${lista.length ? `<ul class="cat-list">${topo}</ul>${resto ? `<details class="more"><summary>Ver as outras ${lista.length - 8}</summary><ul class="cat-list">${resto}</ul></details>` : ''}` : `<p class="muted">Nenhuma ${rec ? 'receita' : 'despesa'} no período.</p>`}
+    ${abatPeriodo >= 0.5 ? abatLinha(abatPeriodo, tot.saidas) : ''}
     ${ant ? `<p class="fine">A variação compara a média por mês com o ${esc(ant.nome)}.</p>` : ''}`,
   `<span class="fine">${lista.length} categorias</span>`);
 
@@ -695,7 +706,7 @@ function periodoHtml(d, sel, tipoCat = 'Despesa') {
   '<span class="fine">em R$</span>');
 
   const notas = [
-    'Entradas sem venda de imóvel; transferências entre contas, aplicações e pagamento de fatura não entram.',
+    'Entradas sem venda de imóvel; reembolsos abatem as saídas em vez de contar como entrada; transferências entre contas, aplicações e pagamento de fatura não entram.',
     tot.rendimentos ? `Os rendimentos (${fmtMoneyShort(tot.rendimentos)}) estão nas entradas.` : '',
     tot.imovel ? `Ficou de fora a venda de imóvel: ${fmtMoneyShort(tot.imovel)}.` : '',
     a.parcial ? `* ${fmtMonthShort(a.parcial.mes)} ainda em andamento; nas médias conta como ${fmtPct(a.fracao)} de mês.` : '',
@@ -720,10 +731,17 @@ function dailyCard(dd) {
     `<span class="fine">${dd.corridos ? `${dd.corridos} dias corridos` : ''}</span>`);
 }
 
-/** Linha de lançamento. Despesa aparece positiva; receita com + e em verde. */
+/**
+ * Linha de lançamento. Despesa aparece positiva; receita com + e em verde.
+ * Reembolso ou estorno (despesa positiva) aparece em verde com "−": abate o gasto.
+ */
 function txItem(t, { showDate = false } = {}) {
   const rec = t.t === 'Receita';
   const meta = [showDate ? fmtDate(t.d) : null, t.c, t.a, t.u].filter(Boolean).map(esc).join(' · ');
+  if (!rec && t.v > 0) {
+    return `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${meta} · abate o gasto</span></div>
+      <span class="row-value pos">−${fmtMoney(t.v)}</span></li>`;
+  }
   // Receita negativa (ex.: variação cambial para baixo) aparece com "−", sem o "+".
   const pos = rec && t.v >= 0;
   return `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${meta}</span></div>
@@ -793,10 +811,13 @@ async function lancResult() {
   const tx = await api.transactions(lancCtx);
   if (!tx.length) return card('', '<p class="muted">Nenhum lançamento com esses filtros neste mês.</p>');
   const rec = tx.filter((t) => t.t === 'Receita').reduce((s, t) => s + t.v, 0);
-  const desp = -tx.filter((t) => t.t === 'Despesa').reduce((s, t) => s + t.v, 0);
-  const resumo = lancCtx.tipo === 'Receita' ? `Total <strong class="pos">${fmtMoney(rec)}</strong>`
-    : lancCtx.tipo === 'Despesa' ? `Total <strong>${fmtMoney(desp)}</strong>`
-      : `Receitas <strong class="pos">${fmtMoney(rec)}</strong> · Despesas <strong>${fmtMoney(desp)}</strong>`;
+  const gastos = -tx.filter((t) => t.t === 'Despesa' && t.v < 0).reduce((s, t) => s + t.v, 0);
+  const abat = tx.filter((t) => t.t === 'Despesa' && t.v > 0).reduce((s, t) => s + t.v, 0);
+  const partes = [];
+  if (lancCtx.tipo !== 'Despesa' && (rec || lancCtx.tipo === 'Receita')) partes.push(`${lancCtx.tipo ? 'Total' : 'Receitas'} <strong class="pos">${fmtMoney(rec)}</strong>`);
+  if (lancCtx.tipo !== 'Receita' && (gastos || !abat)) partes.push(`${lancCtx.tipo && !abat ? 'Total' : 'Despesas'} <strong>${fmtMoney(gastos)}</strong>`);
+  if (lancCtx.tipo !== 'Receita' && abat) partes.push(`Reembolsos <strong class="pos">−${fmtMoney(abat)}</strong>`);
+  const resumo = partes.join(' · ');
   const cabeca = `<p class="lead">${tx.length} ${tx.length === 1 ? 'lançamento' : 'lançamentos'} · ${resumo}</p>`;
   // Ordenado por valor ou nome: lista corrida, com a data em cada linha.
   if (!['recentes', 'antigos'].includes(lancCtx.ordem || 'recentes')) {
@@ -807,7 +828,8 @@ async function lancResult() {
   const grupos = porDia.map((g) => {
     const gd = -g.itens.filter((t) => t.t === 'Despesa').reduce((s, t) => s + t.v, 0);
     const gr = g.itens.filter((t) => t.t === 'Receita').reduce((s, t) => s + t.v, 0);
-    const tot = gd > 0 ? fmtMoney(gd) : `<span class="pos">+${fmtMoney(gr)}</span>`;
+    const tot = gd > 0 ? fmtMoney(gd) : gr > 0 ? `<span class="pos">+${fmtMoney(gr)}</span>`
+      : gd < 0 ? `<span class="pos">−${fmtMoney(-gd)}</span>` : fmtMoney(0);
     return `<li class="lanc-day"><div class="lanc-day-head"><span>${esc(fmtDay(g.dia))}</span><span>${tot}</span></div>
       <ul class="list">${g.itens.map((t) => txItem(t)).join('')}</ul></li>`;
   }).join('');

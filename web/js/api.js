@@ -103,7 +103,7 @@ function demoDataset(mock) {
   return {
     months: mock.MONTHS,
     current: mock.CURRENT_MONTH,
-    tx: mock.TRANSACTIONS.map((t) => ({ d: t.data, s: t.descricao, v: t.valor, t: t.tipo, c: t.categoria, a: nome(t.conta), u: t.uso })),
+    tx: mock.TRANSACTIONS.map((t) => normalizaTx({ d: t.data, s: t.descricao, v: t.valor, t: t.tipo, c: t.categoria, a: nome(t.conta), u: t.uso })),
     accounts: mock.ACCOUNTS,
     investments: { itens: mock.INVESTMENTS, patrimonio: mock.PATRIMONIO },
     forecast: mock.FORECAST,
@@ -112,12 +112,23 @@ function demoDataset(mock) {
   };
 }
 
+/**
+ * Reembolso (dinheiro que volta de quem usou o cartão ou pegou emprestado) não é renda:
+ * abate o gasto. Na planilha ele fica como Receita / categoria Reembolso; no app vira uma
+ * despesa positiva (como um estorno), então sai das entradas e diminui as saídas.
+ */
+export function normalizaTx(t) {
+  return t.t === 'Receita' && t.c === 'Reembolso' ? { ...t, t: 'Despesa' } : t;
+}
+
 /** A API manda os lançamentos compactados (dicionários + listas); aqui viram objetos. */
 function expand(raw) {
   const d = { ...raw };
   if (raw.tx && !Array.isArray(raw.tx) && raw.tx.rows) {
     const { dict, rows } = raw.tx;
-    d.tx = rows.map((r) => ({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]] }));
+    d.tx = rows.map((r) => normalizaTx({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]] }));
+  } else if (Array.isArray(raw.tx)) {
+    d.tx = raw.tx.map(normalizaTx);
   }
   return d;
 }
@@ -466,7 +477,7 @@ export const api = {
     if (DEMO) {
       const d = await load();
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
-      d.tx.push({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso });
+      d.tx.push(normalizaTx({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso }));
       indices.delete(d);
       emit('data');
       return { ok: true };
@@ -475,7 +486,7 @@ export const api = {
     // Mostra na hora (sem esperar a planilha remontar o snapshot) e confirma em segundo plano.
     if (dataset && Array.isArray(dataset.tx)) {
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
-      dataset.tx.push({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso });
+      dataset.tx.push(normalizaTx({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso }));
       indices.delete(dataset); // o índice por mês é refeito com o lançamento novo
       emit('data');
     }

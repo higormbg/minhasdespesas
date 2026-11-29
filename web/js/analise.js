@@ -172,16 +172,18 @@ export function analisar(d, today) {
     };
   }).filter((c) => c.tipico > 0 || c.media > 0).sort((a, b) => b.tipico - a.tipico);
 
-  const custo = soma(cats.map((c) => c.tipico));
+  // Reembolsos e estornos sem categoria própria (categoria Reembolso) abatem o mês típico.
+  const abatimento = mediana(janela.map((m) => Math.max(0, -((porCat.Reembolso || {})[m] || 0))));
+  const custo = Math.max(0, soma(cats.map((c) => c.tipico)) - abatimento);
   const essencial = soma(cats.filter((c) => c.natureza === 'Essencial').map((c) => c.tipico));
-  const opcional = custo - essencial;
+  const opcional = Math.max(0, custo - essencial);
   const mediaReal = soma(janela.map((m) => totalMes[m] || 0)) / n;
 
   // Receitas reais da janela por tipo.
   const rec = (cat) => soma(d.tx.filter((t) => t.t === 'Receita' && t.c === cat && janela.includes(t.d.slice(0, 7))).map((t) => t.v)) / n;
   const salarioReal = rec('Salário');
   const rendimentos = rec('Rendimentos');
-  const outras = rec('Reembolso') + rec('Outras receitas');
+  const outras = rec('Outras receitas'); // reembolso não é renda: já abate as despesas
 
   // Renda do trabalho de hoje: receitas fixas do Previsto nos próximos meses cheios (mediana),
   // separada por pessoa. Sem Previsto, usa o salário médio real.
