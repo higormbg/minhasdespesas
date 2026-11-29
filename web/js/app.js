@@ -8,6 +8,7 @@ import {
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
 } from './ui.js';
 import { analisar, analiseHtml, prazoResgate } from './analise.js';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -22,6 +23,7 @@ const state = {
   lancOrdem: prefGet('md_ordem_lanc') || 'recentes',
   catOrdem: prefGet('md_ordem_cat') || 'valor',
   prevTipo: '',
+  rentModo: 'mes',
 };
 setHidden(state.hidden);
 
@@ -852,7 +854,9 @@ function investAlerts(itens) {
 
 async function viewInvestimentos() {
   renderTopbar({ title: 'Investimentos' });
-  const { itens: raw, patrimonio } = await api.investments();
+  const inv = await api.investments();
+  const { itens: raw, patrimonio } = inv;
+  const rent = calcularRentabilidade(inv, state.today);
   const itens = [...raw].sort((a, b) => (b.saldo || 0) - (a.saldo || 0));
   const total = itens.reduce((s, i) => s + (i.saldo || 0), 0);
   const rendimento = itens.reduce((s, i) => s + ((i.saldo || 0) - (i.aplicado || 0)), 0);
@@ -870,6 +874,7 @@ async function viewInvestimentos() {
       ? `<ul class="list">${agenda.map((i) => { const d = daysBetween(state.today, i.vencimento); return `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · ${fmtDate(i.vencimento)} · ${fmtMoney(i.saldo)}</span></div>${badge(d < 0 ? 'Vencido' : d === 0 ? 'Hoje' : `${d} dias`, d <= 30 ? 'bad' : 'warn')}</li>`; }).join('')}</ul>`
       : '<p class="muted">Nada vence nos próximos 90 dias.</p>')}
     ${evolucaoCard(patrimonio, itens.length)}
+    ${rentabilidadeCard(rent, { card, modo: state.rentModo })}
     ${porBancoCard(itens, total)}
     ${card(`Carteira · ${filtrados(itens).length}${state.invPlat ? ` · ${esc(state.invPlat)}` : ''}`, itens.length ? `<ul class="invest-list">${filtrados(itens).map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}
     <p class="fine">Valores líquidos estimados descontam IOF e IR. A análise compara manter com resgatar e reaplicar; a decisão é de vocês.</p>`);
@@ -1218,6 +1223,11 @@ document.addEventListener('click', async (ev) => {
       toast(e.message || 'Não foi possível salvar.');
       api.reload().catch(() => {});
     }
+    return;
+  }
+  if (action === 'rent-modo') {
+    state.rentModo = el.dataset.value;
+    route({ keepScroll: true });
     return;
   }
   if (action === 'prev-tipo') {

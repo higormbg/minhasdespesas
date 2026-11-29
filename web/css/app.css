@@ -715,3 +715,26 @@ body.has-fab .view { padding-bottom: 88px; }
 .sel-mini { width: auto; font-size: 13.5px; min-height: 34px; padding: 6px 28px 6px 10px; border-radius: 10px; }
 .abat { display: flex; justify-content: space-between; padding: 8px 0 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .abat-total { border-top: 1px solid var(--border); margin-top: 8px; color: var(--text); }
+
+/* Carteira x CDI x inflação */
+.rentchart { width: 100%; height: auto; display: block; margin-top: 10px; }
+.rentchart .rc-grid { stroke: var(--border); stroke-width: 1; }
+.rentchart .rc-zero { stroke: var(--muted); stroke-width: 1; }
+.rentchart .rc-tick, .rentchart .rc-lab { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.rentchart .rc-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.rentchart .rc-line.rc-cart { stroke: var(--c0); }
+.rentchart .rc-line.rc-cdi { stroke: var(--c1); }
+.rentchart .rc-line.rc-ipca { stroke: var(--c3); }
+.rentchart .rc-line.rc-est { stroke-dasharray: 4 3; }
+.rentchart .rc-dot { stroke: var(--surface); stroke-width: 1.5; }
+.rentchart .rc-dot.rc-cart { fill: var(--c0); }
+.rentchart .rc-dot.rc-cdi { fill: var(--c1); }
+.rentchart .rc-dot.rc-ipca { fill: var(--c3); }
+.rc-legend .rc-sw { width: 14px; height: 0; border-top: 2px solid; border-radius: 0; }
+.rc-legend .rc-sw.rc-cart { border-color: var(--c0); }
+.rc-legend .rc-sw.rc-cart.rc-est { border-top-style: dashed; }
+.rc-legend .rc-sw.rc-cdi { border-color: var(--c1); }
+.rc-legend .rc-sw.rc-ipca { border-color: var(--c3); }
+.rc-kpis { margin-bottom: 6px; }
+.rc-doc { display: block; font-style: normal; font-size: 12px; color: var(--muted); text-align: right; }
+.rentchart + .legend-inline { flex-wrap: wrap; }

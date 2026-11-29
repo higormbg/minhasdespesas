@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.11'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.12'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -141,6 +141,8 @@ function handleInvestments_() {
       equivalente: eq !== null ? Math.round(eq) + '% do CDI' : null,
       classe: str_(r['Classe']), alertaFgc: str_(r['Alerta FGC']), situacao: str_(r['Situacao vencimento']),
       plataforma: str_(r['Plataforma']),
+      indexador: str_(r['Indexador']), taxaNum: numOrNull_(r['Taxa']),
+      dataAplicacao: dataValida_(r['Data aplicacao']), dataSaldo: dataValida_(r['Data do saldo']),
     };
   });
   // Por mês: total e quantos investimentos têm saldo naquele mês (o app marca meses incompletos).
@@ -153,7 +155,80 @@ function handleInvestments_() {
     }
   });
   var patrimonio = Object.keys(byMonth).sort().slice(-12).map(function (m) { return { mes: m, valor: byMonth[m], n: nByMonth[m] }; });
-  return { itens: itens, patrimonio: patrimonio };
+  return { itens: itens, patrimonio: patrimonio, rentabilidade: rentabilidadeReal_(), indices: indices_() };
+}
+
+/** Data de verdade (a planilha usa 30/12/1899 para "sem data"). */
+function dataValida_(v) {
+  return v instanceof Date && v.getFullYear() > 2000 ? iso_(v) : null;
+}
+
+/**
+ * Rendimento real da carteira entre duas fotos seguidas da aba Historico Invest.
+ * Só entram os investimentos presentes nas duas datas. Aporte e resgate do período
+ * (colunas da foto mais nova) saem da conta: rendimento = fim / (início + aportes − resgates) − 1.
+ */
+function rentabilidadeReal_() {
+  var porData = {};
+  rows_('Historico Invest').forEach(function (r) {
+    if (!(r['Data referencia'] instanceof Date) || !r['ID']) return;
+    var d = iso_(r['Data referencia']);
+    (porData[d] = porData[d] || {})[str_(r['ID'])] = {
+      saldo: num_(r['Saldo bruto']), aporte: num_(r['Aporte no mes']), resgate: num_(r['Resgate no mes']),
+    };
+  });
+  var datas = Object.keys(porData).sort();
+  var out = [];
+  for (var i = 1; i < datas.length; i++) {
+    var a = porData[datas[i - 1]], b = porData[datas[i]];
+    var base = 0, fim = 0, n = 0;
+    Object.keys(b).forEach(function (id) {
+      if (!a[id]) return;
+      base += a[id].saldo + b[id].aporte - b[id].resgate;
+      fim += b[id].saldo;
+      n += 1;
+    });
+    if (base > 0) out.push({ mes: datas[i].slice(0, 7), de: datas[i - 1], ate: datas[i], ret: fim / base - 1, n: n, base: base });
+  }
+  return out.slice(-24);
+}
+
+/**
+ * CDI e IPCA mensais do Banco Central (SGS 4391 e 433), em fração (0,01 = 1%).
+ * Guarda 12 h no cache; se o BC não responder, usa a última resposta boa.
+ */
+function indices_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('indices:v2');
+  if (hit) return JSON.parse(hit);
+  var props = PropertiesService.getScriptProperties();
+  try {
+    var serie = function (codigo) {
+      var res = UrlFetchApp.fetch('https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + codigo + '/dados/ultimos/48?formato=json',
+        { muteHttpExceptions: true, headers: { Accept: 'application/json' } });
+      if (res.getResponseCode() !== 200) throw new Error('BCB ' + codigo + ': HTTP ' + res.getResponseCode());
+      var map = {};
+      JSON.parse(res.getContentText()).forEach(function (p) {
+        var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(p.data);
+        var v = Number(String(p.valor).replace(',', '.'));
+        if (m && isFinite(v)) map[m[3] + '-' + m[2]] = v / 100;
+      });
+      return map;
+    };
+    var cdi = serie(4391), ipca = serie(433);
+    var meses = Object.keys(cdi).concat(Object.keys(ipca)).filter(function (m, i, xs) { return xs.indexOf(m) === i; }).sort();
+    var out = meses.map(function (m) {
+      return { mes: m, cdi: cdi[m] !== undefined ? cdi[m] : null, ipca: ipca[m] !== undefined ? ipca[m] : null };
+    }).slice(-48);
+    var json = JSON.stringify(out);
+    cache.put('indices:v2', json, 43200);
+    props.setProperty('INDICES_ULTIMO', json);
+    return out;
+  } catch (e) {
+    console.warn('Índices do BC indisponíveis: ' + e);
+    var ultimo = props.getProperty('INDICES_ULTIMO');
+    return ultimo ? JSON.parse(ultimo) : [];
+  }
 }
 
 function handleForecast_() {
