@@ -5,7 +5,7 @@
 
 import {
   esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtMonthShort, icon, vBars, stacked, badge,
-} from './ui.js?v=1.9.29';
+} from './ui.js?v=1.9.30';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 
@@ -298,7 +298,7 @@ export function analisar(d, today) {
   const idadeAlvo = ap.idadeAlvo || 50;
   // Aporte real dos últimos 3 meses fechados: renda do trabalho e reembolsos menos despesas (sem rendimentos).
   const ult3 = janela.slice(-3);
-  const aporteReal = ult3.length ? soma(ult3.map((m) => soma(d.tx.filter((x) => x.d.startsWith(m) && x.c !== 'Rendimentos' && x.c !== 'Venda de imóvel').map((x) => x.v)))) / ult3.length : null;
+  const aporteReal = ult3.length ? soma(ult3.map((m) => soma(d.tx.filter((x) => x.d.startsWith(m) && x.c !== 'Rendimentos' && !(x.t === 'Receita' && (x.c === 'Venda de imóvel' || x.c === 'Doação recebida' || x.x))).map((x) => x.v)))) / ult3.length : null;
   const bens = d.perfil?.bens || {};
   const plano = {
     idadeAlvo, aporteReal, bens, mesesReal: ult3,

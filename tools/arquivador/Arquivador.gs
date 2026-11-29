@@ -280,7 +280,10 @@ function dadosDoResumo_(ss, mes) {
   var soma = function (xs) { return xs.reduce(function (s, t) { return s + num_(t['Valor liquido']); }, 0); };
   // Reembolso não é renda: abate as despesas (mesma regra do app).
   var reembolsos = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] === 'Reembolso'; }));
-  var receitas = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] !== 'Venda de imóvel' && t['Categoria'] !== 'Reembolso'; }));
+  // Venda de imóvel, doação recebida e receitas extraordinárias não são renda do mês.
+  var receitas = soma(doMes.filter(function (t) {
+    return t['Tipo'] === 'Receita' && ['Venda de imóvel', 'Doação recebida', 'Reembolso'].indexOf(t['Categoria']) < 0 && !String(t['Fora da rotina'] || '').trim();
+  }));
   var despesas = -soma(doMes.filter(function (t) { return t['Tipo'] === 'Despesa'; })) - reembolsos;
   // Fora da rotina (coluna "Fora da rotina": Anual / Extraordinário): no total, fora das médias e metas.
   var fora = function (t) { return String(t['Fora da rotina'] || '').trim() !== ''; };

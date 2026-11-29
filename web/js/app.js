@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.29';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.29';
-import { lock } from './lock.js?v=1.9.29';
+import { CONFIG } from './config.js?v=1.9.30';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.30';
+import { lock } from './lock.js?v=1.9.30';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.29';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.29';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.29';
+} from './ui.js?v=1.9.30';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.30';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.30';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -625,7 +625,7 @@ function totaisDoMes(tx) {
   const r = { entradas: 0, rendimentos: 0, saidas: 0, imovel: 0, cats: {}, recs: {} };
   tx.forEach((t) => {
     if (t.t === 'Receita') {
-      if (t.c === 'Venda de imóvel') { r.imovel += t.v; return; }
+      if (t.c === 'Venda de imóvel' || t.c === 'Doação recebida' || t.x) { r.imovel += t.v; return; }
       r.entradas += t.v;
       r.recs[t.c] = (r.recs[t.c] || 0) + t.v;
       if (t.c === 'Rendimentos') r.rendimentos += t.v;
@@ -878,7 +878,7 @@ function periodoHtml(d, sel, tipoCat = 'Despesa') {
   const notas = [
     'Entradas sem venda de imóvel; reembolsos abatem as saídas em vez de contar como entrada; transferências entre contas, aplicações e pagamento de fatura não entram.',
     tot.rendimentos ? `Os rendimentos (${fmtMoneyShort(tot.rendimentos)}) estão nas entradas.` : '',
-    tot.imovel ? `Ficou de fora a venda de imóvel: ${fmtMoneyShort(tot.imovel)}.` : '',
+    tot.imovel ? `Ficaram de fora a venda de imóvel e outras receitas extraordinárias (já descontados comissão e impostos): ${fmtMoneyShort(tot.imovel)}.` : '',
     a.parcial ? `* ${fmtMonthShort(a.parcial.mes)} ainda em andamento; nas médias conta como ${fmtPct(a.fracao)} de mês.` : '',
     state.uso !== 'Todos' ? `Filtro: uso ${esc(state.uso)} (sem estimativa de fechamento).` : '',
   ].filter(Boolean).join(' ');
