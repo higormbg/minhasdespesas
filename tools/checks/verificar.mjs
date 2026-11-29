@@ -24,6 +24,13 @@ arquivos.forEach((f) => {
   total += kb;
   if (kb > ORCAMENTO_ARQUIVO_KB) falhas.push(`${f}: ${kb.toFixed(1)} KB gzip (limite ${ORCAMENTO_ARQUIVO_KB})`);
 });
+// Sintaxe de cada módulo do app (pega, por exemplo, uma constante declarada duas vezes).
+{
+  const ruins = readdirSync(path.join(raiz, 'web/js')).filter((n) => n.endsWith('.js')).filter((n) => {
+    try { execSync('node --input-type=module --check', { input: readFileSync(path.join(raiz, 'web/js', n)), stdio: ['pipe', 'pipe', 'pipe'] }); return false; } catch { return true; }
+  });
+  linha(!ruins.length, ruins.length ? `Erro de sintaxe em: ${ruins.join(', ')}` : 'Sintaxe dos módulos do app ok');
+}
 linha(total <= ORCAMENTO_TOTAL_KB, `App: ${total.toFixed(1)} KB gzip (limite ${ORCAMENTO_TOTAL_KB})`);
 if (total > ORCAMENTO_TOTAL_KB) falhas.push(`App com ${total.toFixed(1)} KB gzip`);
 

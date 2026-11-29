@@ -6,7 +6,7 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.25';
+import { CONFIG } from './config.js?v=1.9.26';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -177,7 +177,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.25'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.26'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -448,6 +448,44 @@ function categoryDetail(d, categoria, month, uso) {
   return { categoria, trend, porConta, porUso, porSub, lancamentos: tx.map((t) => ({ data: t.d, descricao: t.s, valor: t.v, contaNome: t.a, uso: t.u })) };
 }
 
+// ---------- Metas do mês (orçamento) ----------
+
+/**
+ * Quanto já foi gasto em cada meta no mês, sempre pela data da compra (é o que se controla no
+ * dia a dia, independente da chave Pagamento/Compra). Uma meta soma as despesas das suas
+ * categorias; o uso filtra por pessoa (Comum, Higor, Ângela) ou junta todos.
+ * "Fora das metas" = despesa que nenhuma meta cobre (reembolsos à parte).
+ */
+function metasDoMes(d, month) {
+  // Cada meta vale a partir do mês "desde" (quando foi criada); antes disso fica de fora.
+  const todas = d.metas || [];
+  const inicio = todas.map((m) => m.desde).filter(Boolean).sort()[0] || null;
+  const lista = todas.filter((m) => !m.desde || m.desde <= month);
+  const tx = txDoMes(d, month).filter((t) => t.t === 'Despesa');
+  const usado = new Set();
+  const itens = lista.map((m) => {
+    const cats = new Set(m.categorias);
+    let gasto = 0;
+    tx.forEach((t, i) => {
+      if (!cats.has(t.c) || (m.uso !== 'Todos' && t.u !== m.uso)) return;
+      gasto -= t.v;
+      usado.add(i);
+    });
+    const pessoal = m.uso !== 'Todos' && m.uso !== 'Comum';
+    return { ...m, gasto, pessoal };
+  });
+  let fora = 0;
+  let reembolsos = 0;
+  const foraCats = {};
+  tx.forEach((t, i) => {
+    if (usado.has(i)) return;
+    if (t.c === 'Reembolso') { reembolsos += t.v; return; }
+    fora -= t.v;
+    foraCats[t.c] = (foraCats[t.c] || 0) - t.v;
+  });
+  return { itens, fora, foraCats, reembolsos, inicio };
+}
+
 // ---------- Contas a pagar ----------
 
 const isoAdd = (iso, n) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -530,6 +568,8 @@ export const api = {
   async investments() { return (await load()).investments; },
   async forecast() { return (await atual()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },
+  /** Metas do mês pela data da compra (dados originais, sem a visão por pagamento). */
+  async metas(month) { return metasDoMes(await load(), month); },
   async insights() { return (await load()).insights; },
   /** Snapshot inteiro (somente leitura), para a aba Análise. */
   async dataset() { return atual(); },

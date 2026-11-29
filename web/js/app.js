@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.25';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.25';
-import { lock } from './lock.js?v=1.9.25';
+import { CONFIG } from './config.js?v=1.9.26';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.26';
+import { lock } from './lock.js?v=1.9.26';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.25';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.25';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.25';
+} from './ui.js?v=1.9.26';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.26';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.26';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -213,11 +213,86 @@ function patrimonioCard(p) {
   </a>`;
 }
 
+// ---------- Metas do mês (orçamento) ----------
+
+/** Fração do mês já passada: 1 para meses fechados, 0 para futuros. */
+function ritmoDoMes(month) {
+  const atual = state.today.slice(0, 7);
+  if (month < atual) return 1;
+  if (month > atual) return 0;
+  return Number(state.today.slice(8, 10)) / diasNoMes(month);
+}
+
+/** dentro | atencao (acima do ritmo do mês) | acima (passou da meta) */
+function statusMeta(m, ritmo) {
+  if (!m.valor) return m.gasto > 0.004 ? 'acima' : 'dentro';
+  const pct = m.gasto / m.valor;
+  if (pct > 1.0001) return 'acima';
+  if (ritmo < 1 && pct > 0.3 && pct > ritmo + 0.15) return 'atencao';
+  return 'dentro';
+}
+const ROT_META = { dentro: 'Dentro', atencao: 'Acima do ritmo', acima: 'Passou' };
+
+function metaHref(m) {
+  if (m.pessoal) return lancHref({ tipo: 'Despesa', uso: m.uso });
+  if (m.categorias.length === 1) return `#/gastos/${encodeURIComponent(m.categorias[0])}`;
+  return lancHref({ tipo: 'Despesa' });
+}
+
+function metaRow(m, ritmo, month) {
+  const st = statusMeta(m, ritmo);
+  const pct = m.valor ? Math.min(m.gasto / m.valor, 1) * 100 : (m.gasto > 0 ? 100 : 0);
+  const resta = m.valor - m.gasto;
+  const diasRest = month === state.today.slice(0, 7) ? diasNoMes(month) - Number(state.today.slice(8, 10)) + 1 : 0;
+  let sub;
+  let rot = ROT_META[st];
+  if (!m.valor) { rot = 'Falta marcar'; sub = m.gasto > 0.004 ? 'de quem foi cada gasto' : ''; }
+  else if (resta < -0.004) { rot = `Passou ${fmtMoney(-resta)}`; sub = ''; }
+  else sub = `Restam ${fmtMoney(resta)}${diasRest > 1 && resta > 0 ? ` · ${fmtMoney(resta / diasRest)} por dia` : ''}`;
+  return `<li><a class="meta-row st-${st}" href="${metaHref(m)}">
+    <div class="meta-top"><strong>${esc(m.nome)}</strong><span class="meta-val">${fmtMoney(m.gasto)}${m.valor ? ` <em>de ${fmtMoney(m.valor)}</em>` : ''}</span></div>
+    <div class="meta-bar" role="img" aria-label="${esc(m.nome)}: ${Math.round(m.valor ? (m.gasto / m.valor) * 100 : 0)}% da meta"><i data-w="${pct.toFixed(1)}"></i>${ritmo > 0 && ritmo < 1 ? `<b data-l="${(ritmo * 100).toFixed(1)}"></b>` : ''}</div>
+    <span class="meta-sub"><span class="meta-st">${esc(rot)}</span>${sub ? ` · ${esc(sub)}` : ''}</span></a></li>`;
+}
+
+/** Card de metas: compacto no Início, completo em Relatórios › Metas. */
+function metasCard(r, month, { compacto = false } = {}) {
+  const ritmo = ritmoDoMes(month);
+  const antes = r.inicio && month < r.inicio;
+  if (antes && compacto) return '';
+  const visiveis = r.itens.filter((m) => m.valor > 0 || m.gasto > 0.004);
+  if (!visiveis.length) {
+    return r.inicio && month < r.inicio ? card('Metas', `<p class="muted">As metas começam em ${esc(fmtMonth(r.inicio).toLowerCase())}.</p>`) : '';
+  }
+  const casal = visiveis.filter((m) => !m.pessoal && m.valor > 0);
+  const pessoais = visiveis.filter((m) => m.pessoal);
+  const semDono = visiveis.filter((m) => !m.valor);
+  const ordem = { acima: 0, atencao: 1, dentro: 2 };
+  const totalMeta = casal.reduce((s, m) => s + m.valor, 0);
+  const totalGasto = casal.reduce((s, m) => s + m.gasto, 0);
+  const dentro = casal.filter((m) => statusMeta(m, ritmo) === 'dentro').length;
+  const resumo = `<p class="lead-txt">Casal: <b>${fmtMoney(totalGasto)}</b> de ${fmtMoney(totalMeta)} · ${dentro} de ${casal.length} metas dentro${ritmo > 0 && ritmo < 1 ? ` · ${Math.round(ritmo * 100)}% do mês passou` : ''}</p>`;
+  if (compacto) {
+    const destaque = [...casal].sort((a, b) => ordem[statusMeta(a, ritmo)] - ordem[statusMeta(b, ritmo)] || (b.valor ? b.gasto / b.valor : 0) - (a.valor ? a.gasto / a.valor : 0)).slice(0, 4);
+    return card(`Metas · ${fmtMonth(month)}`, `${resumo}
+      <ul class="meta-list">${pessoais.map((m) => metaRow(m, ritmo, month)).join('')}${destaque.map((m) => metaRow(m, ritmo, month)).join('')}${semDono.map((m) => metaRow(m, ritmo, month)).join('')}</ul>`,
+    '<a class="link" href="#/relatorios/metas">Todas</a>');
+  }
+  const foraCats = Object.entries(r.foraCats).filter(([, v]) => Math.abs(v) > 0.004).sort((a, b) => b[1] - a[1]);
+  return `${card(`Orçamento do casal · ${fmtMonth(month)}`, `${resumo}<ul class="meta-list">${casal.map((m) => metaRow(m, ritmo, month)).join('')}</ul>`)}
+    ${pessoais.length ? card('Valor livre de cada um', `<ul class="meta-list">${pessoais.map((m) => metaRow(m, ritmo, month)).join('')}</ul>
+      <p class="fine">Roupas, cuidados pessoais, apostas, compras e lazer de cada um. O que sobrar é de quem economizou.</p>`) : ''}
+    ${semDono.length ? card('Falta marcar de quem foi', `<ul class="meta-list">${semDono.map((m) => metaRow(m, ritmo, month)).join('')}</ul>`) : ''}
+    ${foraCats.length ? card(`Fora das metas · ${fmtMoney(r.fora)}`, `<ul class="list">${foraCats.map(([c, v]) => `<li><a class="row row-link" href="${lancHref({ cat: c, tipo: 'Despesa' })}"><span>${esc(c)}</span><span class="row-value">${fmtMoney(v)}</span></a></li>`).join('')}</ul>`) : ''}
+    <p class="fine">As metas contam pela data da compra, mesmo com a chave em Pagamento. A linha fina na barra é o ritmo do mês: se a barra passa dela, o gasto está andando mais rápido que o mês. Reembolsos do mês: ${fmtMoney(r.reembolsos)}. Para mudar um valor, edite a aba Metas da planilha (ou me peça).</p>`;
+}
+
 async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, cats, split, insights, accounts, invest, contas, forecast] = await Promise.all([
+  const [sum, cats, split, insights, accounts, invest, contas, forecast, metas] = await Promise.all([
     api.summary(state.month, state.uso), api.categories(state.month, state.uso),
     api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
+    api.metas(state.month),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
@@ -243,6 +318,7 @@ async function viewHome() {
   mount(`
     ${aPagarCard(contas)}
     ${kpis}
+    ${state.month <= state.today.slice(0, 7) ? metasCard(metas, state.month, { compacto: true }) : ''}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
     ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
     ${card(`Gastos por categoria · ${fmtMonth(state.month)}`, hBars(topCats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }), `<a class="link" href="#/relatorios/categorias">Todas</a>`)}
@@ -288,6 +364,7 @@ function accountItem(a, { compact = false } = {}) {
 
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },
+  { id: 'metas', label: 'Metas' },
   { id: 'balanco', label: 'Balanço' },
   { id: 'ano', label: 'Ano' },
   { id: 'diario', label: 'Por dia' },
@@ -304,6 +381,10 @@ async function viewRelatorios(param) {
   }
   renderTopbar({ title: 'Relatórios', monthPicker: true });
   if (cur === 'balanco') return mount(segBar(cur) + await balancoHtml());
+  if (cur === 'metas') {
+    const html = metasCard(await api.metas(state.month), state.month);
+    return mount(segBar(cur) + (html || card('Metas', '<p class="muted">Nenhuma meta cadastrada. Crie na aba Metas da planilha (ou me peça).</p>')));
+  }
   if (cur === 'liquidez') {
     renderTopbar({ title: 'Relatórios' });
     const { itens } = await api.investments();
