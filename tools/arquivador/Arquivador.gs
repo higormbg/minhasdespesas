@@ -282,6 +282,10 @@ function dadosDoResumo_(ss, mes) {
   var reembolsos = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] === 'Reembolso'; }));
   var receitas = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] !== 'Venda de imóvel' && t['Categoria'] !== 'Reembolso'; }));
   var despesas = -soma(doMes.filter(function (t) { return t['Tipo'] === 'Despesa'; })) - reembolsos;
+  // Fora da rotina (coluna "Fora da rotina": Anual / Extraordinário): no total, fora das médias e metas.
+  var fora = function (t) { return String(t['Fora da rotina'] || '').trim() !== ''; };
+  var foraAnual = -soma(doMes.filter(function (t) { return t['Tipo'] === 'Despesa' && /^anual/i.test(String(t['Fora da rotina'] || '')); }));
+  var foraExtra = -soma(doMes.filter(function (t) { return t['Tipo'] === 'Despesa' && /^extra/i.test(String(t['Fora da rotina'] || '')); }));
   var rendimentos = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] === 'Rendimentos'; }));
   var aporte = receitas - rendimentos - despesas;
 
@@ -289,7 +293,7 @@ function dadosDoResumo_(ss, mes) {
   var porCat = {}, antes = {};
   var anteriores = [mesAntes_(mes, 1), mesAntes_(mes, 2), mesAntes_(mes, 3)];
   tx.forEach(function (t) {
-    if (t['Tipo'] !== 'Despesa') return;
+    if (t['Tipo'] !== 'Despesa' || fora(t)) return;
     var m = mesDe_(t['Data'], tz), c = t['Categoria'] || 'Outros';
     if (m === mes) porCat[c] = (porCat[c] || 0) - num_(t['Valor liquido']);
     else if (anteriores.indexOf(m) >= 0) antes[c] = (antes[c] || 0) - num_(t['Valor liquido']) / 3;
@@ -320,6 +324,13 @@ function dadosDoResumo_(ss, mes) {
   var receitasPrevistas = linhas_(ss, 'Previsto').filter(function (p) { return String(p['Mes']) === prox && p['Tipo'] === 'Receita'; })
     .reduce(function (s, p) { return s + num_(p['Valor considerado']); }, 0);
 
+  var metas = metasDoResumo_(ss, tx, contas, mes, tz, fora);
+  var anuais = ss.getSheetByName('Anuais') ? linhas_(ss, 'Anuais').filter(function (a) { return a['Item'] && a['Ativo'] !== 'Não'; }) : [];
+  var mesNum = Number(prox.slice(5, 7));
+  var proxAnuais = anuais.filter(function (a) { var m = num_(a['Mes (vence)']); return m && ((m - mesNum + 12) % 12) <= 1; })
+    .map(function (a) { return { nome: a['Item'], valor: num_(a['Valor por ano']), mes: num_(a['Mes (vence)']) }; });
+  var provisao = anuais.reduce(function (s, a) { return s + num_(a['Valor por ano']); }, 0) / 12;
+
   var insights = linhas_(ss, 'Insights').filter(function (i) { return i['Titulo'] && i['Ativo'] !== 'Não'; }).slice(0, 3);
   var titulares = {};
   contas.filter(function (a) { return a['Ultima carga'] && a['Tipo'] !== 'FGTS'; })
@@ -331,7 +342,42 @@ function dadosDoResumo_(ss, mes) {
     categorias: categorias, patrimonio: investido + emContas, investido: investido,
     previsto: previsto, receitasPrevistas: receitasPrevistas, faturas: faturas, insights: insights,
     titulares: titulares, prox: prox,
+    metas: metas, foraAnual: foraAnual, foraExtra: foraExtra, provisao: provisao, proxAnuais: proxAnuais,
   };
+}
+
+/**
+ * Metas do mês como no app (padrão: data de pagamento — compra no cartão conta no mês em que
+ * a fatura vence). Gastos fora da rotina não entram. Sem a aba Metas, lista vazia.
+ */
+function metasDoResumo_(ss, tx, contas, mes, tz, fora) {
+  var sh = ss.getSheetByName('Metas');
+  if (!sh) return [];
+  var cartoes = {};
+  contas.forEach(function (a) {
+    if (a['Tipo'] === 'Cartão de crédito' && num_(a['Dia vencimento'])) cartoes[a['Conta']] = { V: num_(a['Dia vencimento']), F: num_(a['Dia fechamento']) };
+  });
+  var mesPag = function (t) {
+    var c = cartoes[t['Conta']], d = t['Data'];
+    if (!c) return mesDe_(d, tz);
+    var F = c.F || ((c.V - 8 + 30) % 30 || 30);
+    var y = Number(Utilities.formatDate(d, tz, 'yyyy')), m = Number(Utilities.formatDate(d, tz, 'M')), dia = Number(Utilities.formatDate(d, tz, 'd'));
+    if (dia >= F) m += 1;
+    if (c.V <= F) m += 1;
+    while (m > 12) { m -= 12; y += 1; }
+    return y + '-' + (m < 10 ? '0' : '') + m;
+  };
+  var doMes = tx.filter(function (t) { return t['Tipo'] === 'Despesa' && !fora(t) && mesPag(t) === mes; });
+  return linhas_(ss, 'Metas').filter(function (m) {
+    var desde = m['Desde'] instanceof Date ? Utilities.formatDate(m['Desde'], tz, 'yyyy-MM') : '';
+    return m['Meta'] && String(m['Ativa']).toLowerCase() !== 'não' && (!desde || desde <= mes);
+  }).map(function (m) {
+    var cats = String(m['Categorias'] || '').split(';').map(function (c) { return c.trim(); });
+    var uso = String(m['Uso'] || 'Todos');
+    var gasto = -doMes.filter(function (t) { return cats.indexOf(t['Categoria']) >= 0 && (uso === 'Todos' || (t['Uso'] || 'Comum') === uso); })
+      .reduce(function (s, t) { return s + num_(t['Valor liquido']); }, 0);
+    return { nome: String(m['Meta']), valor: num_(m['Valor mensal']), gasto: gasto, pessoal: uso !== 'Todos' && uso !== 'Comum' };
+  }).filter(function (m) { return m.valor > 0 || m.gasto > 0.004; });
 }
 
 function brl_(v) {
@@ -355,6 +401,22 @@ function htmlResumo_(r, nomeMes, parcial, pasta) {
   h += cartao('Aporte (sem rendimentos)', '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
     linha('Sobrou da renda do trabalho', brl_(r.aporte), 'color:' + cor(r.aporte)) + metaTxt +
     linha('Rendimentos dos investimentos', brl_(r.rendimentos)) + '</table>');
+  if (r.metas && r.metas.length) {
+    var casal = r.metas.filter(function (m) { return !m.pessoal && m.valor > 0; });
+    var dentro = casal.filter(function (m) { return m.gasto <= m.valor; }).length;
+    h += cartao('Metas do mês · ' + dentro + ' de ' + casal.length + ' dentro', '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
+      r.metas.map(function (m) {
+        var passou = m.valor ? m.gasto > m.valor : m.gasto > 0;
+        return linha(esc_(m.nome) + (m.valor ? '' : ' (sem dono)'), brl_(m.gasto) + (m.valor ? ' <span style="color:#556b82;font-weight:400">de ' + brl_(m.valor) + '</span>' : ''), passou ? 'color:#aa0808' : '');
+      }).join('') + '</table>' +
+      '<div style="font-size:12px;color:#556b82;margin-top:6px">Pela data de pagamento (compra no cartão conta no mês da fatura). Anuais e extraordinários ficam fora.</div>');
+  }
+  if (r.foraAnual || r.foraExtra || r.provisao) {
+    h += cartao('Gastos anuais e extraordinários', '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
+      (r.foraAnual ? linha('Anuais pagos no mês', brl_(r.foraAnual)) : '') + (r.foraExtra ? linha('Extraordinários no mês', brl_(r.foraExtra)) : '') +
+      (r.provisao ? linha('Guardar por mês para os anuais', brl_(r.provisao)) : '') +
+      (r.proxAnuais || []).map(function (a) { return linha('Vence em ' + MESES_[a.mes - 1] + ': ' + esc_(a.nome), brl_(a.valor)); }).join('') + '</table>');
+  }
   h += cartao('Maiores gastos', '<table style="width:100%;border-collapse:collapse;font-size:14px">' + r.categorias.map(function (c) {
     var d = c.media ? (c.valor - c.media) / c.media : null;
     var tag = d === null ? '' : ' <span style="font-size:12px;color:' + (d > 0.1 ? '#aa0808' : d < -0.1 ? '#256f3a' : '#556b82') + '">' + (d > 0 ? '+' : '') + Math.round(d * 100) + '% vs média</span>';
@@ -379,6 +441,8 @@ function textoResumo_(r, nomeMes, parcial, pasta) {
   return 'Resumo de ' + nomeMes + (parcial ? ' (até hoje)' : '') + '\n\n' +
     'Receitas: ' + brl_(r.receitas) + '\nDespesas: ' + brl_(r.despesas) + '\nSaldo: ' + brl_(r.saldo) + '\nTaxa de poupança: ' + pct_(r.poupanca) + '\n' +
     'Aporte (sem rendimentos): ' + brl_(r.aporte) + (r.meta ? ' · meta ' + brl_(r.meta) : '') + '\n' +
+    (r.metas && r.metas.length ? 'Metas: ' + r.metas.map(function (m) { return m.nome + ' ' + brl_(m.gasto) + (m.valor ? '/' + brl_(m.valor) : ''); }).join('; ') + '\n' : '') +
+    (r.foraAnual || r.foraExtra ? 'Fora da rotina: anuais ' + brl_(r.foraAnual) + ', extraordinários ' + brl_(r.foraExtra) + '\n' : '') +
     'Patrimônio: ' + brl_(r.patrimonio) + '\n\n' +
     'Extratos do mês: coloquem na pasta 01 - Entrada (' + pasta + ') e peçam ao Claude "processa a Entrada".\n\n' + APP_URL_;
 }

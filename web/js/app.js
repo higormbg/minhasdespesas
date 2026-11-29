@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.28';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.28';
-import { lock } from './lock.js?v=1.9.28';
+import { CONFIG } from './config.js?v=1.9.29';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.29';
+import { lock } from './lock.js?v=1.9.29';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.28';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.28';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.28';
+} from './ui.js?v=1.9.29';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.29';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.29';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -260,6 +260,26 @@ function metaRow(m, ritmo, month, modo, prox) {
     <span class="meta-sub"><span class="meta-st">${esc(rot)}</span>${sub ? ` · ${esc(sub)}` : ''}</span></a></li>`;
 }
 
+/**
+ * Gastos anuais (aba Anuais): quanto guardar por mês para não estourar o mês do vencimento,
+ * o próximo a vencer e o que caiu neste mês fora da rotina (anuais e extraordinários).
+ */
+function anuaisCard(r, month) {
+  const lista = r.anuais || [];
+  const fr = r.foraRotina || { E: 0, A: 0 };
+  if (!lista.length && !fr.E && !fr.A) return '';
+  const total = lista.reduce((s, a) => s + a.valor, 0);
+  const mesAtual = Number(month.slice(5, 7));
+  const distancia = (m) => (m == null ? 99 : (m - mesAtual + 12) % 12);
+  const ordenada = [...lista].sort((a, b) => distancia(a.mes) - distancia(b.mes));
+  const nomeMes = (m) => (m ? fmtMonthShort(`2000-${String(m).padStart(2, '0')}`).slice(0, 3) : '—');
+  const itens = ordenada.map((a) => `<li class="row"><div><strong>${esc(a.item)}</strong><span class="sub">${esc(nomeMes(a.mes))}${a.como ? ` · ${esc(a.como)}` : ''}${distancia(a.mes) === 0 ? ' · vence este mês' : ''}</span></div><span class="row-value">${fmtMoney(a.valor)}</span></li>`).join('');
+  const caiu = [fr.A ? `anuais ${fmtMoney(fr.A)}` : null, fr.E ? `extraordinários ${fmtMoney(fr.E)}` : null].filter(Boolean).join(' · ');
+  return card('Gastos anuais', `${total ? `<p class="lead-txt">Guardar <b>${fmtMoney(total / 12)}</b> por mês (${fmtMoney(total)} por ano).</p>` : ''}
+    ${itens ? `<ul class="list">${itens}</ul>` : ''}
+    ${caiu ? `<p class="fine">Neste mês, fora das metas: ${caiu}. Esses gastos ficam no total do mês, mas não contam nas metas nem nas médias.</p>` : '<p class="fine">IPVA, licenciamento e seguros não contam nas metas do mês: são pagos com o que foi guardado. Para incluir um item, edite a aba Anuais da planilha (ou me peça).</p>'}`);
+}
+
 /** Card de metas: compacto no Início, completo em Relatórios › Metas. */
 function metasCard(r, month, { compacto = false } = {}) {
   const modo = r.visao;
@@ -294,16 +314,17 @@ function metasCard(r, month, { compacto = false } = {}) {
     ${pessoais.length ? card('Valor livre de cada um', `<ul class="meta-list">${pessoais.map(row).join('')}</ul>
       <p class="fine">Roupas, cuidados pessoais, apostas, compras e lazer de cada um. O que sobrar é de quem economizou.</p>`) : ''}
     ${semDono.length ? card('Falta marcar de quem foi', `<ul class="meta-list">${semDono.map(row).join('')}</ul>`) : ''}
+    ${anuaisCard(r, month)}
     ${foraCats.length ? card(`Fora das metas · ${fmtMoney(r.fora)}`, `<ul class="list">${foraCats.map(([c, v]) => `<li><a class="row row-link" href="${lancHref({ cat: c, tipo: 'Despesa' })}"><span>${esc(c)}</span><span class="row-value">${fmtMoney(v)}</span></a></li>`).join('')}</ul>`) : ''}
     <p class="fine">${comoConta} A chave "Cartão pela data de" no topo troca entre os dois jeitos. Reembolsos do mês: ${fmtMoney(r.reembolsos)}. Para mudar um valor, edite a aba Metas da planilha (ou me peça).</p>`;
 }
 
 async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, cats, split, insights, accounts, invest, contas, forecast, metas] = await Promise.all([
-    api.summary(state.month, state.uso), api.categories(state.month, state.uso),
-    api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
-    api.metas(state.month),
+  const [sum, , , insights, accounts, invest, contas, forecast, metas, aporte] = await Promise.all([
+    api.summary(state.month, state.uso), null, null,
+    api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
+    api.metas(state.month), api.aporte(state.month),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
@@ -324,20 +345,42 @@ async function viewHome() {
     <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo)}</strong>${falta ? `<em class="kpi-hint">${rotFim}: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo + falta)}</b></em>` : ''}</a>
     <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${fmtPct(sum.poupanca)}</strong>${taxaFim !== null ? `<em class="kpi-hint">${rotFim}: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${fmtPct(taxaFim)}</b></em>` : ''}</a>
   </div>`;
-  const ins = insights.slice(0, 3).map(insightItem).join('');
-  const topCats = cats.slice(0, 6);
+  const ins = insights.slice(0, 2).map(insightItem).join('');
   mount(`
     ${aPagarCard(contas)}
     ${kpis}
+    ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
-    ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
-    ${card(`Gastos por categoria · ${fmtMonth(state.month)}`, hBars(topCats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }), `<a class="link" href="#/relatorios/categorias">Todas</a>`)}
-    ${state.uso === 'Todos' ? card('Despesas por uso', stacked([
-      { label: 'Comum', valor: split.Comum || 0 }, { label: 'Higor', valor: split.Higor || 0 }, { label: 'Ângela', valor: split['Ângela'] || 0 },
-    ], { href: (p) => lancHref({ tipo: 'Despesa', uso: p.label }) })) : ''}
-    ${card('Contas', accountGroups(accounts, { compact: true }), `<a class="link" href="#/mais/contas">Detalhes</a>`)}
+    ${ins ? card('Insights', `<ul class="insights">${ins}</ul>`, `<a class="link" href="#/mais/insights">Ver todos</a>`) : ''}
   `);
+}
+
+/**
+ * Aporte do mês: quanto sobrou da renda depois das despesas, comparado com a meta de aporte,
+ * e quanto de fato foi para os investimentos (transferências para as contas de investimento).
+ */
+function aporteCard(a, month, prevMes) {
+  if (!a || !a.meta) return '';
+  const atualOuFuturo = month >= state.today.slice(0, 7);
+  // Mês atual ou futuro: soma o que ainda está previsto (salário, contas fixas), sem o dia a dia.
+  const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
+  const sobraFim = a.sobra + falta;
+  const base = atualOuFuturo && prevMes ? sobraFim : a.sobra;
+  const pct = Math.max(0, Math.min(base / a.meta, 1)) * 100;
+  const st = base >= a.meta ? 'dentro' : base > 0 ? 'atencao' : 'acima';
+  const rot = base >= a.meta ? 'Meta batida' : base > 0 ? `Faltam ${fmtMoney(a.meta - base)}` : 'Gastou mais do que ganhou';
+  const rotFim = month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
+  const linhas = [
+    `Renda ${fmtMoney(a.renda)} − despesas ${fmtMoney(a.despesas)} = <b class="${a.sobra >= 0 ? 'pos' : 'neg'}">${fmtMoney(a.sobra)}</b>${atualOuFuturo && prevMes ? ` · ${rotFim}: <b class="${sobraFim >= 0 ? 'pos' : 'neg'}">${fmtMoney(sobraFim)}</b>` : ''}`,
+    a.aplicado != null ? `Aplicado nos investimentos no mês: <b>${fmtMoney(a.aplicado)}</b>` : null,
+  ].filter(Boolean);
+  return card(`Aporte · ${fmtMonth(month)}`, `<ul class="meta-list"><li><div class="meta-row st-${st}">
+      <div class="meta-top"><strong>Sobra para investir</strong><span class="meta-val">${fmtMoney(base)} <em>de ${fmtMoney(a.meta)}</em></span></div>
+      <div class="meta-bar" role="img" aria-label="${Math.round(pct)}% da meta de aporte"><i data-w="${pct.toFixed(1)}"></i></div>
+      <span class="meta-sub"><span class="meta-st">${esc(rot)}</span></span></div></li></ul>
+    <p class="fine">${linhas.join('<br>')}</p>
+    <p class="fine">Sobra = salários e outras receitas (sem rendimentos dos investimentos) menos as despesas do mês. Meta em Parametros › Meta de aporte mensal.</p>`);
 }
 
 /** Contas do dia a dia no topo; as de pouco movimento ficam recolhidas embaixo. */
@@ -379,12 +422,13 @@ const SEGS = [
   { id: 'balanco', label: 'Balanço' },
   { id: 'ano', label: 'Ano' },
   { id: 'diario', label: 'Por dia' },
-  { id: 'liquidez', label: 'Liquidez' },
 ];
 const segBar = (cur) => `<nav class="seg" aria-label="Relatórios">${SEGS.map((x) => `<a href="#/relatorios/${x.id}" class="${x.id === cur ? 'is-active' : ''}" ${x.id === cur ? 'aria-current="page"' : ''}>${x.label}</a>`).join('')}</nav>`;
 
 async function viewRelatorios(param) {
   const [seg, sub, sub2] = String(param || '').split('/');
+  // Liquidez mudou para Investir.
+  if (seg === 'liquidez') { location.replace('#/investimentos/liquidez'); return; }
   const cur = SEGS.some((x) => x.id === seg) ? seg : 'categorias';
   if (cur === 'ano') {
     renderTopbar({ title: 'Relatórios', usoChips: true });
@@ -396,20 +440,18 @@ async function viewRelatorios(param) {
     const html = metasCard(await api.metas(state.month), state.month);
     return mount(segBar(cur) + (html || card('Metas', '<p class="muted">Nenhuma meta cadastrada. Crie na aba Metas da planilha (ou me peça).</p>')));
   }
-  if (cur === 'liquidez') {
-    renderTopbar({ title: 'Relatórios' });
-    const { itens } = await api.investments();
-    return mount(segBar(cur) + liquidezHtml(itens));
-  }
   if (cur === 'diario') {
     const dd = await api.daily(state.month, state.uso, state.today);
     return mount(segBar(cur) + dailyCard(dd));
   }
   const tipo = sub === 'receitas' ? 'Receita' : 'Despesa';
-  const [cats, sum] = await Promise.all([api.categories(state.month, state.uso, tipo), api.summary(state.month, state.uso)]);
+  const [cats, sum, split] = await Promise.all([api.categories(state.month, state.uso, tipo), api.summary(state.month, state.uso), api.usoSplit(state.month)]);
   // Reembolsos sem categoria de gasto: a diferença entre a soma das categorias e o gasto líquido do mês.
   const abat = tipo === 'Despesa' ? Math.max(0, cats.reduce((x, c) => x + c.total, 0) - sum.despesas) : 0;
-  return mount(segBar(cur) + categoriasHtml(cats, tipo, abat));
+  const porUso = tipo === 'Despesa' && state.uso === 'Todos' ? card('Despesas por uso', stacked([
+    { label: 'Comum', valor: split.Comum || 0 }, { label: 'Higor', valor: split.Higor || 0 }, { label: 'Ângela', valor: split['Ângela'] || 0 },
+  ], { href: (p) => lancHref({ tipo: 'Despesa', uso: p.label }) })) : '';
+  return mount(segBar(cur) + categoriasHtml(cats, tipo, abat) + porUso);
 }
 
 /** Linha de fechamento das categorias: reembolsos recebidos abatem o gasto. */
@@ -523,13 +565,14 @@ async function balancoHtml() {
     const p = pendente(m);
     const temPrev = p.rec > 0 || p.desp > 0;
     return {
-      key: m, label: fmtMonthShort(m).slice(0, 3), mes: m, entradas: s.receitas, saidas: s.despesas, resultado: s.saldo,
+      key: m, label: fmtMonthShort(m).slice(0, 3), mes: m, entradas: s.receitas, saidas: s.despesas, resultado: s.saldo, saidasRotina: s.despesasRotina,
       ...(temPrev ? { prevEntradas: s.receitas + p.rec, prevSaidas: s.despesas + p.desp, prevResultado: s.saldo + p.rec - p.desp } : {}),
     };
   }));
   // Média só dos meses fechados: o mês atual e os futuros ainda estão incompletos.
   const fechados = linhas.filter((l) => l.mes < mesHoje);
-  const tot = fechados.reduce((a, l) => ({ e: a.e + l.entradas, s: a.s + l.saidas }), { e: 0, s: 0 });
+  // Média sem os gastos fora da rotina (extraordinários e anuais), para não distorcer.
+  const tot = fechados.reduce((a, l) => ({ e: a.e + l.entradas, s: a.s + l.saidasRotina }), { e: 0, s: 0 });
   const n = fechados.length || 1;
   const cur = linhas[linhas.length - 1];
   const cls = (v) => (v >= 0 ? 'in' : 'out');
@@ -552,7 +595,7 @@ async function balancoHtml() {
       <div class="legend-inline"><span><i class="li-in"></i>Entradas</span><span><i class="li-out"></i>Saídas</span>${algumPrev ? '<span><i class="li-prev"></i>Previsto</span>' : ''}</div>`,
       `<span class="fine">${linhas.length} ${linhas.length === 1 ? 'mês' : 'meses'}</span>`)}
     ${card('Mês a mês', tabela, '<span class="fine">em R$</span>')}
-    <p class="fine">Entradas sem venda de imóvel; reembolsos abatem as saídas; transferências entre contas e pagamento de fatura não entram.${algumPrev ? ' "prev." e a parte clara das barras somam o que ainda está no Previsto (salários, contas fixas, parcelas), sem o gasto do dia a dia. A média usa só os meses fechados.' : ''} Toque num mês para ver os lançamentos.</p>`;
+    <p class="fine">Entradas sem venda de imóvel; reembolsos abatem as saídas; transferências entre contas e pagamento de fatura não entram.${algumPrev ? ' "prev." e a parte clara das barras somam o que ainda está no Previsto (salários, contas fixas, parcelas), sem o gasto do dia a dia.' : ''} A média usa só os meses fechados e deixa de fora os gastos extraordinários e anuais. Toque num mês para ver os lançamentos.</p>`;
 }
 
 // ---------- Ano e semestre: o período inteiro, um mês compensando o outro ----------
@@ -864,7 +907,8 @@ function dailyCard(dd) {
  */
 function txItem(t, { showDate = false } = {}) {
   const rec = t.t === 'Receita';
-  const meta = [showDate ? fmtDate(t.d) : null, t.dc ? `compra ${fmtDate(t.dc).slice(0, 5)}` : null, t.c, t.a, t.u].filter(Boolean).map(esc).join(' · ');
+  const meta = [showDate ? fmtDate(t.d) : null, t.dc ? `compra ${fmtDate(t.dc).slice(0, 5)}` : null, t.c, t.a, t.u,
+    t.x === 'E' ? 'extraordinário' : t.x === 'A' ? 'anual' : null].filter(Boolean).map(esc).join(' · ');
   if (!rec && t.v > 0) {
     return `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${meta} · abate o gasto</span></div>
       <span class="row-value pos">−${fmtMoney(t.v)}</span></li>`;
@@ -1030,8 +1074,14 @@ function investAlerts(itens) {
   return out;
 }
 
-async function viewInvestimentos() {
+const investSeg = (cur) => `<nav class="seg" aria-label="Investimentos">${[['', 'Carteira'], ['liquidez', 'Liquidez']].map(([id, l]) => `<a href="#/investimentos${id ? `/${id}` : ''}" class="${id === cur ? 'is-active' : ''}" ${id === cur ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+
+async function viewInvestimentos(param) {
   renderTopbar({ title: 'Investimentos' });
+  if (param === 'liquidez') {
+    const { itens } = await api.investments();
+    return mount(investSeg('liquidez') + liquidezHtml(itens));
+  }
   const inv = await api.investments();
   const { itens: raw, patrimonio } = inv;
   const rent = calcularRentabilidade(inv, state.today);
@@ -1043,6 +1093,7 @@ async function viewInvestimentos() {
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const alertas = investAlerts(itens);
   mount(`
+    ${investSeg('')}
     <div class="kpis kpis-2">
       <div class="kpi"><span>Patrimônio investido</span><strong>${fmtMoney(total)}</strong></div>
       <div class="kpi"><span>Rendimento acumulado</span><strong class="${rendimento >= 0 ? 'pos' : 'neg'}">${fmtMoney(rendimento)}</strong></div>
@@ -1253,7 +1304,8 @@ async function viewPrevisto() {
   // Gasto médio real dos 3 últimos meses fechados (para projetar o que não é conta fixa).
   const passados = await Promise.all([1, 2, 3].map((k) => api.summary(shiftMonthLocal(mesAtual, -k), 'Todos')));
   const comDados = passados.filter((p) => p.despesas > 0);
-  const media = comDados.length ? comDados.reduce((s, p) => s + p.despesas, 0) / comDados.length : 0;
+  // Sem extraordinários e anuais: esses já estão no Previsto ou não se repetem.
+  const media = comDados.length ? comDados.reduce((s, p) => s + p.despesasRotina, 0) / comDados.length : 0;
   // Rendimentos dos investimentos (média dos mesmos meses): também não estão no Previsto.
   const rends = await Promise.all(comDados.map((p) => api.transactions({ month: p.month, cat: 'Rendimentos', tipo: 'Receita' })));
   const mediaRend = comDados.length ? rends.reduce((s, xs) => s + xs.reduce((a, t) => a + t.v, 0), 0) / comDados.length : 0;
@@ -1574,7 +1626,7 @@ async function route({ keepScroll = false } = {}) {
     if (r === 'lancamentos') await viewLancamentos(param);
     else if (r === 'gastos' && param) await viewCategoria(param);
     else if (r === 'gastos' || r === 'relatorios') await viewRelatorios(param);
-    else if (r === 'investimentos') await viewInvestimentos();
+    else if (r === 'investimentos') await viewInvestimentos(param);
     else if (r === 'previsto') await viewPrevisto();
     else if (r === 'analise') await viewAnalise();
     else if (r === 'novo') await viewNovo();

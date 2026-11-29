@@ -5,7 +5,7 @@
 
 import {
   esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtMonthShort, icon, vBars, stacked, badge,
-} from './ui.js?v=1.9.28';
+} from './ui.js?v=1.9.29';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 
@@ -154,7 +154,8 @@ export function analisar(d, today) {
   const porCat = {};
   const totalMes = {};
   d.tx.forEach((t) => {
-    if (t.t !== 'Despesa') return;
+    // Extraordinários e anuais ficam fora do "mês típico".
+    if (t.t !== 'Despesa' || t.x) return;
     const m = t.d.slice(0, 7);
     (porCat[t.c] = porCat[t.c] || {})[m] = (porCat[t.c][m] || 0) - t.v;
     totalMes[m] = (totalMes[m] || 0) - t.v;
