@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.9.22';
+import { CONFIG } from './config.js?v=1.9.23';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -121,10 +121,15 @@ export function donut(parts, { total, label = 'Total' } = {}) {
 
 // Entradas x Saídas: duas colunas por mês. Com href, cada mês vira link.
 export function gBars(points, { highlight, href } = {}) {
-  const max = Math.max(...points.flatMap((p) => [p.entradas, p.saidas]), 1);
+  // prevEntradas/prevSaidas (opcionais): o mês com o que ainda está previsto. A parte já realizada
+  // fica cheia e o previsto aparece mais claro em cima.
+  const max = Math.max(...points.flatMap((p) => [p.entradas, p.saidas, p.prevEntradas || 0, p.prevSaidas || 0]), 1);
   const h = (v) => (v > 0 ? Math.max(2, (v / max) * 100).toFixed(1) : '0');
+  const col = (cls, real, prev) => (prev > real + 0.004
+    ? `<div class="${cls} has-prev" data-h="${h(prev)}"><div class="gbar-real" data-h="${((real / prev) * 100).toFixed(1)}"></div></div>`
+    : `<div class="${cls}" data-h="${h(real)}"></div>`);
   return `<div class="gbars" role="img" aria-label="Entradas e saídas por mês">${points.map((p) => {
-    const inner = `<div class="gbar-cols"><div class="gbar-in" data-h="${h(p.entradas)}"></div><div class="gbar-out" data-h="${h(p.saidas)}"></div></div>
+    const inner = `<div class="gbar-cols">${col('gbar-in', p.entradas, p.prevEntradas || 0)}${col('gbar-out', p.saidas, p.prevSaidas || 0)}</div>
       <span class="gbar-label">${esc(p.label)}</span>`;
     const cls = `gbar ${p.key === highlight ? 'is-current' : ''}`;
     return href ? `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: entradas ${fmtMoney(p.entradas)}, saídas ${fmtMoney(p.saidas)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`;

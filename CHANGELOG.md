@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.23 · 29/11/2026
+
+- Relatórios › Balanço: o mês atual e os futuros mostram também o que ainda está no Previsto. Nas barras, a parte cheia já aconteceu e a parte clara é o previsto; na tabela, "prev." embaixo de cada valor; nos quadros, "com o previsto" (ou "fim do mês" no mês atual).
+- A média do Balanço passa a usar só os meses fechados (o mês atual e os futuros puxavam a média para baixo).
+
 ## 1.9.22 · 29/11/2026
 
 - Início em meses futuros: Receitas, Despesas, Saldo e Taxa de poupança mostram "com o previsto" (salários, contas fixas e parcelas do Previsto somados ao que já está lançado). Na visão por pagamento, dezembro não aparece mais só negativo antes do salário cair. O gasto do dia a dia não entra nessa conta.
