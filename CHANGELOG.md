@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.18 · 29/11/2026 (API 1.9.12)
+
+- **Investir: novo card "Carteira x CDI x inflação".**
+  - Gráfico dos últimos 12 meses, por mês ou acumulado, com tabela.
+  - Rendimento real da carteira quando há duas fotos seguidas na aba Historico Invest (a primeira é novembro/2026). Nos meses de antes, uma estimativa pelas taxas contratadas da carteira de hoje, em linha tracejada e com "≈".
+  - "Desde a aplicação": quanto a carteira rendeu, quanto teria rendido no CDI, % do CDI e ganho acima da inflação no mesmo período. Também mostra a lista de cada investimento. Ficam fora os que pagam juros ou amortizam no caminho (CRA, debêntures, cupom).
+- API: busca o CDI e o IPCA mensais na API pública do Banco Central (séries 4391 e 433), com cache de 12 h e a última resposta guardada se o BC não responder. Também manda indexador, taxa e datas de cada investimento e o rendimento real mês a mês.
+
 ## 1.9.17 · 29/11/2026
 
 - **Reembolso agora abate o gasto e não conta mais como renda.** Vale para quando alguém devolve a parte dele de uma compra, para reembolso da empresa e para compra cancelada. Os lançamentos da categoria Reembolso continuam na planilha como estão. No app, viram desconto nas despesas:
