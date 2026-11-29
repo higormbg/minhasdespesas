@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js';
-import { api, shiftMonth, txDoMes } from './api.js';
-import { lock } from './lock.js';
+import { CONFIG } from './config.js?v=1.9.21';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.21';
+import { lock } from './lock.js?v=1.9.21';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js';
-import { analisar, analiseHtml, prazoResgate } from './analise.js';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js';
+} from './ui.js?v=1.9.21';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.21';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.21';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -1550,7 +1550,11 @@ async function atualizarVersao(alvo) {
         await reg.update();
         await assumiu;
       }
-      if (!alvo || (await versaoDoSW()) === alvo) { location.reload(); return; }
+      // Se já recarregou uma vez para esta versão e a tela seguiu na antiga, vai direto ao plano B.
+      const chave = `md_upd_${alvo || 'x'}`;
+      let tentou = false;
+      try { tentou = Boolean(sessionStorage.getItem(chave)); sessionStorage.setItem(chave, '1'); } catch { /* sem storage */ }
+      if (!tentou && (!alvo || (await versaoDoSW()) === alvo)) { location.reload(); return; }
     }
   } catch { /* cai no plano B */ }
   // 2) Plano B: apaga o casco guardado e baixa tudo de novo do servidor.
