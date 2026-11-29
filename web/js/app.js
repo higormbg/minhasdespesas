@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.27';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.27';
-import { lock } from './lock.js?v=1.9.27';
+import { CONFIG } from './config.js?v=1.9.28';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.28';
+import { lock } from './lock.js?v=1.9.28';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.27';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.27';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.27';
+} from './ui.js?v=1.9.28';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.28';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.28';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -238,10 +238,9 @@ function statusMeta(m, ritmo, modo) {
 }
 const rotMeta = (st, modo) => ({ dentro: 'Dentro', atencao: modo === 'pagamento' ? 'Perto do limite' : 'Acima do ritmo', acima: 'Passou' }[st]);
 
+/** Lançamentos da meta: as categorias dela e, se a meta for de uma pessoa ou do casal, esse uso. */
 function metaHref(m) {
-  if (m.pessoal) return lancHref({ tipo: 'Despesa', uso: m.uso });
-  if (m.categorias.length === 1) return `#/gastos/${encodeURIComponent(m.categorias[0])}`;
-  return lancHref({ tipo: 'Despesa' });
+  return lancHref({ tipo: 'Despesa', cats: m.categorias.join(';'), meta: m.nome, uso: m.uso === 'Todos' ? 'Todos' : m.uso });
 }
 
 function metaRow(m, ritmo, month, modo, prox) {
@@ -933,17 +932,24 @@ async function viewLancamentos(param) {
   if (p.get('dia') && !p.get('dia').startsWith(state.month)) p.delete('dia');
 
   renderTopbar({ title: 'Lançamentos', back: 'history', monthPicker: true });
-  const filtros = { tipo: p.get('tipo'), cat: p.get('cat'), conta: p.get('conta'), dia: p.get('dia') };
+  const filtros = { tipo: p.get('tipo'), cat: p.get('cat'), conta: p.get('conta'), dia: p.get('dia'),
+    cats: p.get('cats') ? p.get('cats').split(';').filter(Boolean) : null };
   lancCtx = { ...filtros, month: state.month, uso: state.uso, q: '', ordem: state.lancOrdem };
   const atuais = Object.fromEntries(p.entries());
   const com = (k, v) => { const o = { ...atuais }; if (v) o[k] = v; else delete o[k]; return lancHref(o); };
 
   // Opções dos filtros: o que existe no mês para o tipo escolhido.
-  const base = await api.transactions({ month: state.month, uso: state.uso, tipo: filtros.tipo });
+  const base = await api.transactions({ month: state.month, uso: state.uso, tipo: filtros.tipo, cats: filtros.cats });
   const cats = [...new Set(base.map((t) => t.c).concat(filtros.cat || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const contas = [...new Set(base.map((t) => t.a).concat(filtros.conta || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const tipoSeg = `<nav class="seg" aria-label="Tipo">${TIPOS_SEG.map(([v, l]) => `<a href="${com('tipo', v)}" class="${(filtros.tipo || '') === v ? 'is-active' : ''}" ${(filtros.tipo || '') === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
-  const dia = filtros.dia ? `<div class="chips chips-filtros"><a class="chip is-active chip-x" href="${com('dia', '')}" aria-label="Remover filtro do dia ${esc(fmtDate(filtros.dia))}">${esc(fmtDate(filtros.dia))}<span aria-hidden="true">×</span></a></div>` : '';
+  const chipX = (rot, href, aria) => `<a class="chip is-active chip-x" href="${href}" aria-label="${esc(aria)}">${esc(rot)}<span aria-hidden="true">×</span></a>`;
+  const semMeta = () => { const o = { ...atuais }; delete o.cats; delete o.meta; return lancHref(o); };
+  const chips = [
+    filtros.cats ? chipX(`Meta: ${p.get('meta') || filtros.cats.join(', ')}`, semMeta(), 'Remover filtro da meta') : '',
+    filtros.dia ? chipX(fmtDate(filtros.dia), com('dia', ''), `Remover filtro do dia ${fmtDate(filtros.dia)}`) : '',
+  ].join('');
+  const dia = chips ? `<div class="chips chips-filtros">${chips}</div>` : '';
   mount(`
     ${tipoSeg}
     <div class="lanc-filtros">

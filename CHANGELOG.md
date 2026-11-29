@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.28 · 29/11/2026
+
+- Tocar numa meta abre os lançamentos só daquela meta: as categorias dela e o uso (Comum, Higor, Ângela ou todos), com o filtro "Meta: …" removível. Antes, metas com mais de uma categoria (como "sem dono" e o valor livre) abriam todos os lançamentos.
+
 ## 1.9.27 · 29/11/2026
 
 - Metas seguem a chave "Cartão pela data de". Em **Pagamento** (padrão), compra no cartão conta na meta do mês em que a fatura vence, e cada meta mostra quanto já foi comprado no cartão para o mês seguinte. Como as faturas caem de uma vez, o aviso é "Perto do limite" (90% da meta) em vez do ritmo do mês. Em **Compra**, conta no dia da compra, com a linha de ritmo.
