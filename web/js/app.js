@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.26';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.26';
-import { lock } from './lock.js?v=1.9.26';
+import { CONFIG } from './config.js?v=1.9.27';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.27';
+import { lock } from './lock.js?v=1.9.27';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.26';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.26';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.26';
+} from './ui.js?v=1.9.27';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.27';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.27';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -223,15 +223,20 @@ function ritmoDoMes(month) {
   return Number(state.today.slice(8, 10)) / diasNoMes(month);
 }
 
-/** dentro | atencao (acima do ritmo do mês) | acima (passou da meta) */
-function statusMeta(m, ritmo) {
+/**
+ * dentro | atencao | acima (passou da meta). Pela data da compra, "atenção" é gastar mais rápido
+ * que o mês anda. Pelo pagamento as faturas caem de uma vez no vencimento, então o ritmo não
+ * serve: "atenção" é chegar a 90% da meta.
+ */
+function statusMeta(m, ritmo, modo) {
   if (!m.valor) return m.gasto > 0.004 ? 'acima' : 'dentro';
   const pct = m.gasto / m.valor;
   if (pct > 1.0001) return 'acima';
+  if (modo === 'pagamento') return pct >= 0.9 ? 'atencao' : 'dentro';
   if (ritmo < 1 && pct > 0.3 && pct > ritmo + 0.15) return 'atencao';
   return 'dentro';
 }
-const ROT_META = { dentro: 'Dentro', atencao: 'Acima do ritmo', acima: 'Passou' };
+const rotMeta = (st, modo) => ({ dentro: 'Dentro', atencao: modo === 'pagamento' ? 'Perto do limite' : 'Acima do ritmo', acima: 'Passou' }[st]);
 
 function metaHref(m) {
   if (m.pessoal) return lancHref({ tipo: 'Despesa', uso: m.uso });
@@ -239,52 +244,59 @@ function metaHref(m) {
   return lancHref({ tipo: 'Despesa' });
 }
 
-function metaRow(m, ritmo, month) {
-  const st = statusMeta(m, ritmo);
+function metaRow(m, ritmo, month, modo, prox) {
+  const st = statusMeta(m, ritmo, modo);
   const pct = m.valor ? Math.min(m.gasto / m.valor, 1) * 100 : (m.gasto > 0 ? 100 : 0);
   const resta = m.valor - m.gasto;
   const diasRest = month === state.today.slice(0, 7) ? diasNoMes(month) - Number(state.today.slice(8, 10)) + 1 : 0;
   let sub;
-  let rot = ROT_META[st];
+  let rot = rotMeta(st, modo);
   if (!m.valor) { rot = 'Falta marcar'; sub = m.gasto > 0.004 ? 'de quem foi cada gasto' : ''; }
   else if (resta < -0.004) { rot = `Passou ${fmtMoney(-resta)}`; sub = ''; }
-  else sub = `Restam ${fmtMoney(resta)}${diasRest > 1 && resta > 0 ? ` · ${fmtMoney(resta / diasRest)} por dia` : ''}`;
+  else sub = `Restam ${fmtMoney(resta)}${modo !== 'pagamento' && diasRest > 1 && resta > 0 ? ` · ${fmtMoney(resta / diasRest)} por dia` : ''}`;
+  if (m.proximo > 0.004 && prox) sub = `${sub ? `${sub} · ` : ''}${fmtMoney(m.proximo)} já no cartão para ${fmtMonthShort(prox).slice(0, 3)}`;
   return `<li><a class="meta-row st-${st}" href="${metaHref(m)}">
     <div class="meta-top"><strong>${esc(m.nome)}</strong><span class="meta-val">${fmtMoney(m.gasto)}${m.valor ? ` <em>de ${fmtMoney(m.valor)}</em>` : ''}</span></div>
-    <div class="meta-bar" role="img" aria-label="${esc(m.nome)}: ${Math.round(m.valor ? (m.gasto / m.valor) * 100 : 0)}% da meta"><i data-w="${pct.toFixed(1)}"></i>${ritmo > 0 && ritmo < 1 ? `<b data-l="${(ritmo * 100).toFixed(1)}"></b>` : ''}</div>
+    <div class="meta-bar" role="img" aria-label="${esc(m.nome)}: ${Math.round(m.valor ? (m.gasto / m.valor) * 100 : 0)}% da meta"><i data-w="${pct.toFixed(1)}"></i>${modo !== 'pagamento' && ritmo > 0 && ritmo < 1 ? `<b data-l="${(ritmo * 100).toFixed(1)}"></b>` : ''}</div>
     <span class="meta-sub"><span class="meta-st">${esc(rot)}</span>${sub ? ` · ${esc(sub)}` : ''}</span></a></li>`;
 }
 
 /** Card de metas: compacto no Início, completo em Relatórios › Metas. */
 function metasCard(r, month, { compacto = false } = {}) {
+  const modo = r.visao;
   const ritmo = ritmoDoMes(month);
-  const antes = r.inicio && month < r.inicio;
-  if (antes && compacto) return '';
+  const sim = r.simulacao;
+  const row = (m) => metaRow(m, ritmo, month, modo, r.prox);
   const visiveis = r.itens.filter((m) => m.valor > 0 || m.gasto > 0.004);
-  if (!visiveis.length) {
-    return r.inicio && month < r.inicio ? card('Metas', `<p class="muted">As metas começam em ${esc(fmtMonth(r.inicio).toLowerCase())}.</p>`) : '';
-  }
+  if (!visiveis.length) return '';
   const casal = visiveis.filter((m) => !m.pessoal && m.valor > 0);
   const pessoais = visiveis.filter((m) => m.pessoal);
-  const semDono = visiveis.filter((m) => !m.valor);
+  // Antes das metas quase tudo estava como Comum: "sem dono" na simulação não diz nada.
+  const semDono = sim ? [] : visiveis.filter((m) => !m.valor);
   const ordem = { acima: 0, atencao: 1, dentro: 2 };
   const totalMeta = casal.reduce((s, m) => s + m.valor, 0);
   const totalGasto = casal.reduce((s, m) => s + m.gasto, 0);
-  const dentro = casal.filter((m) => statusMeta(m, ritmo) === 'dentro').length;
-  const resumo = `<p class="lead-txt">Casal: <b>${fmtMoney(totalGasto)}</b> de ${fmtMoney(totalMeta)} · ${dentro} de ${casal.length} metas dentro${ritmo > 0 && ritmo < 1 ? ` · ${Math.round(ritmo * 100)}% do mês passou` : ''}</p>`;
+  const totalProx = casal.reduce((s, m) => s + (m.proximo || 0), 0);
+  const dentro = casal.filter((m) => statusMeta(m, ritmo, modo) === 'dentro').length;
+  const titulo = sim ? `Como teria sido · ${fmtMonth(month)}` : `${compacto ? 'Metas' : 'Orçamento do casal'} · ${fmtMonth(month)}`;
+  const avisoSim = sim ? `<p class="fine">Simulação: as metas começam em ${esc(fmtMonth(r.inicio).toLowerCase())}. Mostra como este mês teria ficado com as metas de hoje. O valor livre fica incompleto, porque antes quase tudo estava marcado como Comum.</p>` : '';
+  const resumo = `<p class="lead-txt">Casal: <b>${fmtMoney(totalGasto)}</b> de ${fmtMoney(totalMeta)} · ${dentro} de ${casal.length} metas dentro${modo !== 'pagamento' && ritmo > 0 && ritmo < 1 ? ` · ${Math.round(ritmo * 100)}% do mês passou` : ''}${totalProx > 0.004 ? ` · ${fmtMoney(totalProx)} já no cartão para ${esc(fmtMonthShort(r.prox).slice(0, 3))}` : ''}</p>`;
+  const comoConta = modo === 'pagamento'
+    ? 'Pela data de pagamento: compra no cartão conta no mês em que a fatura vence. O que você compra agora no cartão já aparece como "já no cartão" para o mês seguinte.'
+    : 'Pela data da compra: cada compra conta no mês em que foi feita. A linha fina na barra é o ritmo do mês: se a barra passa dela, o gasto está andando mais rápido que o mês.';
   if (compacto) {
-    const destaque = [...casal].sort((a, b) => ordem[statusMeta(a, ritmo)] - ordem[statusMeta(b, ritmo)] || (b.valor ? b.gasto / b.valor : 0) - (a.valor ? a.gasto / a.valor : 0)).slice(0, 4);
-    return card(`Metas · ${fmtMonth(month)}`, `${resumo}
-      <ul class="meta-list">${pessoais.map((m) => metaRow(m, ritmo, month)).join('')}${destaque.map((m) => metaRow(m, ritmo, month)).join('')}${semDono.map((m) => metaRow(m, ritmo, month)).join('')}</ul>`,
+    const destaque = [...casal].sort((a, b) => ordem[statusMeta(a, ritmo, modo)] - ordem[statusMeta(b, ritmo, modo)] || (b.valor ? b.gasto / b.valor : 0) - (a.valor ? a.gasto / a.valor : 0)).slice(0, 4);
+    return card(titulo, `${resumo}${avisoSim}
+      <ul class="meta-list">${pessoais.map(row).join('')}${destaque.map(row).join('')}${semDono.map(row).join('')}</ul>`,
     '<a class="link" href="#/relatorios/metas">Todas</a>');
   }
   const foraCats = Object.entries(r.foraCats).filter(([, v]) => Math.abs(v) > 0.004).sort((a, b) => b[1] - a[1]);
-  return `${card(`Orçamento do casal · ${fmtMonth(month)}`, `${resumo}<ul class="meta-list">${casal.map((m) => metaRow(m, ritmo, month)).join('')}</ul>`)}
-    ${pessoais.length ? card('Valor livre de cada um', `<ul class="meta-list">${pessoais.map((m) => metaRow(m, ritmo, month)).join('')}</ul>
+  return `${card(titulo, `${resumo}${avisoSim}<ul class="meta-list">${casal.map(row).join('')}</ul>`)}
+    ${pessoais.length ? card('Valor livre de cada um', `<ul class="meta-list">${pessoais.map(row).join('')}</ul>
       <p class="fine">Roupas, cuidados pessoais, apostas, compras e lazer de cada um. O que sobrar é de quem economizou.</p>`) : ''}
-    ${semDono.length ? card('Falta marcar de quem foi', `<ul class="meta-list">${semDono.map((m) => metaRow(m, ritmo, month)).join('')}</ul>`) : ''}
+    ${semDono.length ? card('Falta marcar de quem foi', `<ul class="meta-list">${semDono.map(row).join('')}</ul>`) : ''}
     ${foraCats.length ? card(`Fora das metas · ${fmtMoney(r.fora)}`, `<ul class="list">${foraCats.map(([c, v]) => `<li><a class="row row-link" href="${lancHref({ cat: c, tipo: 'Despesa' })}"><span>${esc(c)}</span><span class="row-value">${fmtMoney(v)}</span></a></li>`).join('')}</ul>`) : ''}
-    <p class="fine">As metas contam pela data da compra, mesmo com a chave em Pagamento. A linha fina na barra é o ritmo do mês: se a barra passa dela, o gasto está andando mais rápido que o mês. Reembolsos do mês: ${fmtMoney(r.reembolsos)}. Para mudar um valor, edite a aba Metas da planilha (ou me peça).</p>`;
+    <p class="fine">${comoConta} A chave "Cartão pela data de" no topo troca entre os dois jeitos. Reembolsos do mês: ${fmtMoney(r.reembolsos)}. Para mudar um valor, edite a aba Metas da planilha (ou me peça).</p>`;
 }
 
 async function viewHome() {
@@ -318,7 +330,7 @@ async function viewHome() {
   mount(`
     ${aPagarCard(contas)}
     ${kpis}
-    ${state.month <= state.today.slice(0, 7) ? metasCard(metas, state.month, { compacto: true }) : ''}
+    ${metasCard(metas, state.month, { compacto: true })}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
     ${card('Insights', ins ? `<ul class="insights">${ins}</ul>` : '<p class="muted">Os insights aparecem depois da primeira análise.</p>', ins ? `<a class="link" href="#/mais/insights">Ver todos</a>` : '')}
     ${card(`Gastos por categoria · ${fmtMonth(state.month)}`, hBars(topCats, { href: (i) => `#/gastos/${encodeURIComponent(i.categoria)}` }), `<a class="link" href="#/relatorios/categorias">Todas</a>`)}

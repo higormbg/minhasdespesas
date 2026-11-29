@@ -6,7 +6,7 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.26';
+import { CONFIG } from './config.js?v=1.9.27';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -177,7 +177,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.26'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.27'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -457,22 +457,29 @@ function categoryDetail(d, categoria, month, uso) {
  * "Fora das metas" = despesa que nenhuma meta cobre (reembolsos à parte).
  */
 function metasDoMes(d, month) {
-  // Cada meta vale a partir do mês "desde" (quando foi criada); antes disso fica de fora.
+  // Cada meta vale a partir do mês "desde" (quando foi criada). Para meses anteriores ao início
+  // das metas, o app mostra uma simulação: como teria sido com as metas de hoje.
   const todas = d.metas || [];
   const inicio = todas.map((m) => m.desde).filter(Boolean).sort()[0] || null;
-  const lista = todas.filter((m) => !m.desde || m.desde <= month);
+  const simulacao = Boolean(inicio && month < inicio);
+  const lista = simulacao ? todas : todas.filter((m) => !m.desde || m.desde <= month);
   const tx = txDoMes(d, month).filter((t) => t.t === 'Despesa');
+  // Na visão por pagamento: compras de cartão já feitas que vencem no mês seguinte.
+  const prox = shiftMonth(month, 1);
+  const txProx = txDoMes(d, prox).filter((t) => t.t === 'Despesa' && t.dc && t.dc.slice(0, 7) <= month);
   const usado = new Set();
   const itens = lista.map((m) => {
     const cats = new Set(m.categorias);
+    const entra = (t) => cats.has(t.c) && (m.uso === 'Todos' || t.u === m.uso);
     let gasto = 0;
     tx.forEach((t, i) => {
-      if (!cats.has(t.c) || (m.uso !== 'Todos' && t.u !== m.uso)) return;
+      if (!entra(t)) return;
       gasto -= t.v;
       usado.add(i);
     });
+    const proximo = -txProx.filter(entra).reduce((a, t) => a + t.v, 0);
     const pessoal = m.uso !== 'Todos' && m.uso !== 'Comum';
-    return { ...m, gasto, pessoal };
+    return { ...m, gasto, proximo, pessoal };
   });
   let fora = 0;
   let reembolsos = 0;
@@ -483,7 +490,7 @@ function metasDoMes(d, month) {
     fora -= t.v;
     foraCats[t.c] = (foraCats[t.c] || 0) - t.v;
   });
-  return { itens, fora, foraCats, reembolsos, inicio };
+  return { itens, fora, foraCats, reembolsos, inicio, simulacao, prox };
 }
 
 // ---------- Contas a pagar ----------
@@ -568,8 +575,8 @@ export const api = {
   async investments() { return (await load()).investments; },
   async forecast() { return (await atual()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },
-  /** Metas do mês pela data da compra (dados originais, sem a visão por pagamento). */
-  async metas(month) { return metasDoMes(await load(), month); },
+  /** Metas do mês, na visão escolhida (pagamento da fatura ou dia da compra). */
+  async metas(month) { return { ...metasDoMes(await atual(), month), visao }; },
   async insights() { return (await load()).insights; },
   /** Snapshot inteiro (somente leitura), para a aba Análise. */
   async dataset() { return atual(); },

@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.27 · 29/11/2026
+
+- Metas seguem a chave "Cartão pela data de". Em **Pagamento** (padrão), compra no cartão conta na meta do mês em que a fatura vence, e cada meta mostra quanto já foi comprado no cartão para o mês seguinte. Como as faturas caem de uma vez, o aviso é "Perto do limite" (90% da meta) em vez do ritmo do mês. Em **Compra**, conta no dia da compra, com a linha de ritmo.
+- Meses antes do início das metas mostram **"Como teria sido"**: simulação com as metas de hoje.
+- O card de metas aparece também em meses futuros (na visão por pagamento, com as faturas que já vencem lá).
+
 ## 1.9.26 · 29/11/2026 (API 1.9.17)
 
 - **Metas do mês (orçamento).** Card no Início e aba nova Relatórios › Metas: cada meta mostra quanto já foi gasto, a meta, quanto resta (e por dia) e o status (Dentro, Acima do ritmo, Passou). A linha fina na barra é o ritmo do mês.
