@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.17'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.18'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -388,13 +388,54 @@ function compactTx_(list) {
     if (!(v in idx[k])) { idx[k][v] = dict[k].length; dict[k].push(v); }
     return idx[k][v];
   }
-  // 8º campo (opcional): subcategoria, por exemplo o nome da viagem. Só vem quando preenchida.
+  // Campos opcionais no fim: 8º = subcategoria (índice, ou -1), 9º = fora da rotina
+  // (1 = extraordinário, 2 = anual). Só vêm quando preenchidos.
   var rows = list.map(function (t) {
     var row = [t.d, t.s, t.v, id('t', t.t), id('c', t.c), id('a', t.a), id('u', t.u)];
-    if (t.sb) row.push(id('sb', t.sb));
+    if (t.sb || t.x) row.push(t.sb ? id('sb', t.sb) : -1);
+    if (t.x) row.push(t.x);
     return row;
   });
   return { f: 2, dict: dict, rows: rows };
+}
+
+/** "Fora da rotina": 1 = extraordinário (gasto único), 2 = anual (IPVA, seguros…), 0 = do dia a dia. */
+function foraDaRotina_(v) {
+  var t = str_(v).trim().toLowerCase();
+  if (!t) return 0;
+  if (t.indexOf('anual') === 0) return 2;
+  return t.indexOf('extra') === 0 ? 1 : 0;
+}
+
+/** Gastos anuais (aba Anuais): para guardar um pouco por mês e não estourar o mês em que vencem. */
+function handleAnuais_() {
+  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Anuais');
+  if (!sh) return [];
+  return rows_('Anuais').filter(function (r) { return str_(r['Item']) && str_(r['Ativo']).toLowerCase() !== 'não'; })
+    .map(function (r) {
+      return { item: str_(r['Item']), categoria: str_(r['Categoria']), valor: num_(r['Valor por ano']),
+        mes: numOrNull_(r['Mes (vence)']), como: str_(r['Como paga']), obs: str_(r['Observacao']) };
+    });
+}
+
+/**
+ * Aplicado por mês: saldo das transferências que entram e saem das contas de investimento
+ * (tipo Investimento ou Conta de investimento). Pagamento de fatura feito a partir delas entra
+ * com sinal negativo, então dinheiro que só passou pela conta de investimento zera.
+ */
+function handleAportes_() {
+  var tipos = {};
+  rows_('Contas').forEach(function (a) { tipos[str_(a['Conta'])] = str_(a['Tipo']); });
+  var porMes = {};
+  lancamentos_().forEach(function (r) {
+    if (r['Tipo'] !== 'Transferência') return;
+    var tipo = tipos[str_(r['Conta'])];
+    if (tipo !== 'Investimento' && tipo !== 'Conta de investimento') return;
+    var m = ym_(r['Data']);
+    var v = numOrNull_(r['Valor liquido']);
+    porMes[m] = (porMes[m] || 0) + (v === null ? num_(r['Valor']) : v);
+  });
+  return Object.keys(porMes).sort().slice(-24).map(function (m) { return { mes: m, valor: Math.round(porMes[m] * 100) / 100 }; });
 }
 
 /** fmt 2 = lançamentos compactos (app 1.3.0+). Sem fmt = formato antigo, para apps em cache. */
@@ -404,7 +445,8 @@ function buildSnapshot_(fmt) {
     .filter(function (r) { return r['Tipo'] === 'Receita' || r['Tipo'] === 'Despesa'; })
     .map(function (r) {
       return { d: iso_(r['Data']), s: str_(r['Descricao']), v: Math.round(num_(r['Valor liquido']) * 100) / 100,
-        t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum', sb: str_(r['Subcategoria']) };
+        t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum', sb: str_(r['Subcategoria']),
+        x: foraDaRotina_(r['Fora da rotina']) };
     });
   return {
     version: dataVersion_() + '-' + API_CODE_VERSION, geradoEm: new Date().toISOString(),
@@ -415,6 +457,8 @@ function buildSnapshot_(fmt) {
     pagamentos: handlePaymentsList_(),
     perfil: handlePerfil_(),
     metas: handleMetas_(),
+    anuais: handleAnuais_(),
+    aportes: handleAportes_(),
   };
 }
 

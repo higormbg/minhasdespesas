@@ -6,7 +6,7 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.28';
+import { CONFIG } from './config.js?v=1.9.29';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -126,9 +126,11 @@ function expand(raw) {
   const d = { ...raw };
   if (raw.tx && !Array.isArray(raw.tx) && raw.tx.rows) {
     const { dict, rows } = raw.tx;
-    d.tx = rows.map((r) => normalizaTx({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]], sb: r[7] != null && dict.sb ? dict.sb[r[7]] : '' }));
+    // r[7] = subcategoria (índice; -1 = sem), r[8] = fora da rotina (1 extraordinário, 2 anual).
+    d.tx = rows.map((r) => normalizaTx({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]],
+      sb: r[7] != null && r[7] >= 0 && dict.sb ? dict.sb[r[7]] : '', x: r[8] === 1 ? 'E' : r[8] === 2 ? 'A' : '' }));
   } else if (Array.isArray(raw.tx)) {
-    d.tx = raw.tx.map(normalizaTx);
+    d.tx = raw.tx.map((t) => normalizaTx({ ...t, x: t.x === 1 ? 'E' : t.x === 2 ? 'A' : '' }));
   }
   return d;
 }
@@ -177,7 +179,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.28'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.29'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -305,7 +307,11 @@ function summary(d, month, uso) {
   const tx = txDoMes(d, month).filter(byUso(uso));
   const receitas = tx.filter((t) => t.t === 'Receita' && t.c !== 'Venda de imóvel').reduce((s, t) => s + t.v, 0);
   const despesas = -tx.filter((t) => t.t === 'Despesa').reduce((s, t) => s + t.v, 0);
-  return { month, receitas, despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
+  // Fora da rotina (extraordinários e anuais): ficam no total, mas saem das médias e das metas.
+  const foraRotina = -tx.filter((t) => t.t === 'Despesa' && t.x).reduce((s, t) => s + t.v, 0);
+  const rendimentos = tx.filter((t) => t.t === 'Receita' && t.c === 'Rendimentos').reduce((s, t) => s + t.v, 0);
+  return { month, receitas, despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null,
+    foraRotina, despesasRotina: despesas - foraRotina, rendimentos };
 }
 
 /** Total por categoria no mês (despesas ou receitas), com a média dos 3 meses anteriores. */
@@ -313,7 +319,8 @@ function categories(d, month, uso, tipo = 'Despesa') {
   const sinal = tipo === 'Receita' ? 1 : -1;
   const doMes = (m) => txDoMes(d, m).filter((t) => t.t === tipo && byUso(uso)(t));
   const cur = sumCategories(doMes(month), sinal);
-  const prev = [1, 2, 3].map((k) => sumCategories(doMes(shiftMonth(month, -k)), sinal));
+  // A média ignora gastos fora da rotina, para um IPVA ou uma compra única não distorcer a comparação.
+  const prev = [1, 2, 3].map((k) => sumCategories(doMes(shiftMonth(month, -k)).filter((t) => !t.x), sinal));
   return Object.entries(cur)
     .map(([categoria, total]) => {
       const media = prev.reduce((s, p) => s + (p[categoria] || 0), 0) / prev.length || null;
@@ -464,10 +471,14 @@ function metasDoMes(d, month) {
   const inicio = todas.map((m) => m.desde).filter(Boolean).sort()[0] || null;
   const simulacao = Boolean(inicio && month < inicio);
   const lista = simulacao ? todas : todas.filter((m) => !m.desde || m.desde <= month);
-  const tx = txDoMes(d, month).filter((t) => t.t === 'Despesa');
+  // Gastos anuais e extraordinários não entram nas metas do mês (têm provisão própria).
+  const todosMes = txDoMes(d, month).filter((t) => t.t === 'Despesa');
+  const tx = todosMes.filter((t) => !t.x);
+  const foraRotina = { E: 0, A: 0 };
+  todosMes.forEach((t) => { if (t.x) foraRotina[t.x] -= t.v; });
   // Na visão por pagamento: compras de cartão já feitas que vencem no mês seguinte.
   const prox = shiftMonth(month, 1);
-  const txProx = txDoMes(d, prox).filter((t) => t.t === 'Despesa' && t.dc && t.dc.slice(0, 7) <= month);
+  const txProx = txDoMes(d, prox).filter((t) => t.t === 'Despesa' && !t.x && t.dc && t.dc.slice(0, 7) <= month);
   const usado = new Set();
   const itens = lista.map((m) => {
     const cats = new Set(m.categorias);
@@ -491,7 +502,7 @@ function metasDoMes(d, month) {
     fora -= t.v;
     foraCats[t.c] = (foraCats[t.c] || 0) - t.v;
   });
-  return { itens, fora, foraCats, reembolsos, inicio, simulacao, prox };
+  return { itens, fora, foraCats, reembolsos, inicio, simulacao, prox, foraRotina, anuais: d.anuais || [] };
 }
 
 // ---------- Contas a pagar ----------
@@ -576,6 +587,17 @@ export const api = {
   async investments() { return (await load()).investments; },
   async forecast() { return (await atual()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },
+  /**
+   * Aporte do mês: quanto sobrou da renda (sem rendimentos e venda de imóvel) depois das
+   * despesas, quanto foi de fato para os investimentos (transferências) e a meta da aba Parametros.
+   */
+  async aporte(month) {
+    const d = await atual();
+    const s = summary(d, month, 'Todos');
+    const renda = s.receitas - s.rendimentos;
+    const aplicado = ((await load()).aportes || []).find((a) => a.mes === month)?.valor ?? null;
+    return { month, renda, despesas: s.despesas, sobra: renda - s.despesas, aplicado, meta: d.perfil?.aposentadoria?.metaAporte || null };
+  },
   /** Metas do mês, na visão escolhida (pagamento da fatura ou dia da compra). */
   async metas(month) { return { ...metasDoMes(await atual(), month), visao }; },
   async insights() { return (await load()).insights; },

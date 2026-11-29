@@ -3,6 +3,18 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.29 · 29/11/2026 (API 1.9.18)
+
+Backup antes desta versão: branch `backup/1.9.28` e cópia da planilha em 03 - Backups.
+
+- **Aporte do mês** no Início: quanto sobrou da renda (sem rendimentos) contra a meta de aporte, com o "fim do mês" pelo Previsto e quanto foi de fato aplicado nos investimentos (transferências para as contas de investimento).
+- **Fora da rotina**: coluna nova em Lançamentos ("Extraordinário" ou "Anual"). Esses gastos ficam no total, mas saem das metas e das médias (Categorias "vs média", Balanço, gasto médio do Previsto e mês típico da Análise). Na lista aparece "extraordinário" ou "anual".
+- **Gastos anuais** (aba Anuais): IPVA, licenciamento e seguros, com quanto guardar por mês e o próximo vencimento, em Relatórios › Metas.
+- **Início mais enxuto**: A pagar, números do mês, Aporte, Metas, Patrimônio e 2 insights. "Despesas por uso" foi para Relatórios › Categorias; "Contas" fica em Mais › Contas; "Gastos por categoria" em Relatórios.
+- **Liquidez** saiu de Relatórios e foi para Investir (Carteira | Liquidez).
+- **Pets** e "Pets Não Essencial" viraram uma categoria só.
+- **Resumo mensal por e-mail** (dia 1, Arquivador): agora com as metas do mês, os gastos anuais e extraordinários e quanto guardar para os anuais.
+
 ## 1.9.28 · 29/11/2026
 
 - Tocar numa meta abre os lançamentos só daquela meta: as categorias dela e o uso (Comum, Higor, Ângela ou todos), com o filtro "Meta: …" removível. Antes, metas com mais de uma categoria (como "sem dono" e o valor livre) abriam todos os lançamentos.
