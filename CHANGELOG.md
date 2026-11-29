@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.15 · 28/11/2026
+
+- Previsto: o filtro Tudo, Despesas e Receitas agora muda o gráfico (despesas fixas ou receitas previstas) e o total de cada mês, não só os itens dentro do mês.
+- Gráficos de barras com 12 meses: a barra em destaque não fica mais larga que as outras, nem espreme o mês ao lado.
+
 ## 1.9.14 · 28/11/2026
 
 - Lançamentos:
