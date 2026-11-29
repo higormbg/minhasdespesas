@@ -698,3 +698,18 @@ body.has-fab .view { padding-bottom: 88px; }
 .divbars .db-val { fill: var(--text); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .legend-inline .li-est { background: color-mix(in srgb, var(--muted) 35%, transparent); border: 1px dashed var(--muted); }
 .lead-txt { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
+
+/* Filtros e ordenação de listas */
+.sel { font: inherit; font-size: 15px; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 9px 30px 9px 12px; min-height: 42px; min-width: 0; width: 100%; text-overflow: ellipsis;
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center; background-size: 5px 5px; background-repeat: no-repeat; }
+.sel:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sel.is-set { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.lanc-filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lanc-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.lanc-tools .sel-ordem { width: auto; max-width: 46vw; }
+.seg-sub { margin-bottom: 4px; }
+.list-tools { display: flex; justify-content: flex-end; margin: 8px 0 0; }
+.sel-mini { width: auto; font-size: 13.5px; min-height: 34px; padding: 6px 28px 6px 10px; border-radius: 10px; }

@@ -3,6 +3,20 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.14 · 28/11/2026
+
+- Lançamentos:
+  - abas Tudo, Despesas e Receitas;
+  - seletores de categoria e de conta (com o que existe no mês);
+  - ordenação por data (recentes ou antigos), maior valor, menor valor ou descrição. A ordem escolhida fica salva no aparelho.
+- Relatórios › Categorias: alterna entre Despesas e Receitas e ordena por valor, nome ou maior alta contra a média.
+- Relatórios › Ano: "Para onde foi" ganha a versão "De onde veio" (receitas) e a mesma ordenação.
+- Previsto:
+  - filtro Tudo, Despesas e Receitas nos meses;
+  - no mês corrente, os totais e o fechamento contam só o que ainda não aconteceu, para não somar duas vezes o que já entrou ou saiu;
+  - a média de rendimentos usa os mesmos meses da média de gastos.
+- Investimentos: o rendimento aparece como "—" quando falta o valor aplicado, em vez de NaN.
+
 ## 1.9.13 · 28/11/2026 (API 1.9.11)
 
 - Relatórios: nova aba **Ano**, com o ano, cada semestre e os últimos 12 meses. Mostra entradas, saídas, quanto sobrou e a taxa de poupança do período. Tem também:

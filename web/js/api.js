@@ -194,9 +194,9 @@ export function shiftMonth(ym, k) {
   return `${y}-${String(m).padStart(2, '0')}`;
 }
 
-function sumCategories(tx, month) {
+function sumCategories(tx, month, sinal = -1) {
   const out = {};
-  tx.filter(inMonth(month)).forEach((t) => { out[t.c] = (out[t.c] || 0) - t.v; });
+  tx.filter(inMonth(month)).forEach((t) => { out[t.c] = (out[t.c] || 0) + sinal * t.v; });
   return out;
 }
 
@@ -207,10 +207,12 @@ function summary(d, month, uso) {
   return { month, receitas, despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
 }
 
-function categories(d, month, uso) {
-  const desp = d.tx.filter((t) => t.t === 'Despesa').filter(byUso(uso));
-  const cur = sumCategories(desp, month);
-  const prev = [1, 2, 3].map((k) => sumCategories(desp, shiftMonth(month, -k)));
+/** Total por categoria no mês (despesas ou receitas), com a média dos 3 meses anteriores. */
+function categories(d, month, uso, tipo = 'Despesa') {
+  const sinal = tipo === 'Receita' ? 1 : -1;
+  const desp = d.tx.filter((t) => t.t === tipo).filter(byUso(uso));
+  const cur = sumCategories(desp, month, sinal);
+  const prev = [1, 2, 3].map((k) => sumCategories(desp, shiftMonth(month, -k), sinal));
   return Object.entries(cur)
     .map(([categoria, total]) => {
       const media = prev.reduce((s, p) => s + (p[categoria] || 0), 0) / prev.length || null;
@@ -264,8 +266,17 @@ function transactions(d, f = {}) {
       && (!f.conta || t.a === f.conta)
       && byUso(f.uso)(t)
       && (!q || norm(`${t.s} ${t.c} ${t.a}`).includes(q)))
-    .sort((a, b) => b.d.localeCompare(a.d) || a.v - b.v);
+    .sort(ORDEM[f.ordem] || ORDEM.recentes);
 }
+
+// Ordenação da lista de lançamentos. Valor = tamanho da quantia, receita ou despesa.
+const ORDEM = {
+  recentes: (a, b) => b.d.localeCompare(a.d) || a.v - b.v,
+  antigos: (a, b) => a.d.localeCompare(b.d) || a.v - b.v,
+  maior: (a, b) => Math.abs(b.v) - Math.abs(a.v) || b.d.localeCompare(a.d),
+  menor: (a, b) => Math.abs(a.v) - Math.abs(b.v) || b.d.localeCompare(a.d),
+  az: (a, b) => a.s.localeCompare(b.s, 'pt-BR') || b.d.localeCompare(a.d),
+};
 
 const daysInMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
 
@@ -385,7 +396,7 @@ export const api = {
 
   async months() { const d = await load(); return { months: d.months, current: d.current }; },
   async summary(month, uso) { return summary(await load(), month, uso); },
-  async categories(month, uso) { return categories(await load(), month, uso); },
+  async categories(month, uso, tipo) { return categories(await load(), month, uso, tipo); },
   async usoSplit(month) { return usoSplit(await load(), month); },
   async categoryDetail(cat, month, uso) { return categoryDetail(await load(), cat, month, uso); },
   async accounts() { return rankAccounts(await load()); },
