@@ -6,7 +6,7 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.27';
+import { CONFIG } from './config.js?v=1.9.28';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -177,7 +177,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.27'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.28'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -364,6 +364,7 @@ function transactions(d, f = {}) {
       && (!f.dia || t.d === f.dia)
       && (!f.tipo || t.t === f.tipo)
       && (!f.cat || t.c === f.cat)
+      && (!f.cats || f.cats.includes(t.c))
       && (!f.conta || t.a === f.conta)
       && byUso(f.uso)(t)
       && (!q || norm(`${t.s} ${t.c} ${t.a}`).includes(q)))
