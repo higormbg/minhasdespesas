@@ -6,7 +6,7 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.24';
+import { CONFIG } from './config.js?v=1.9.25';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -126,7 +126,7 @@ function expand(raw) {
   const d = { ...raw };
   if (raw.tx && !Array.isArray(raw.tx) && raw.tx.rows) {
     const { dict, rows } = raw.tx;
-    d.tx = rows.map((r) => normalizaTx({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]] }));
+    d.tx = rows.map((r) => normalizaTx({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]], sb: r[7] != null && dict.sb ? dict.sb[r[7]] : '' }));
   } else if (Array.isArray(raw.tx)) {
     d.tx = raw.tx.map(normalizaTx);
   }
@@ -177,7 +177,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.24'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.25'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -421,7 +421,31 @@ function categoryDetail(d, categoria, month, uso) {
     porConta[t.a] = (porConta[t.a] || 0) - t.v;
     porUso[t.u] = (porUso[t.u] || 0) - t.v;
   });
-  return { categoria, trend, porConta, porUso, lancamentos: tx.map((t) => ({ data: t.d, descricao: t.s, valor: t.v, contaNome: t.a, uso: t.u })) };
+  // Por subcategoria (para Viagem: por viagem), no histórico inteiro, com o que ainda falta no Previsto.
+  const subs = {};
+  const sub = (nome) => (subs[nome] = subs[nome] || { nome, pago: 0, falta: 0, de: null, ate: null, itens: [], pendentes: [] });
+  all.filter((t) => t.sb).forEach((t) => {
+    const g = sub(t.sb);
+    const dt = t.dc || t.d; // numa viagem interessa o dia da compra, mesmo na visão por pagamento
+    g.pago -= t.v;
+    g.itens.push({ data: dt, descricao: t.s, valor: t.v, contaNome: t.a });
+    if (!g.de || dt < g.de) g.de = dt;
+    if (!g.ate || dt > g.ate) g.ate = dt;
+  });
+  if (!uso || uso === 'Todos') {
+    (d.forecast || []).forEach((f) => f.itens.forEach((i) => {
+      if (!i.sub || i.fatura || (i.categoria && i.categoria !== categoria) || (i.status && i.status !== 'Previsto') || !(i.valor < 0)) return;
+      const g = sub(i.sub);
+      g.falta -= i.valor;
+      g.pendentes.push({ mes: f.mes, descricao: i.descricao, valor: i.valor, contaNome: i.conta });
+      const fim = `${f.mes}-28`;
+      if (!g.ate || fim > g.ate) g.ate = fim;
+      if (!g.de || `${f.mes}-01` < g.de) g.de = `${f.mes}-01`;
+    }));
+  }
+  const porSub = Object.values(subs).map((g) => ({ ...g, itens: g.itens.sort((a, b) => a.data.localeCompare(b.data)) }))
+    .sort((a, b) => (b.ate || '').localeCompare(a.ate || ''));
+  return { categoria, trend, porConta, porUso, porSub, lancamentos: tx.map((t) => ({ data: t.d, descricao: t.s, valor: t.v, contaNome: t.a, uso: t.u })) };
 }
 
 // ---------- Contas a pagar ----------

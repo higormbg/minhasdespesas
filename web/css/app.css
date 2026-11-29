@@ -754,3 +754,10 @@ body.has-fab .view { padding-bottom: 88px; }
 .gbar-out .gbar-real { background: var(--out); }
 .legend-inline .li-prev { background: color-mix(in srgb, var(--muted) 35%, transparent); }
 .tbl-prev { display: block; font-size: 11px; font-weight: 500; opacity: .8; white-space: nowrap; }
+
+/* Por viagem / por subcategoria */
+.sub-grupo + .sub-grupo { border-top: 1px solid var(--border); }
+.sub-grupo summary { padding-bottom: 12px; }
+.sub-grupo summary .sub { font-weight: 500; color: var(--muted); font-size: 12.5px; }
+.sub-grupo .row-value.muted { color: var(--muted); }
+.sub-grupo summary .row-value { padding-right: 8px; }

@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.25 · 29/11/2026 (API 1.9.16)
+
+- Relatórios › Categoria › Viagem: card **Por viagem**, com quanto cada viagem custou (histórico inteiro), quanto já foi pago, quanto falta (parcelas no Previsto) e o período. Toque para ver os lançamentos e as parcelas que faltam. Usa a data da compra mesmo na visão por pagamento. Outras categorias com subcategoria mostram "Por subcategoria".
+- API: os lançamentos trazem a subcategoria (campo opcional no formato compacto) e o Previsto traz categoria e subcategoria (coluna nova "Subcategoria" na aba Previsto).
+
 ## 1.9.24 · 29/11/2026 (API 1.9.15)
 
 - Investimentos › Atenção: os cofrinhos mostram a regra real da taxa: quanto rende, sobre até quanto, até quando (com os dias que faltam), o que vale acima do limite e quanto do saldo já passou do limite. Fica amarelo a 30 dias do fim ou quando há saldo acima do limite; depois do prazo, avisa para atualizar a taxa.

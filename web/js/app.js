@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.24';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.24';
-import { lock } from './lock.js?v=1.9.24';
+import { CONFIG } from './config.js?v=1.9.25';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.25';
+import { lock } from './lock.js?v=1.9.25';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.24';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.24';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.24';
+} from './ui.js?v=1.9.25';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.25';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.25';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -783,6 +783,28 @@ function txItem(t, { showDate = false } = {}) {
     <span class="row-value ${pos ? 'pos' : ''}">${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}</span></li>`;
 }
 
+/** Por viagem (Viagem) ou por subcategoria: total pago, o que falta no Previsto e o período. */
+function porSubCard(cat, lista) {
+  if (!lista || !lista.length) return '';
+  const viagem = /viagem/i.test(cat);
+  const periodo = (g) => {
+    const a = fmtMonthShort(g.de.slice(0, 7));
+    const b = fmtMonthShort(g.ate.slice(0, 7));
+    return a === b ? a : `${a} a ${b}`;
+  };
+  const itens = lista.map((g) => {
+    const linhas = g.itens.slice().reverse().map((t) => `<li class="row"><div><strong>${esc(t.descricao)}</strong><span class="sub">${fmtDate(t.data)} · ${esc(t.contaNome)}</span></div><span class="row-value ${t.valor > 0 ? 'pos' : ''}">${t.valor > 0 ? '−' : ''}${fmtMoney(Math.abs(t.valor))}</span></li>`).join('');
+    const pend = g.pendentes.map((p) => `<li class="row"><div><strong>${esc(p.descricao)}</strong><span class="sub">previsto · ${esc(fmtMonthShort(p.mes))} · ${esc(p.contaNome || '')}</span></div><span class="row-value muted">${fmtMoney(-p.valor)}</span></li>`).join('');
+    const sub = [`pago ${fmtMoney(g.pago)}`, g.falta ? `falta ${fmtMoney(g.falta)}` : null, periodo(g)].filter(Boolean).join(' · ');
+    return `<details class="more sub-grupo"><summary><span><strong>${esc(g.nome)}</strong><span class="sub">${sub}</span></span><span class="row-value">${fmtMoney(g.pago + g.falta)}</span></summary>
+      <ul class="list">${pend}${linhas}</ul></details>`;
+  }).join('');
+  const total = lista.reduce((s, g) => s + g.pago + g.falta, 0);
+  return card(viagem ? 'Por viagem' : 'Por subcategoria', `${itens}
+    <p class="fine">Histórico inteiro, não só o mês. "Falta" são parcelas ainda no Previsto. Só entram lançamentos marcados com ${viagem ? 'o nome da viagem' : 'subcategoria'} na planilha.</p>`,
+  `<span class="fine">${fmtMoney(total)}</span>`);
+}
+
 async function viewCategoria(cat) {
   renderTopbar({ title: cat, back: '#/relatorios/categorias', monthPicker: true });
   const d = await api.categoryDetail(cat, state.month, state.uso);
@@ -793,6 +815,7 @@ async function viewCategoria(cat) {
   mount(`
     ${card('Últimos 6 meses', vBars(trend, { highlight: state.month, href: (p) => lancHref({ mes: p.key, cat, tipo: 'Despesa' }) }) + (media ? `<p class="fine">Média dos meses anteriores: ${fmtMoney(media)}. Toque num mês para ver os lançamentos.</p>` : ''))}
     ${porUso.length ? card('Por uso', stacked(porUso, { href: (p) => lancHref({ cat, tipo: 'Despesa', uso: p.label }) })) : ''}
+    ${porSubCard(cat, d.porSub)}
     ${porConta.length ? card('Por conta ou cartão', `<ul class="list">${porConta.map(([n, v]) => `<li><a class="row row-link" href="${lancHref({ cat, tipo: 'Despesa', conta: n })}"><span>${esc(n)}</span><span class="row-value">${fmtMoney(v)}</span></a></li>`).join('')}</ul>`) : ''}
     ${card(`Lançamentos · ${fmtMonth(state.month)}`, d.lancamentos.length
       ? `<ul class="list">${d.lancamentos.map((t) => `<li class="row"><div><strong>${esc(t.descricao)}</strong><span class="sub">${fmtDate(t.data)} · ${esc(t.contaNome)} · ${esc(t.uso)}</span></div><span class="row-value">${fmtMoney(-t.valor)}</span></li>`).join('')}</ul>`
