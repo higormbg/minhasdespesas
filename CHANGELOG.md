@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.20 · 29/11/2026
+
+- Chave **Cartão pela data de: Pagamento | Compra** no topo de Início, Relatórios, Lançamentos, Previsto e Análise. Padrão: Pagamento.
+- Em Pagamento, cada compra de cartão conta no mês em que a fatura vence (pelo dia de fechamento e de vencimento cadastrados em Contas; sem fechamento, usa 8 dias antes do vencimento). A linha mostra "compra dd/mm".
+- No Previsto, as compras já feitas que vencem nos meses seguintes aparecem como "Fatura <cartão> · N compras já feitas". Elas não entram de novo na projeção do patrimônio, que já desconta a fatura de hoje.
+- Parcelas e assinaturas de cartão do Previsto também vão para o mês do vencimento.
+- A escolha fica salva no aparelho.
+
 ## API 1.9.14 · 29/11/2026
 
 - Índices do Banco Central: a busca agora é por período (dataInicial/dataFinal). O pedido de "últimos 48" era recusado com HTTP 400.

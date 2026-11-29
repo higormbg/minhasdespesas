@@ -192,6 +192,83 @@ async function load() {
   return loading;
 }
 
+// ---------- Visão das datas do cartão ----------
+// "pagamento" (padrão): compra no cartão conta no dia do vencimento da fatura, como sai do caixa.
+// "compra": conta no dia em que a compra foi feita. A escolha fica guardada no aparelho.
+const VISAO_KEY = 'md_visao_datas';
+let visao = (() => { try { return localStorage.getItem(VISAO_KEY) === 'compra' ? 'compra' : 'pagamento'; } catch { return 'pagamento'; } })();
+const derivados = new WeakMap();
+const pad2 = (n) => String(n).padStart(2, '0');
+const ultimoDiaMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/**
+ * Vencimento da fatura em que cai uma compra feita em `iso`.
+ * Compra a partir do dia de fechamento vai para a fatura seguinte. Sem dia de fechamento
+ * cadastrado, usa 8 dias antes do vencimento (o comum nos bancos).
+ */
+export function vencimentoDaCompra(iso, cartao) {
+  const V = cartao && cartao.diaVencimento;
+  if (!V) return iso;
+  const F = cartao.diaFechamento || ((V - 8 + 30) % 30 || 30);
+  let [y, m, d] = iso.split('-').map(Number);
+  if (d >= F) { m += 1; if (m > 12) { m = 1; y += 1; } }
+  if (V <= F) { m += 1; if (m > 12) { m = 1; y += 1; } }
+  return `${y}-${pad2(m)}-${pad2(Math.min(V, ultimoDiaMes(y, m)))}`;
+}
+
+/** Os mesmos dados, com as compras de cartão (e as parcelas previstas) no mês do vencimento. */
+function naVisao(d) {
+  if (visao === 'compra' || !d) return d;
+  let x = derivados.get(d);
+  if (x) return x;
+  const cartoes = Object.fromEntries((d.accounts || []).filter((a) => a.tipo === 'Cartão de crédito' && a.diaVencimento).map((a) => [a.nome, a]));
+  const tx = d.tx.map((t) => {
+    const c = cartoes[t.a];
+    if (!c) return t;
+    const dp = vencimentoDaCompra(t.d, c);
+    return dp === t.d ? t : { ...t, d: dp, dc: t.d };
+  });
+  const porMes = {};
+  (d.forecast || []).forEach((f) => f.itens.forEach((i) => {
+    const c = cartoes[i.conta];
+    let mes = f.mes;
+    let item = i;
+    if (c) {
+      const [y, m] = f.mes.split('-').map(Number);
+      const dp = vencimentoDaCompra(`${f.mes}-${pad2(Math.min(i.dia || 1, ultimoDiaMes(y, m)))}`, c);
+      mes = dp.slice(0, 7);
+      item = { ...i, dia: Number(dp.slice(8, 10)), compraEm: `${f.mes}-${pad2(i.dia || 1)}` };
+    }
+    (porMes[mes] = porMes[mes] || []).push(item);
+  }));
+  // Compras já feitas que vencem num mês futuro viram um item "fatura" no Previsto daquele mês,
+  // para o gasto de ontem no cartão aparecer onde vai ser pago.
+  const hoje = new Date();
+  const mesHoje = `${hoje.getFullYear()}-${pad2(hoje.getMonth() + 1)}`;
+  const faturas = {};
+  tx.forEach((t) => {
+    if (!t.dc || t.d.slice(0, 7) <= mesHoje) return;
+    const k = `${t.d.slice(0, 7)}|${t.a}`;
+    const f = faturas[k] || (faturas[k] = { mes: t.d.slice(0, 7), conta: t.a, dia: Number(t.d.slice(8, 10)), valor: 0, n: 0 });
+    f.valor += t.t === 'Despesa' || t.t === 'Receita' ? t.v : 0;
+    f.n += 1;
+  });
+  Object.values(faturas).forEach((f) => {
+    const valor = Math.round(f.valor * 100) / 100;
+    if (!valor) return;
+    (porMes[f.mes] = porMes[f.mes] || []).push({
+      id: `FAT:${f.mes}:${f.conta}`, descricao: `Fatura ${f.conta} · ${f.n} ${f.n === 1 ? 'compra já feita' : 'compras já feitas'}`,
+      valor, tipo: valor > 0 ? 'Receita' : 'Despesa', status: 'Previsto', dia: f.dia, conta: f.conta, fatura: true,
+    });
+  });
+  const forecast = Object.keys(porMes).sort().map((mes) => ({ mes, itens: porMes[mes] }));
+  const months = [...new Set([...(d.months || []), ...tx.map((t) => t.d.slice(0, 7))])].sort();
+  x = { ...d, tx, forecast, months };
+  derivados.set(d, x);
+  return x;
+}
+async function atual() { return naVisao(await load()); }
+
 // ---------- Cálculos locais ----------
 
 const byUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
@@ -418,20 +495,26 @@ export const api = {
     return dataset;
   },
 
-  async months() { const d = await load(); return { months: d.months, current: d.current }; },
-  async summary(month, uso) { return summary(await load(), month, uso); },
-  async categories(month, uso, tipo) { return categories(await load(), month, uso, tipo); },
-  async usoSplit(month) { return usoSplit(await load(), month); },
-  async categoryDetail(cat, month, uso) { return categoryDetail(await load(), cat, month, uso); },
+  async months() { const d = await atual(); return { months: d.months, current: d.current }; },
+  async summary(month, uso) { return summary(await atual(), month, uso); },
+  async categories(month, uso, tipo) { return categories(await atual(), month, uso, tipo); },
+  async usoSplit(month) { return usoSplit(await atual(), month); },
+  async categoryDetail(cat, month, uso) { return categoryDetail(await atual(), cat, month, uso); },
   async accounts() { return rankAccounts(await load()); },
-  async transactions(filters) { return transactions(await load(), filters); },
-  async daily(month, uso, today) { return daily(await load(), month, uso, today); },
+  async transactions(filters) { return transactions(await atual(), filters); },
+  async daily(month, uso, today) { return daily(await atual(), month, uso, today); },
   async investments() { return (await load()).investments; },
-  async forecast() { return (await load()).forecast; },
+  async forecast() { return (await atual()).forecast; },
   async reimbursements() { return (await load()).reimbursements; },
   async insights() { return (await load()).insights; },
   /** Snapshot inteiro (somente leitura), para a aba Análise. */
-  async dataset() { return load(); },
+  async dataset() { return atual(); },
+  /** 'pagamento' (vencimento da fatura) ou 'compra' (dia da compra). */
+  visao() { return visao; },
+  setVisao(v) {
+    visao = v === 'compra' ? 'compra' : 'pagamento';
+    try { localStorage.setItem(VISAO_KEY, visao); } catch { /* sem storage */ }
+  },
 
   /** Opções do formulário de lançamento: categorias por tipo e contas (dia a dia primeiro). */
   async formOptions() {
@@ -479,6 +562,7 @@ export const api = {
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
       d.tx.push(normalizaTx({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso }));
       indices.delete(d);
+      derivados.delete(d);
       emit('data');
       return { ok: true };
     }
@@ -488,6 +572,7 @@ export const api = {
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
       dataset.tx.push(normalizaTx({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso }));
       indices.delete(dataset); // o índice por mês é refeito com o lançamento novo
+      derivados.delete(dataset);
       emit('data');
     }
     this.reload().catch(() => refresh(meta.version));
