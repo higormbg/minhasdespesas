@@ -68,10 +68,19 @@ const DIA = 86400000;
 const t = (iso) => Date.parse(`${iso}T12:00:00Z`);
 const isoDe = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** Soma k meses a uma data ISO (dia limitado ao fim do mês). */
+// As simulações da aposentadoria pedem as mesmas datas milhares de vezes: guarda o resultado.
+const cacheMeses = new Map();
 function addMeses(iso, k) {
-  const [y, m, d] = iso.split('-').map(Number);
-  const ult = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
-  return isoDe(Date.UTC(y, m - 1 + k, Math.min(d, ult), 12));
+  const chave = `${iso}|${k}`;
+  let r = cacheMeses.get(chave);
+  if (r === undefined) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const ult = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
+    r = isoDe(Date.UTC(y, m - 1 + k, Math.min(d, ult), 12));
+    if (cacheMeses.size > 20000) cacheMeses.clear();
+    cacheMeses.set(chave, r);
+  }
+  return r;
 }
 /** Meses trabalhados dentro de [de, ate]: dias somados; sobra de 15 dias ou mais conta como mês. */
 function mesesNoPeriodo(vinculos, de, ate) {
@@ -305,15 +314,19 @@ export function analisar(d, today) {
     const inssEm = (dia) => soma(Object.keys(idadesInss).filter((p) => nasc[p] && inss[p] && dia >= addMeses(nasc[p], idadesInss[p] * 12)).map((p) => inss[p]));
     const lenta = addMeses(nasc.Higor, 75 * 12);
     const marcosIdade = [65, 80, horizonte];
-    // gasto(dia) devolve o gasto do mês; o patrimônio rende rm e paga o que o INSS não cobre.
-    const simula = (gasto) => {
+    // Datas, INSS e fase de cada mês calculados uma vez; a simulação vira só conta.
+    const dias = [];
+    for (let m = 0; ; m++) { const dia = addMeses(inicio, m); if (dia >= fim) break; dias.push(dia); }
+    const inssMes = dias.map(inssEm);
+    const lentaMes = dias.map((dia) => dia >= lenta);
+    const marcoEm = marcosIdade.map((i) => [i, dias.findIndex((dia) => dia >= addMeses(nasc.Higor, i * 12))]);
+    // Gasto g por mês (g * fator depois dos 75); o patrimônio rende rm e paga o que o INSS não cobre.
+    const simula = (g, fator = 1) => {
       let pat = alvo.meta;
       const marcos = {};
-      for (let m = 0; ; m++) {
-        const dia = addMeses(inicio, m);
-        if (dia >= fim) break;
-        marcosIdade.forEach((i) => { if (marcos[i] == null && dia >= addMeses(nasc.Higor, i * 12)) marcos[i] = pat; });
-        pat = pat * (1 + rm) - Math.max(0, gasto(dia) - inssEm(dia));
+      for (let m = 0; m < dias.length; m++) {
+        for (const [i, em] of marcoEm) if (em === m) marcos[i] = pat;
+        pat = pat * (1 + rm) - Math.max(0, (lentaMes[m] ? g * fator : g) - inssMes[m]);
       }
       marcos[horizonte] = pat;
       return { fim: pat, marcos };
@@ -323,13 +336,13 @@ export function analisar(d, today) {
       let hi = alvo.gasto * 4;
       for (let k = 0; k < 40; k++) {
         const g = (lo + hi) / 2;
-        if (simula((dia) => (dia >= lenta ? g * fator : g)).fim >= reservaCuidados) lo = g; else hi = g;
+        if (simula(g, fator).fim >= reservaCuidados) lo = g; else hi = g;
       }
-      return { gasto: lo, depois: lo * fator, ...simula((dia) => (dia >= lenta ? lo * fator : lo)) };
+      return { gasto: lo, depois: lo * fator, ...simula(lo, fator) };
     };
     return {
       alvo, horizonte, reservaCuidados, reservaPadrao: ap.reservaCuidados == null,
-      renda: { gasto: alvo.gasto, ...simula(() => alvo.gasto) },
+      renda: { gasto: alvo.gasto, ...simula(alvo.gasto) },
       igual: busca(1),
       fases: busca(0.8),
       idadeAngela: idadeEm(fim)['Ângela'],

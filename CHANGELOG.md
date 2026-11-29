@@ -3,6 +3,17 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.16 · 28/11/2026
+
+- Análise abre cerca de 8x mais rápido: as simulações da aposentadoria calculam as datas uma vez só e reaproveitam o resultado. Os números são exatamente os mesmos.
+- Lançamentos agrupados por mês na memória (índice): as telas não varrem mais o histórico inteiro a cada consulta, então o app continua rápido com o histórico crescendo.
+- Nova checagem automática a cada publicação (`tools/checks/verificar.mjs`):
+  - tamanho do app;
+  - tempo de cálculo com 24 mil lançamentos fictícios;
+  - procura de e-mails, IDs de planilha, segredos e tokens no repositório público;
+  - política de conteúdo (CSP) e uso de código perigoso;
+  - versão do app igual à do service worker.
+
 ## 1.9.15 · 28/11/2026
 
 - Previsto: o filtro Tudo, Despesas e Receitas agora muda o gráfico (despesas fixas ou receitas previstas) e o total de cada mês, não só os itens dentro do mês.

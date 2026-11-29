@@ -1,0 +1,23 @@
+name: Checagem de performance e segurança
+
+# Roda a cada push e pull request. Mede o tamanho do app, o tempo de cálculo com um
+# histórico fictício grande e procura dados sensíveis no repositório público.
+# Não usa segredos nem dados reais. Se falhar, o GitHub avisa por e-mail.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Performance e segurança
+        run: node tools/checks/verificar.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash -o pipefail {0}
