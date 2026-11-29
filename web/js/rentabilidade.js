@@ -95,6 +95,7 @@ export function calcularRentabilidade(inv, today) {
     produtos, comparaveis, aplicado, ganho, ganhoCdi, ganhoIpca,
     doCdi: ganhoCdi > 0 ? ganho / ganhoCdi : null,
     temIndices: indices.length > 0,
+    erro: inv?.indicesErro || null,
   };
 }
 
@@ -140,7 +141,9 @@ function grafico(a, modo) {
 
 export function rentabilidadeCard(a, { card, modo = 'mes' }) {
   if (!a.temIndices) {
-    return card('Carteira x CDI x inflação', '<p class="muted">Os índices do Banco Central ainda não chegaram. Eles vêm com a próxima atualização dos dados.</p>');
+    return card('Carteira x CDI x inflação', a.erro
+      ? `<p class="muted">Não consegui buscar o CDI e o IPCA no Banco Central agora. Tento de novo na próxima atualização dos dados.</p><p class="fine">Detalhe: ${esc(a.erro)}</p>`
+      : '<p class="muted">Os índices do Banco Central ainda não chegaram. Toque em Mais › Atualizar dados para buscar agora.</p>');
   }
   const L = a.linhas;
   const ult = L.length - 1;

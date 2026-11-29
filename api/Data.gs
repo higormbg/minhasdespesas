@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.12'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.13'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -155,7 +155,8 @@ function handleInvestments_() {
     }
   });
   var patrimonio = Object.keys(byMonth).sort().slice(-12).map(function (m) { return { mes: m, valor: byMonth[m], n: nByMonth[m] }; });
-  return { itens: itens, patrimonio: patrimonio, rentabilidade: rentabilidadeReal_(), indices: indices_() };
+  var indices = indices_();
+  return { itens: itens, patrimonio: patrimonio, rentabilidade: rentabilidadeReal_(), indices: indices, indicesErro: INDICES_ERRO_ };
 }
 
 /** Data de verdade (a planilha usa 30/12/1899 para "sem data"). */
@@ -197,6 +198,7 @@ function rentabilidadeReal_() {
  * CDI e IPCA mensais do Banco Central (SGS 4391 e 433), em fração (0,01 = 1%).
  * Guarda 12 h no cache; se o BC não responder, usa a última resposta boa.
  */
+var INDICES_ERRO_ = null;
 function indices_() {
   var cache = CacheService.getScriptCache();
   var hit = cache.get('indices:v2');
@@ -226,6 +228,7 @@ function indices_() {
     return out;
   } catch (e) {
     console.warn('Índices do BC indisponíveis: ' + e);
+    INDICES_ERRO_ = String(e && e.message || e).slice(0, 160);
     var ultimo = props.getProperty('INDICES_ULTIMO');
     return ultimo ? JSON.parse(ultimo) : [];
   }
@@ -372,7 +375,7 @@ function buildSnapshot_(fmt) {
         t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum' };
     });
   return {
-    version: dataVersion_(), geradoEm: new Date().toISOString(),
+    version: dataVersion_() + '-' + API_CODE_VERSION, geradoEm: new Date().toISOString(),
     months: m.months, current: m.current, tx: fmt === 2 ? compactTx_(tx) : tx,
     accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
@@ -408,7 +411,9 @@ function cachedJson_(key, ttlSeconds, builder) {
  * (params.since) e nada mudou, responde só { unchanged: true }: resposta mínima.
  */
 function handleSnapshot_(params) {
-  var v = dataVersion_();
+  // A versão do código entra na versão: depois de implantar, o app baixa tudo de novo
+  // (sem isso, ele seguia com os dados guardados no formato antigo até a planilha mudar).
+  var v = dataVersion_() + '-' + API_CODE_VERSION;
   if (params && params.since && String(params.since) === v) return { unchanged: true, version: v };
   var fmt = params && Number(params.fmt) === 2 ? 2 : 1;
   // A versão do código entra na chave: depois de implantar, nada do código antigo fica no cache.
