@@ -278,8 +278,10 @@ function dadosDoResumo_(ss, mes) {
   var tx = linhas_(ss, 'Lancamentos').filter(function (t) { return t['Data'] instanceof Date; });
   var doMes = tx.filter(function (t) { return mesDe_(t['Data'], tz) === mes; });
   var soma = function (xs) { return xs.reduce(function (s, t) { return s + num_(t['Valor liquido']); }, 0); };
-  var receitas = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] !== 'Venda de imóvel'; }));
-  var despesas = -soma(doMes.filter(function (t) { return t['Tipo'] === 'Despesa'; }));
+  // Reembolso não é renda: abate as despesas (mesma regra do app).
+  var reembolsos = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] === 'Reembolso'; }));
+  var receitas = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] !== 'Venda de imóvel' && t['Categoria'] !== 'Reembolso'; }));
+  var despesas = -soma(doMes.filter(function (t) { return t['Tipo'] === 'Despesa'; })) - reembolsos;
   var rendimentos = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] === 'Rendimentos'; }));
   var aporte = receitas - rendimentos - despesas;
 

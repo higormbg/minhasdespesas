@@ -3,6 +3,18 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## 1.9.17 · 29/11/2026
+
+- **Reembolso agora abate o gasto e não conta mais como renda.** Vale para quando alguém devolve a parte dele de uma compra, para reembolso da empresa e para compra cancelada. Os lançamentos da categoria Reembolso continuam na planilha como estão. No app, viram desconto nas despesas:
+  - entradas e saídas mostram os valores reais;
+  - a sobra do mês não muda;
+  - a taxa de poupança passa a ser calculada sobre a renda real.
+- **Onde aparece:**
+  - Categorias e "Para onde foi" (aba Ano) fecham com "Reembolsos recebidos" e "Gasto líquido";
+  - na lista de lançamentos, o reembolso aparece em verde com "−" e a marca "abate o gasto";
+  - na Análise, o mês típico desconta os reembolsos;
+  - o e-mail mensal usa a mesma regra.
+
 ## 1.9.16 · 28/11/2026
 
 - Análise abre cerca de 8x mais rápido: as simulações da aposentadoria calculam as datas uma vez só e reaproveitam o resultado. Os números são exatamente os mesmos.

@@ -713,3 +713,5 @@ body.has-fab .view { padding-bottom: 88px; }
 .seg-sub { margin-bottom: 4px; }
 .list-tools { display: flex; justify-content: flex-end; margin: 8px 0 0; }
 .sel-mini { width: auto; font-size: 13.5px; min-height: 34px; padding: 6px 28px 6px 10px; border-radius: 10px; }
+.abat { display: flex; justify-content: space-between; padding: 8px 0 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.abat-total { border-top: 1px solid var(--border); margin-top: 8px; color: var(--text); }
