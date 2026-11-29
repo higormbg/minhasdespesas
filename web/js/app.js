@@ -19,6 +19,9 @@ const state = {
   uso: 'Todos',
   today: CONFIG.MODE === 'demo' ? '2026-11-27' : new Date().toISOString().slice(0, 10),
   hidden: prefGet(PRIVACY_KEY) === '1',
+  lancOrdem: prefGet('md_ordem_lanc') || 'recentes',
+  catOrdem: prefGet('md_ordem_cat') || 'valor',
+  prevTipo: '',
 };
 setHidden(state.hidden);
 
@@ -279,11 +282,11 @@ const SEGS = [
 const segBar = (cur) => `<nav class="seg" aria-label="Relatórios">${SEGS.map((x) => `<a href="#/relatorios/${x.id}" class="${x.id === cur ? 'is-active' : ''}" ${x.id === cur ? 'aria-current="page"' : ''}>${x.label}</a>`).join('')}</nav>`;
 
 async function viewRelatorios(param) {
-  const [seg, sub] = String(param || '').split('/');
+  const [seg, sub, sub2] = String(param || '').split('/');
   const cur = SEGS.some((x) => x.id === seg) ? seg : 'categorias';
   if (cur === 'ano') {
     renderTopbar({ title: 'Relatórios', usoChips: true });
-    return mount(segBar(cur) + periodoHtml(await api.dataset(), sub));
+    return mount(segBar(cur) + periodoHtml(await api.dataset(), sub, sub2 === 'receitas' ? 'Receita' : 'Despesa'));
   }
   renderTopbar({ title: 'Relatórios', monthPicker: true });
   if (cur === 'balanco') return mount(segBar(cur) + await balancoHtml());
@@ -296,29 +299,56 @@ async function viewRelatorios(param) {
     const dd = await api.daily(state.month, state.uso, state.today);
     return mount(segBar(cur) + dailyCard(dd));
   }
-  const cats = await api.categories(state.month, state.uso);
-  return mount(segBar(cur) + categoriasHtml(cats));
+  const tipo = sub === 'receitas' ? 'Receita' : 'Despesa';
+  const cats = await api.categories(state.month, state.uso, tipo);
+  return mount(segBar(cur) + categoriasHtml(cats, tipo));
+}
+
+/** Despesas | Receitas (links) e o seletor de ordem das listas de categorias. */
+function tipoCatSeg(tipo, href) {
+  return `<nav class="seg seg-sub" aria-label="Despesas ou receitas">${[['Despesa', 'Despesas'], ['Receita', 'Receitas']].map(([v, l]) => `<a href="${href(v)}" class="${tipo === v ? 'is-active' : ''}" ${tipo === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+}
+function ordemCatSel(comVariacao) {
+  const ops = [['valor', 'Maior valor'], ['nome', 'Nome (A–Z)'], ...(comVariacao ? [['variacao', 'Maior alta']] : [])];
+  const cur = ops.some(([v]) => v === state.catOrdem) ? state.catOrdem : 'valor';
+  return `<select class="sel sel-mini" data-action="cat-ordem" aria-label="Ordenar categorias">${ops.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+}
+/** Ordena mantendo a cor de cada categoria (a cor segue a categoria, não a posição). */
+function ordenarCats(lista, valor, variacao) {
+  const cor = new Map([...lista].sort((a, b) => valor(b) - valor(a)).map((c, i) => [c, i < 8 ? i : 9]));
+  const ord = state.catOrdem;
+  const out = [...lista];
+  if (ord === 'nome') out.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  else if (ord === 'variacao' && variacao) out.sort((a, b) => (variacao(b) ?? -Infinity) - (variacao(a) ?? -Infinity) || valor(b) - valor(a));
+  else out.sort((a, b) => valor(b) - valor(a));
+  return out.map((c) => ({ ...c, cor: cor.get(c) }));
 }
 
 /** Categorias: rosca com as 8 maiores (+ Outras) e lista com valor, % e variação. */
-function categoriasHtml(cats) {
+function categoriasHtml(cats, tipo = 'Despesa') {
+  const rec = tipo === 'Receita';
+  const nomeTipo = rec ? 'Receitas' : 'Despesas';
+  const seg = tipoCatSeg(tipo, (v) => (v === 'Receita' ? '#/relatorios/categorias/receitas' : '#/relatorios/categorias'));
   const total = cats.reduce((s, c) => s + c.total, 0);
-  if (!total) return card('Despesas por categoria', '<p class="muted">Nenhuma despesa neste mês.</p>');
+  if (!total) return seg + card(`${nomeTipo} por categoria`, `<p class="muted">Nenhuma ${rec ? 'receita' : 'despesa'} neste mês.</p>`);
   const top = cats.slice(0, 8).map((c, i) => ({ ...c, cor: i }));
   const resto = cats.slice(8);
   const partes = resto.length ? [...top, { categoria: 'Outras', total: resto.reduce((s, c) => s + c.total, 0), cor: 8, outras: true }] : top;
+  const lista = ordenarCats(cats.map((c) => ({ ...c, nome: c.categoria })), (c) => c.total, (c) => c.variacao);
+  const href = (c) => (rec ? lancHref({ tipo: 'Receita', cat: c.categoria }) : `#/gastos/${encodeURIComponent(c.categoria)}`);
   const linha = (c) => {
-    const cor = c.cor ?? 9;
-    const delta = c.variacao == null ? '' : ` · <span class="delta ${c.variacao > 0.1 ? 'up' : c.variacao < -0.1 ? 'down' : ''}">${c.variacao > 0 ? '+' : ''}${fmtPct(c.variacao)} vs média</span>`;
-    return `<li><a class="cat-row" href="#/gastos/${encodeURIComponent(c.categoria)}"><span class="dot c${cor}"></span>
+    const alta = rec ? c.variacao < -0.1 : c.variacao > 0.1;
+    const baixa = rec ? c.variacao > 0.1 : c.variacao < -0.1;
+    const delta = c.variacao == null ? '' : ` · <span class="delta ${alta ? 'up' : baixa ? 'down' : ''}">${c.variacao > 0 ? '+' : ''}${fmtPct(c.variacao)} vs média</span>`;
+    return `<li><a class="cat-row" href="${href(c)}"><span class="dot c${c.cor}"></span>
       <span class="cat-name">${esc(c.categoria)}</span>
       <span class="cat-val"><span>${fmtMoney(c.total)}</span><em>${fmtPct(c.total / total)}${delta}</em></span>${icon('right')}</a></li>`;
   };
-  return `${card(`Despesas · ${fmtMonth(state.month)}`,
-    donut(partes.map((p) => ({ valor: p.total, cor: p.cor })), { total, label: 'Despesas' })
-    + `<ul class="cat-list">${cats.map((c, i) => linha({ ...c, cor: i < 8 ? i : 9 })).join('')}</ul>`,
-    `<a class="link" href="${lancHref({ tipo: 'Despesa' })}">Lançamentos</a>`)}
-    <p class="fine">Percentual sobre o total de despesas do mês. A variação compara com a média dos 3 meses anteriores.${state.uso !== 'Todos' ? ` Filtro: uso ${esc(state.uso)}.` : ''}</p>`;
+  return `${seg}${card(`${nomeTipo} · ${fmtMonth(state.month)}`,
+    donut(partes.map((p) => ({ valor: p.total, cor: p.cor })), { total, label: nomeTipo })
+    + `<div class="list-tools">${ordemCatSel(true)}</div><ul class="cat-list">${lista.map(linha).join('')}</ul>`,
+    `<a class="link" href="${lancHref({ tipo })}">Lançamentos</a>`)}
+    <p class="fine">Percentual sobre o total de ${nomeTipo.toLowerCase()} do mês. A variação compara com a média dos 3 meses anteriores.${rec && cats.some((c) => c.categoria === 'Venda de imóvel') ? ' Inclui a venda de imóvel, que fica fora das entradas no resto do app.' : ''}${state.uso !== 'Todos' ? ` Filtro: uso ${esc(state.uso)}.` : ''}</p>`;
 }
 
 // ---------- Liquidez: quanto dá para tirar, de onde e quando ----------
@@ -472,7 +502,11 @@ function periodoDados(d, p, uso, today) {
 
   // Categorias do período, com média por mês.
   const cats = {};
-  reais.forEach((l) => Object.entries(l.cats).forEach(([c, v]) => { cats[c] = (cats[c] || 0) + v; }));
+  const recs = {};
+  reais.forEach((l) => {
+    Object.entries(l.cats).forEach(([c, v]) => { cats[c] = (cats[c] || 0) + v; });
+    Object.entries(l.recs).forEach(([c, v]) => { recs[c] = (recs[c] || 0) + v; });
+  });
 
   // Projeção do fechamento: meses fechados como foram + o resto estimado.
   const comProj = linhas.some((l) => l.proj);
@@ -490,8 +524,12 @@ function periodoDados(d, p, uso, today) {
   if (antMeses.every((m) => temDados.has(m) && m < atual)) {
     const ts = antMeses.map((m) => totaisDoMes(d.tx.filter((t) => t.d.startsWith(m) && doUso(t))));
     const c = {};
-    ts.forEach((t) => Object.entries(t.cats).forEach(([k, v]) => { c[k] = (c[k] || 0) + v; }));
-    anterior = { n: antMeses.length, saidas: soma(ts, (t) => t.saidas), resultado: soma(ts, (t) => t.entradas - t.saidas), cats: c,
+    const r = {};
+    ts.forEach((t) => {
+      Object.entries(t.cats).forEach(([k, v]) => { c[k] = (c[k] || 0) + v; });
+      Object.entries(t.recs).forEach(([k, v]) => { r[k] = (r[k] || 0) + v; });
+    });
+    anterior = { n: antMeses.length, saidas: soma(ts, (t) => t.saidas), resultado: soma(ts, (t) => t.entradas - t.saidas), cats: c, recs: r,
       nome: tam === 6 ? `semestre anterior` : tam === 12 ? '12 meses anteriores' : 'período anterior' };
   }
 
@@ -509,7 +547,7 @@ function periodoDados(d, p, uso, today) {
   const pior = ordenados[0] || null;
   const melhor = ordenados[ordenados.length - 1] || null;
 
-  return { p, linhas, reais, n, tot, cats, fim, anterior, mediaSaidas, parcial, fracao,
+  return { p, linhas, reais, n, tot, cats, recs, fim, anterior, mediaSaidas, parcial, fracao,
     pior: pior && { ...pior, motivo: motivo(pior) }, melhor: melhor && melhor !== pior ? { ...melhor, motivo: motivo(melhor) } : null };
 }
 
@@ -544,11 +582,11 @@ function barrasResultado(linhas, { destaque = [] } = {}) {
     <line class="db-zero" x1="0" x2="${W}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}"></line>${barras}</svg>`;
 }
 
-function periodoHtml(d, sel) {
+function periodoHtml(d, sel, tipoCat = 'Despesa') {
   const opcoes = periodos(d.months, state.today);
   const p = opcoes.find((o) => o.id === sel) || opcoes[0];
   const a = periodoDados(d, p, state.uso, state.today);
-  const chips = `<div class="chips chips-periodo" role="group" aria-label="Período">${opcoes.map((o) => `<a class="chip ${o.id === p.id ? 'is-active' : ''}" href="#/relatorios/ano/${o.id}" ${o.id === p.id ? 'aria-current="page"' : ''}>${esc(o.label)}</a>`).join('')}</div>`;
+  const chips = `<div class="chips chips-periodo" role="group" aria-label="Período">${opcoes.map((o) => `<a class="chip ${o.id === p.id ? 'is-active' : ''}" href="#/relatorios/ano/${o.id}${tipoCat === 'Receita' ? '/receitas' : ''}" ${o.id === p.id ? 'aria-current="page"' : ''}>${esc(o.label)}</a>`).join('')}</div>`;
   if (!a.reais.length) return chips + card('Período', '<p class="muted">Ainda não há lançamentos neste período.</p>');
 
   const { tot, n } = a;
@@ -619,22 +657,33 @@ function periodoHtml(d, sel) {
     return `<p class="fine">Comparando com o ${esc(ant.nome)}: gastos de ${fmtMoneyShort(gMes)} por mês (${v > 0 ? '+' : ''}${fmtPct(v)}) e sobra de ${fmtMoneyShort(sMes)} por mês (antes ${fmtMoneyShort(sAnt)}).</p>`;
   })() : '';
 
-  // Para onde foi o dinheiro.
-  const lista = Object.entries(a.cats).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
-  const totalCats = lista.reduce((s, [, v]) => s + v, 0) || 1;
-  const linhaCat = ([c, v], i) => {
-    let delta = '';
-    if (ant) {
-      const mAnt = (ant.cats[c] || 0) / ant.n, mAgora = v / (n || 1);
-      if (mAnt > 0) { const x = (mAgora - mAnt) / mAnt; delta = ` · <span class="delta ${x > 0.1 ? 'up' : x < -0.1 ? 'down' : ''}">${x > 0 ? '+' : ''}${fmtPct(x)}</span>`; }
-    }
-    return `<li><div class="cat-row"><span class="dot c${i < 8 ? i : 9}"></span><span class="cat-name">${esc(c)}</span>
-      <span class="cat-val"><span>${fmtMoney(v)}</span><em>${fmtPct(v / totalCats)} · ${fmtMoneyShort(v / (n || 1))}/mês${delta}</em></span></div></li>`;
+  // Para onde foi (despesas) ou de onde veio (receitas) o dinheiro.
+  const rec = tipoCat === 'Receita';
+  const fonte = rec ? a.recs : a.cats;
+  const fonteAnt = ant ? (rec ? ant.recs : ant.cats) : null;
+  const media = (c, v) => {
+    if (!fonteAnt) return null;
+    const mAnt = (fonteAnt[c] || 0) / ant.n;
+    return mAnt > 0 ? (v / (n || 1) - mAnt) / mAnt : null;
+  };
+  const brutas = Object.entries(fonte).filter(([, v]) => v > 0).map(([nome, v]) => ({ nome, v, var: media(nome, v) }));
+  const lista = ordenarCats(brutas, (c) => c.v, ant ? (c) => c.var : null);
+  const totalCats = brutas.reduce((s, c) => s + c.v, 0) || 1;
+  const linhaCat = (c) => {
+    const x = c.var;
+    const alta = rec ? x < -0.1 : x > 0.1;
+    const baixa = rec ? x > 0.1 : x < -0.1;
+    const delta = x == null ? '' : ` · <span class="delta ${alta ? 'up' : baixa ? 'down' : ''}">${x > 0 ? '+' : ''}${fmtPct(x)}</span>`;
+    return `<li><div class="cat-row"><span class="dot c${c.cor}"></span><span class="cat-name">${esc(c.nome)}</span>
+      <span class="cat-val"><span>${fmtMoney(c.v)}</span><em>${fmtPct(c.v / totalCats)} · ${fmtMoneyShort(c.v / (n || 1))}/mês${delta}</em></span></div></li>`;
   };
   const topo = lista.slice(0, 8).map(linhaCat).join('');
-  const resto = lista.slice(8).map((x, i) => linhaCat(x, i + 8)).join('');
-  const cats = card('Para onde foi', `<ul class="cat-list">${topo}</ul>${resto ? `<details class="more"><summary>Ver as outras ${lista.length - 8}</summary><ul class="cat-list">${resto}</ul></details>` : ''}`,
-    `<span class="fine">${lista.length} categorias</span>`);
+  const resto = lista.slice(8).map(linhaCat).join('');
+  const segCat = tipoCatSeg(tipoCat, (v) => `#/relatorios/ano/${p.id}${v === 'Receita' ? '/receitas' : ''}`);
+  const cats = card(rec ? 'De onde veio' : 'Para onde foi', `${segCat}<div class="list-tools">${ordemCatSel(Boolean(ant))}</div>
+    ${lista.length ? `<ul class="cat-list">${topo}</ul>${resto ? `<details class="more"><summary>Ver as outras ${lista.length - 8}</summary><ul class="cat-list">${resto}</ul></details>` : ''}` : `<p class="muted">Nenhuma ${rec ? 'receita' : 'despesa'} no período.</p>`}
+    ${ant ? `<p class="fine">A variação compara a média por mês com o ${esc(ant.nome)}.</p>` : ''}`,
+  `<span class="fine">${lista.length} categorias</span>`);
 
   // Mês a mês com acumulado.
   let acum = 0;
@@ -700,8 +749,11 @@ async function viewCategoria(cat) {
 
 // ---------- Lançamentos (destino de todo número clicável) ----------
 
-const TIPO_LABEL = { Despesa: 'Despesas', Receita: 'Receitas' };
 let lancCtx = null; // filtros da tela aberta, para a busca não recarregar tudo
+
+const ORDENS = [['recentes', 'Mais recentes'], ['antigos', 'Mais antigos'], ['maior', 'Maior valor'], ['menor', 'Menor valor'], ['az', 'Descrição (A–Z)']];
+const TIPOS_SEG = [['', 'Tudo'], ['Despesa', 'Despesas'], ['Receita', 'Receitas']];
+const opcoes = (lista, atual, vazio) => `<option value="">${esc(vazio)}</option>${lista.map((v) => `<option value="${esc(v)}" ${v === atual ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
 
 async function viewLancamentos(param) {
   const p = new URLSearchParams(param || '');
@@ -714,15 +766,27 @@ async function viewLancamentos(param) {
 
   renderTopbar({ title: 'Lançamentos', back: 'history', monthPicker: true });
   const filtros = { tipo: p.get('tipo'), cat: p.get('cat'), conta: p.get('conta'), dia: p.get('dia') };
-  lancCtx = { ...filtros, month: state.month, uso: state.uso, q: '' };
-  const chips = Object.entries(filtros).filter(([, v]) => v).map(([k, v]) => {
-    const sem = Object.fromEntries([...p.entries()].filter(([kk]) => kk !== k));
-    const label = k === 'tipo' ? TIPO_LABEL[v] || v : k === 'dia' ? fmtDate(v) : v;
-    return `<a class="chip is-active chip-x" href="${lancHref(sem)}" aria-label="Remover filtro ${esc(label)}">${esc(label)}<span aria-hidden="true">×</span></a>`;
-  }).join('');
+  lancCtx = { ...filtros, month: state.month, uso: state.uso, q: '', ordem: state.lancOrdem };
+  const atuais = Object.fromEntries(p.entries());
+  const com = (k, v) => { const o = { ...atuais }; if (v) o[k] = v; else delete o[k]; return lancHref(o); };
+
+  // Opções dos filtros: o que existe no mês para o tipo escolhido.
+  const base = await api.transactions({ month: state.month, uso: state.uso, tipo: filtros.tipo });
+  const cats = [...new Set(base.map((t) => t.c).concat(filtros.cat || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const contas = [...new Set(base.map((t) => t.a).concat(filtros.conta || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const tipoSeg = `<nav class="seg" aria-label="Tipo">${TIPOS_SEG.map(([v, l]) => `<a href="${com('tipo', v)}" class="${(filtros.tipo || '') === v ? 'is-active' : ''}" ${(filtros.tipo || '') === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+  const dia = filtros.dia ? `<div class="chips chips-filtros"><a class="chip is-active chip-x" href="${com('dia', '')}" aria-label="Remover filtro do dia ${esc(fmtDate(filtros.dia))}">${esc(fmtDate(filtros.dia))}<span aria-hidden="true">×</span></a></div>` : '';
   mount(`
-    ${chips ? `<div class="chips chips-filtros">${chips}</div>` : ''}
-    <input class="search" type="search" data-action="busca" placeholder="Buscar descrição, categoria ou conta" aria-label="Buscar lançamentos" autocomplete="off">
+    ${tipoSeg}
+    <div class="lanc-filtros">
+      <select class="sel ${filtros.cat ? 'is-set' : ''}" data-action="lanc-sel" data-key="cat" aria-label="Categoria">${opcoes(cats, filtros.cat, 'Todas as categorias')}</select>
+      <select class="sel ${filtros.conta ? 'is-set' : ''}" data-action="lanc-sel" data-key="conta" aria-label="Conta">${opcoes(contas, filtros.conta, 'Todas as contas')}</select>
+    </div>
+    ${dia}
+    <div class="lanc-tools">
+      <input class="search" type="search" data-action="busca" placeholder="Buscar" aria-label="Buscar descrição, categoria ou conta" autocomplete="off">
+      <select class="sel sel-ordem" data-action="lanc-ordem" aria-label="Ordenar">${ORDENS.map(([v, l]) => `<option value="${v}" ${v === state.lancOrdem ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    </div>
     <div id="lanc-result">${await lancResult()}</div>`);
 }
 
@@ -734,6 +798,11 @@ async function lancResult() {
   const resumo = lancCtx.tipo === 'Receita' ? `Total <strong class="pos">${fmtMoney(rec)}</strong>`
     : lancCtx.tipo === 'Despesa' ? `Total <strong>${fmtMoney(desp)}</strong>`
       : `Receitas <strong class="pos">${fmtMoney(rec)}</strong> · Despesas <strong>${fmtMoney(desp)}</strong>`;
+  const cabeca = `<p class="lead">${tx.length} ${tx.length === 1 ? 'lançamento' : 'lançamentos'} · ${resumo}</p>`;
+  // Ordenado por valor ou nome: lista corrida, com a data em cada linha.
+  if (!['recentes', 'antigos'].includes(lancCtx.ordem || 'recentes')) {
+    return `${cabeca}${card('', `<ul class="list">${tx.map((t) => txItem(t, { showDate: true })).join('')}</ul>`)}`;
+  }
   const porDia = [];
   tx.forEach((t) => { const g = porDia[porDia.length - 1]; if (g && g.dia === t.d) g.itens.push(t); else porDia.push({ dia: t.d, itens: [t] }); });
   const grupos = porDia.map((g) => {
@@ -743,8 +812,7 @@ async function lancResult() {
     return `<li class="lanc-day"><div class="lanc-day-head"><span>${esc(fmtDay(g.dia))}</span><span>${tot}</span></div>
       <ul class="list">${g.itens.map((t) => txItem(t)).join('')}</ul></li>`;
   }).join('');
-  return `<p class="lead">${tx.length} ${tx.length === 1 ? 'lançamento' : 'lançamentos'} · ${resumo}</p>
-    ${card('', `<ul class="lanc-days">${grupos}</ul>`)}`;
+  return `${cabeca}${card('', `<ul class="lanc-days">${grupos}</ul>`)}`;
 }
 
 const pctCdi = (taxa) => { const m = /([\d.,]+)% do CDI/.exec(taxa || ''); return m ? Number(m[1].replace(',', '.')) : null; };
@@ -819,7 +887,7 @@ function investItem(i) {
     <div class="invest-tags">${tags}</div>
     <dl class="invest-grid">
       <div><dt>Aplicado</dt><dd>${fmtMoney(i.aplicado)}</dd></div>
-      <div><dt>Rendimento</dt><dd class="${i.saldo - i.aplicado < 0 ? 'neg' : 'pos'}">${fmtMoney(i.saldo - i.aplicado)}</dd></div>
+      <div><dt>Rendimento</dt><dd class="${i.saldo - i.aplicado < 0 ? 'neg' : 'pos'}">${fmtMoney(i.aplicado == null ? null : i.saldo - i.aplicado)}</dd></div>
       <div><dt>Liquidez</dt><dd>${esc(i.liquidez)} · ${esc(venc)}</dd></div>
       <div><dt>Se resgatar hoje</dt><dd>${i.liquidoHoje == null ? 'Só no vencimento' : fmtMoney(i.liquidoHoje)}</dd></div>
       ${i.equivalente ? `<div><dt>Equivale a CDB</dt><dd>${esc(i.equivalente)}</dd></div>` : ''}
@@ -881,7 +949,7 @@ function diaPrevisto(mes, item) {
 
 /** Itens do mês em ordem de dia, com data e conta (quando a planilha informa o dia). */
 function previstoItens(d) {
-  const itens = [...d.itens]
+  const itens = d.itens.filter((i) => !state.prevTipo || i.tipo === state.prevTipo || (!i.tipo && (state.prevTipo === 'Receita') === (i.valor > 0)))
     .map((i) => ({ ...i, quando: i.dia ? diaPrevisto(d.mes, i) : null }))
     .sort((a, b) => (a.quando?.dia ?? 99) - (b.quando?.dia ?? 99) || a.valor - b.valor);
   return itens.map((i) => {
@@ -910,7 +978,7 @@ function fechamentoCard(real, prev) {
       <tr><td>Receitas</td><td>${fmtNum(real.receitas)}</td><td class="in">${prev.rec ? '+' + fmtNum(prev.rec) : '—'}</td><td class="in"><strong>${fmtNum(rec)}</strong></td></tr>
       <tr><td>Despesas</td><td>${fmtNum(real.despesas)}</td><td class="out">${prev.desp ? '+' + fmtNum(prev.desp) : '—'}</td><td class="out"><strong>${fmtNum(desp)}</strong></td></tr>
     </tbody><tfoot><tr><td>Saldo</td><td class="${real.saldo >= 0 ? 'in' : 'out'}">${fmtNum(real.saldo)}</td><td></td><td class="${saldo >= 0 ? 'in' : 'out'}"><strong>${fmtNum(saldo)}</strong></td></tr></tfoot></table>
-    <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.itens.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nada'}). Gastos novos de cartão ainda não entram.</p>`);
+    <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.pendentes.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nenhuma receita'}). Gastos novos de cartão ainda não entram.</p>`);
 }
 
 function shiftMonthLocal(ym, k) {
@@ -961,13 +1029,16 @@ function saldoAcumuladoCard(data, atual, real, media, mediaRend, pat) {
 async function viewPrevisto() {
   renderTopbar({ title: 'Previsto · 12 meses' });
   const rows = await api.forecast();
-  const data = rows.map((r) => {
-    const rec = r.itens.filter((i) => i.valor > 0).reduce((s, i) => s + i.valor, 0);
-    const desp = Math.abs(r.itens.filter((i) => i.valor < 0).reduce((s, i) => s + i.valor, 0));
-    return { ...r, rec, desp, saldo: rec - desp };
+  const mesAtual = state.today.slice(0, 7);
+  // Nos totais entra só o que ainda não aconteceu: o que já veio está nos lançamentos.
+  const pendente = (i) => !i.status || i.status === 'Previsto';
+  const data = rows.filter((r) => r.mes >= mesAtual).map((r) => {
+    const conta = r.mes === mesAtual ? r.itens.filter(pendente) : r.itens;
+    const rec = conta.filter((i) => i.valor > 0).reduce((s, i) => s + i.valor, 0);
+    const desp = Math.abs(conta.filter((i) => i.valor < 0).reduce((s, i) => s + i.valor, 0));
+    return { ...r, rec, desp, saldo: rec - desp, pendentes: conta };
   });
   // O mês corrente só tem o que ainda falta (o resto já está nos lançamentos): fora do gráfico.
-  const mesAtual = state.today.slice(0, 7);
   const cheios = data.filter((d) => d.mes > mesAtual);
   const atual = data.find((d) => d.mes === mesAtual);
   const real = atual ? await api.summary(mesAtual, 'Todos') : null;
@@ -977,16 +1048,17 @@ async function viewPrevisto() {
   const comDados = passados.filter((p) => p.despesas > 0);
   const media = comDados.length ? comDados.reduce((s, p) => s + p.despesas, 0) / comDados.length : 0;
   // Rendimentos dos investimentos (média dos mesmos meses): também não estão no Previsto.
-  const rends = await Promise.all([1, 2, 3].map((k) => api.transactions({ month: shiftMonthLocal(mesAtual, -k), cat: 'Rendimentos', tipo: 'Receita' })));
-  const mediaRend = comDados.length ? rends.reduce((s, xs) => s + xs.reduce((a, t) => a + t.v, 0), 0) / 3 : 0;
+  const rends = await Promise.all(comDados.map((p) => api.transactions({ month: p.month, cat: 'Rendimentos', tipo: 'Receita' })));
+  const mediaRend = comDados.length ? rends.reduce((s, xs) => s + xs.reduce((a, t) => a + t.v, 0), 0) / comDados.length : 0;
   const [accounts, invest] = await Promise.all([api.accounts(), api.investments()]);
   const pat = patrimonioTotal(accounts, invest);
   mount(`
     ${atual ? fechamentoCard(real, atual) : ''}
     ${saldoAcumuladoCard(data, atual, real, media, mediaRend, pat)}
     ${card('Despesas fixas previstas', vBars(cheios.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: cheios.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
+    <nav class="seg seg-btn seg-sub" role="radiogroup" aria-label="Mostrar nos meses">${TIPOS_SEG.map(([v, l]) => `<button type="button" role="radio" aria-checked="${state.prevTipo === v}" class="${state.prevTipo === v ? 'is-active' : ''}" data-action="prev-tipo" data-value="${v}">${l}</button>`).join('')}</nav>
     ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
-      <ul class="list">${previstoItens(d).join('')}</ul></details>`).join('')}
+      <ul class="list">${previstoItens(d).join('') || '<li class="row muted">Nada com esse filtro neste mês.</li>'}</ul></details>`).join('')}
     <p class="fine">Contas variáveis usam a média dos últimos meses. Quando a conta real chega, o previsto do mês é trocado pelo valor real.</p>`);
 }
 
@@ -1113,6 +1185,11 @@ document.addEventListener('click', async (ev) => {
     }
     return;
   }
+  if (action === 'prev-tipo') {
+    state.prevTipo = el.dataset.value;
+    route({ keepScroll: true });
+    return;
+  }
   if (action === 'prev-modo') {
     state.prevModo = el.dataset.value;
     route({ keepScroll: true });
@@ -1209,6 +1286,30 @@ document.addEventListener('submit', async (ev) => {
   } catch (e) {
     toast(e.message || 'Não foi possível salvar.');
     if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Salvar lançamento'; }
+  }
+});
+
+// Filtros em listas (select): categoria/conta mudam a URL; ordenação fica guardada no aparelho.
+document.addEventListener('change', async (ev) => {
+  const el = ev.target;
+  const action = el.dataset && el.dataset.action;
+  if (action === 'lanc-sel') {
+    const { param } = parseRoute();
+    const p = new URLSearchParams(param || '');
+    if (el.value) p.set(el.dataset.key, el.value); else p.delete(el.dataset.key);
+    location.hash = lancHref(Object.fromEntries(p));
+  } else if (action === 'lanc-ordem') {
+    state.lancOrdem = el.value;
+    prefSet('md_ordem_lanc', el.value);
+    if (lancCtx) {
+      lancCtx.ordem = el.value;
+      const box = document.getElementById('lanc-result');
+      if (box) { box.innerHTML = await lancResult(); applyDims(box); }
+    }
+  } else if (action === 'cat-ordem') {
+    state.catOrdem = el.value;
+    prefSet('md_ordem_cat', el.value);
+    route({ keepScroll: true });
   }
 });
 
