@@ -1042,7 +1042,6 @@ async function viewPrevisto() {
   const cheios = data.filter((d) => d.mes > mesAtual);
   const atual = data.find((d) => d.mes === mesAtual);
   const real = atual ? await api.summary(mesAtual, 'Todos') : null;
-  const maxDesp = Math.max(...cheios.map((d) => d.desp));
   // Gasto médio real dos 3 últimos meses fechados (para projetar o que não é conta fixa).
   const passados = await Promise.all([1, 2, 3].map((k) => api.summary(shiftMonthLocal(mesAtual, -k), 'Todos')));
   const comDados = passados.filter((p) => p.despesas > 0);
@@ -1052,12 +1051,27 @@ async function viewPrevisto() {
   const mediaRend = comDados.length ? rends.reduce((s, xs) => s + xs.reduce((a, t) => a + t.v, 0), 0) / comDados.length : 0;
   const [accounts, invest] = await Promise.all([api.accounts(), api.investments()]);
   const pat = patrimonioTotal(accounts, invest);
+  // O filtro (Tudo / Despesas / Receitas) muda o gráfico, o total de cada mês e os itens.
+  const tipo = state.prevTipo;
+  const qtd = (d, t) => d.pendentes.filter((i) => (t === 'Receita' ? i.valor > 0 : i.valor < 0)).length;
+  const conta = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
+  const resumoMes = (d) => (tipo === 'Receita' ? conta(qtd(d, 'Receita'), 'receita prevista', 'receitas previstas')
+    : tipo === 'Despesa' ? conta(qtd(d, 'Despesa'), 'despesa prevista', 'despesas previstas')
+      : `Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}`);
+  const valorMes = (d) => (tipo === 'Receita' ? `<span class="row-value pos">${fmtMoney(d.rec)}</span>`
+    : tipo === 'Despesa' ? `<span class="row-value">${fmtMoney(d.desp)}</span>`
+      : `<span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span>`);
+  const campo = tipo === 'Receita' ? 'rec' : 'desp';
+  const maior = Math.max(...cheios.map((d) => d[campo]));
+  const grafico = card(tipo === 'Receita' ? 'Receitas previstas' : 'Despesas fixas previstas',
+    vBars(cheios.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d[campo] })), { highlight: cheios.find((d) => d[campo] === maior)?.mes })
+    + `<p class="fine">Destaque no mês de ${tipo === 'Receita' ? 'maior receita prevista' : 'maior despesa fixa'}.</p>`);
   mount(`
     ${atual ? fechamentoCard(real, atual) : ''}
     ${saldoAcumuladoCard(data, atual, real, media, mediaRend, pat)}
-    ${card('Despesas fixas previstas', vBars(cheios.map((d) => ({ key: d.mes, label: fmtMonthShort(d.mes).slice(0, 3), valor: d.desp })), { highlight: cheios.find((d) => d.desp === maxDesp)?.mes }) + '<p class="fine">Destaque no mês de maior despesa fixa.</p>')}
-    <nav class="seg seg-btn seg-sub" role="radiogroup" aria-label="Mostrar nos meses">${TIPOS_SEG.map(([v, l]) => `<button type="button" role="radio" aria-checked="${state.prevTipo === v}" class="${state.prevTipo === v ? 'is-active' : ''}" data-action="prev-tipo" data-value="${v}">${l}</button>`).join('')}</nav>
-    ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}</span></span><span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span></summary>
+    <nav class="seg seg-btn seg-sub" role="radiogroup" aria-label="Filtrar o Previsto">${TIPOS_SEG.map(([v, l]) => `<button type="button" role="radio" aria-checked="${state.prevTipo === v}" class="${state.prevTipo === v ? 'is-active' : ''}" data-action="prev-tipo" data-value="${v}">${l}</button>`).join('')}</nav>
+    ${grafico}
+    ${data.map((d) => `<details class="card month-card"><summary><span><strong>${esc(fmtMonth(d.mes))}${d.mes === mesAtual ? ' · até o fim do mês' : ''}</strong><span class="sub">${d.mes === mesAtual ? 'Só o que ainda falta entrar ou sair; o resto já está nos lançamentos. ' : ''}${resumoMes(d)}</span></span>${valorMes(d)}</summary>
       <ul class="list">${previstoItens(d).join('') || '<li class="row muted">Nada com esse filtro neste mês.</li>'}</ul></details>`).join('')}
     <p class="fine">Contas variáveis usam a média dos últimos meses. Quando a conta real chega, o previsto do mês é trocado pelo valor real.</p>`);
 }
