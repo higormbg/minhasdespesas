@@ -6,7 +6,7 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.29';
+import { CONFIG } from './config.js?v=1.9.30';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -179,7 +179,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.29'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.30'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -303,9 +303,13 @@ function sumCategories(tx, sinal = -1) {
   return out;
 }
 
+/** Receita que não é renda do mês: venda de imóvel, doação recebida ou marcada como extraordinária. */
+export const naoRenda = (t) => t.c === 'Venda de imóvel' || t.c === 'Doação recebida' || Boolean(t.x);
+
 function summary(d, month, uso) {
   const tx = txDoMes(d, month).filter(byUso(uso));
-  const receitas = tx.filter((t) => t.t === 'Receita' && t.c !== 'Venda de imóvel').reduce((s, t) => s + t.v, 0);
+  // Venda de imóvel, doações e outras receitas extraordinárias (e o que se abate delas) não são renda do mês.
+  const receitas = tx.filter((t) => t.t === 'Receita' && !naoRenda(t)).reduce((s, t) => s + t.v, 0);
   const despesas = -tx.filter((t) => t.t === 'Despesa').reduce((s, t) => s + t.v, 0);
   // Fora da rotina (extraordinários e anuais): ficam no total, mas saem das médias e das metas.
   const foraRotina = -tx.filter((t) => t.t === 'Despesa' && t.x).reduce((s, t) => s + t.v, 0);

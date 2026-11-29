@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.30 · 29/11/2026 (API 1.9.19)
+
+- Custos de uma venda de imóvel (comissão e imposto) podem abater da própria venda: lançamento com Tipo Receita, categoria Venda de imóvel e valor negativo. Assim não contam como despesa do mês.
+- Categoria nova "Doação recebida", tratada como a venda de imóvel.
+- Venda de imóvel, doação recebida e receitas marcadas como extraordinárias não contam como renda do mês (app, API e e-mail mensal).
+
 ## 1.9.29 · 29/11/2026 (API 1.9.18)
 
 Backup antes desta versão: branch `backup/1.9.28` e cópia da planilha em 03 - Backups.

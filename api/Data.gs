@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.18'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.19'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -65,7 +65,7 @@ function handleSummary_(p) {
   var tx = lancamentos_().filter(function (r) { return ym_(r['Data']) === p.month; }).filter(filterUso_(p.uso));
   var receitas = 0, despesas = 0;
   tx.forEach(function (r) {
-    if (r['Tipo'] === 'Receita' && r['Categoria'] !== 'Venda de imóvel') receitas += num_(r['Valor liquido']);
+    if (r['Tipo'] === 'Receita' && r['Categoria'] !== 'Venda de imóvel' && r['Categoria'] !== 'Doação recebida' && !foraDaRotina_(r['Fora da rotina'])) receitas += num_(r['Valor liquido']);
     if (r['Tipo'] === 'Despesa') despesas -= num_(r['Valor liquido']);
   });
   return { month: p.month, receitas: receitas, despesas: despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
