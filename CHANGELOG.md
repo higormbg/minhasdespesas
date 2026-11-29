@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.22 · 29/11/2026
+
+- Início em meses futuros: Receitas, Despesas, Saldo e Taxa de poupança mostram "com o previsto" (salários, contas fixas e parcelas do Previsto somados ao que já está lançado). Na visão por pagamento, dezembro não aparece mais só negativo antes do salário cair. O gasto do dia a dia não entra nessa conta.
+- No mês atual, Receitas e Despesas também mostram o "fim do mês", como já faziam Saldo e Taxa de poupança.
+
 ## 1.9.21 · 29/11/2026
 
 - Corrige a barra "Versão nova disponível · toque para atualizar" que, no iPhone, recarregava e continuava na versão anterior até fechar e abrir o app. O iPhone reaproveitava da memória o JavaScript antigo, que tinha o mesmo endereço. Agora cada arquivo do app tem a versão no endereço (`?v=`), e uma versão nova é sempre baixada do zero.

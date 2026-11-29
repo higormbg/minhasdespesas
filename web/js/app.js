@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.21';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.21';
-import { lock } from './lock.js?v=1.9.21';
+import { CONFIG } from './config.js?v=1.9.22';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.22';
+import { lock } from './lock.js?v=1.9.22';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.21';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.21';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.21';
+} from './ui.js?v=1.9.22';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.22';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.22';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -219,20 +219,24 @@ async function viewHome() {
     api.summary(state.month, state.uso), api.categories(state.month, state.uso),
     api.usoSplit(state.month), api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
   ]);
-  // Mês corrente com entradas/saídas ainda previstas: mostra como o mês deve fechar.
-  const prevBruto = state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? forecast.find((f) => f.mes === state.month) : null;
-  // Só o que ainda falta: itens já realizados já estão nos lançamentos.
-  const prevMes = prevBruto ? { ...prevBruto, itens: prevBruto.itens.filter((i) => !i.status || i.status === 'Previsto') } : null;
+  // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
+  // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
+  const prevBruto = state.uso === 'Todos' && state.month >= state.today.slice(0, 7) ? forecast.find((f) => f.mes === state.month) : null;
+  // Só o que ainda falta: itens já realizados já estão nos lançamentos, e o item "Fatura" de
+  // compras já feitas também (são os próprios lançamentos do mês).
+  const prevMes = prevBruto ? { ...prevBruto, itens: prevBruto.itens.filter((i) => !i.fatura && (!i.status || i.status === 'Previsto')) } : null;
   const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
   // Taxa de poupança projetada: receitas e despesas que ainda faltam no mês entram na conta.
   const recFim = sum.receitas + (prevMes ? prevMes.itens.reduce((s, i) => s + Math.max(i.valor, 0), 0) : 0);
   const despFim = sum.despesas - (prevMes ? prevMes.itens.reduce((s, i) => s + Math.min(i.valor, 0), 0) : 0);
   const taxaFim = falta && recFim > 0 ? (recFim - despFim) / recFim : null;
+  // Mês futuro: o Previsto tem contas fixas, parcelas e salários, mas não o gasto do dia a dia.
+  const rotFim = state.month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
   const kpis = `<div class="kpis">
-    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${fmtMoney(sum.receitas)}</strong></a>
-    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Despesas</span><strong>${fmtMoney(sum.despesas)}</strong></a>
-    <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo)}</strong>${falta ? `<em class="kpi-hint">fim do mês: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo + falta)}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${fmtPct(sum.poupanca)}</strong>${taxaFim !== null ? `<em class="kpi-hint">fim do mês: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${fmtPct(taxaFim)}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${fmtMoney(sum.receitas)}</strong>${falta && recFim !== sum.receitas ? `<em class="kpi-hint">${rotFim}: <b class="pos">${fmtMoney(recFim)}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Despesas</span><strong>${fmtMoney(sum.despesas)}</strong>${falta && Math.abs(despFim - sum.despesas) > 0.004 ? `<em class="kpi-hint">${rotFim}: <b>${fmtMoney(despFim)}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo)}</strong>${falta ? `<em class="kpi-hint">${rotFim}: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo + falta)}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${fmtPct(sum.poupanca)}</strong>${taxaFim !== null ? `<em class="kpi-hint">${rotFim}: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${fmtPct(taxaFim)}</b></em>` : ''}</a>
   </div>`;
   const ins = insights.slice(0, 3).map(insightItem).join('');
   const topCats = cats.slice(0, 6);
