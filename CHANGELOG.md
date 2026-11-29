@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, suba `VERSION` em `web/js/config.js` e em `web/sw.js`.
 
+## API 1.9.14 · 29/11/2026
+
+- Índices do Banco Central: a busca agora é por período (dataInicial/dataFinal). O pedido de "últimos 48" era recusado com HTTP 400.
+
 ## 1.9.19 · 29/11/2026 (API 1.9.13)
 
 - A versão dos dados agora inclui a versão da API. Depois de publicar uma mudança na API, o app baixa tudo de novo sozinho; antes, seguia com os dados guardados no formato antigo até a planilha mudar. Era por isso que o card "Carteira x CDI x inflação" aparecia sem índices.
