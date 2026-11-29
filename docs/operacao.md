@@ -42,6 +42,8 @@
 - Trocar `SESSION_SECRET` uma vez por ano.
 - Celular perdido: trocar `SESSION_SECRET` (ou incrementar `SESSION_VERSION`) e encerrar sessões do Google na conta afetada.
 - Nunca subir arquivos de banco para o GitHub. O `.gitignore` bloqueia os formatos comuns.
+- A cada push roda a **Checagem de performance e segurança** (aba Actions do GitHub). Ela mede o tamanho do app e o tempo de cálculo com 24 mil lançamentos fictícios. Também confere a CSP e procura e-mails, IDs de planilha, segredos e tokens no repositório. Se falhar, o GitHub manda e-mail; para rodar no computador, use `node tools/checks/verificar.mjs`.
+- A conta do GitHub guarda a credencial que publica no Apps Script: mantenha a verificação em duas etapas ligada no GitHub e no Google.
 
 ## Atualizar a API (Apps Script)
 

@@ -1,0 +1,101 @@
+// Checagem automática de performance e segurança, rodada a cada push (.github/workflows/checks.yml).
+// Não usa dados reais: gera um histórico fictício grande para medir o app no pior caso.
+// Uso local: node tools/checks/verificar.mjs
+import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
+import { performance } from 'node:perf_hooks';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const falhas = [];
+const avisos = [];
+const linha = (ok, txt) => console.log(`${ok ? '✓' : '✗'} ${txt}`);
+
+// ---------- 1. Tamanho do app (o que o celular baixa) ----------
+const ORCAMENTO_ARQUIVO_KB = 45; // gzip, por arquivo JS/CSS
+const ORCAMENTO_TOTAL_KB = 120; // gzip, app inteiro (sem ícones)
+const arquivos = execSync('git ls-files web', { cwd: raiz }).toString().trim().split('\n')
+  .filter((f) => /\.(js|css|html|webmanifest)$/.test(f) && !f.endsWith('mock-data.js'));
+let total = 0;
+arquivos.forEach((f) => {
+  const kb = gzipSync(readFileSync(path.join(raiz, f)), { level: 9 }).length / 1024;
+  total += kb;
+  if (kb > ORCAMENTO_ARQUIVO_KB) falhas.push(`${f}: ${kb.toFixed(1)} KB gzip (limite ${ORCAMENTO_ARQUIVO_KB})`);
+});
+linha(total <= ORCAMENTO_TOTAL_KB, `App: ${total.toFixed(1)} KB gzip (limite ${ORCAMENTO_TOTAL_KB})`);
+if (total > ORCAMENTO_TOTAL_KB) falhas.push(`App com ${total.toFixed(1)} KB gzip`);
+
+// ---------- 2. Tempo de cálculo com histórico grande ----------
+// 5 anos com 400 lançamentos por mês (24 mil), bem acima do uso de hoje.
+const { analisar } = await import(pathToFileURL(path.join(raiz, 'web/js/analise.js')).href);
+const cats = ['Mercado', 'Casa', 'Transporte', 'Saúde', 'Viagem', 'Pets', 'Compras', 'Bares e restaurantes', 'Salário', 'Rendimentos'];
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const meses = [];
+for (let k = 59; k >= 0; k--) { const dt = new Date(Date.UTC(2026, 10 - k, 1)); meses.push(dt.toISOString().slice(0, 7)); }
+const tx = [];
+meses.forEach((m) => {
+  for (let i = 0; i < 400; i++) {
+    const rec = rnd() < 0.08;
+    tx.push({ d: `${m}-${String(1 + Math.floor(rnd() * 28)).padStart(2, '0')}`, s: `Item ${i}`, v: rec ? 3000 * rnd() : -500 * rnd(),
+      t: rec ? 'Receita' : 'Despesa', c: rec ? cats[8 + Math.floor(rnd() * 2)] : cats[Math.floor(rnd() * 8)], a: `Conta ${i % 15}`, u: ['Comum', 'Higor', 'Ângela'][i % 3] });
+  }
+});
+const dados = {
+  months: meses, current: meses[meses.length - 1], tx,
+  accounts: [{ nome: 'Conta 0', tipo: 'Conta corrente', titular: 'Higor', saldo: 10000 }],
+  investments: { itens: [{ saldo: 500000, liquidez: 'Diária' }], patrimonio: [] },
+  forecast: [], categorias: [], insights: [], reimbursements: [],
+  perfil: { nascimento: { Higor: '1993-02-02', 'Ângela': '1984-09-01' }, inss: { Higor: 5500, 'Ângela': 4500 }, aposentadoria: { idadeAlvo: 50 }, admissao: {}, bens: {} },
+};
+const LIMITE_ANALISE_MS = 250; // primeira vez, num servidor do GitHub (celular é ~3 a 4x mais lento)
+const t0 = performance.now();
+analisar(dados, '2026-11-28');
+const ms = performance.now() - t0;
+linha(ms <= LIMITE_ANALISE_MS, `Análise com ${tx.length} lançamentos: ${ms.toFixed(0)} ms (limite ${LIMITE_ANALISE_MS})`);
+if (ms > LIMITE_ANALISE_MS) falhas.push(`Análise lenta: ${ms.toFixed(0)} ms`);
+
+// ---------- 3. Segurança: nada sensível no repositório público ----------
+const rastreados = execSync('git ls-files', { cwd: raiz }).toString().trim().split('\n').filter((f) => !/\.(png|ico|jpg|jpeg|gif|webp|pdf)$/i.test(f));
+const proibidos = [
+  [/\.env$|\.clasprc|credentials\.json|client_secret/i, 'arquivo de credenciais', true],
+];
+const conteudo = [
+  [/\b1[A-Za-z0-9_-]{43}\b/, 'ID de planilha do Google'],
+  [/[A-Za-z0-9._%+-]+@(?!anthropic\.com|exemplo\.com|example\.com)[A-Za-z0-9.-]+\.[a-z]{2,}/, 'endereço de e-mail'],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'chave privada'],
+  [/(SESSION_SECRET|CLIENT_SECRET|api[_-]?key)\s*[:=]\s*['"][A-Za-z0-9_\-]{16,}/i, 'segredo no código'],
+  [/ghp_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z_\-]{35}|ya29\.[0-9A-Za-z_\-]+|1\/\/0[0-9A-Za-z_\-]{30,}/, 'token de acesso'],
+];
+let achados = 0;
+rastreados.forEach((f) => {
+  proibidos.forEach(([re, nome]) => { if (re.test(f)) { falhas.push(`${f}: ${nome} no repositório`); achados++; } });
+  if (f.startsWith('tools/checks/')) return; // este arquivo contém os próprios padrões
+  const txt = readFileSync(path.join(raiz, f), 'utf8');
+  conteudo.forEach(([re, nome]) => { const m = txt.match(re); if (m) { falhas.push(`${f}: ${nome} (${m[0].slice(0, 12)}…)`); achados++; } });
+});
+linha(!achados, `Repositório público: ${achados ? `${achados} achado(s)` : 'sem e-mails, IDs, segredos ou tokens'}`);
+
+// ---------- 4. Segurança do app no navegador ----------
+const html = readFileSync(path.join(raiz, 'web/index.html'), 'utf8');
+const csp = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+const cspOk = csp && !/unsafe-inline|unsafe-eval/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp);
+linha(Boolean(cspOk), `Política de conteúdo (CSP): ${cspOk ? "sem 'unsafe-inline'/'unsafe-eval'" : 'ausente ou fraca'}`);
+if (!cspOk) falhas.push('CSP ausente ou com unsafe-inline/unsafe-eval');
+const js = ['app.js', 'ui.js', 'analise.js', 'api.js', 'lock.js'].map((f) => readFileSync(path.join(raiz, 'web/js', f), 'utf8')).join('\n');
+const perigosos = js.match(/\beval\s*\(|new Function\s*\(|document\.write\s*\(|insertAdjacentHTML\s*\(/g);
+linha(!perigosos, `Código do app: ${perigosos ? perigosos.join(', ') : 'sem eval, new Function ou document.write'}`);
+if (perigosos) falhas.push(`Uso perigoso no app: ${perigosos.join(', ')}`);
+const versoes = [readFileSync(path.join(raiz, 'web/js/config.js'), 'utf8').match(/VERSION: '([^']+)'/)?.[1], readFileSync(path.join(raiz, 'web/sw.js'), 'utf8').match(/md-([\d.]+)/)?.[1]];
+linha(versoes[0] === versoes[1], `Versão igual no app e no service worker: ${versoes.join(' / ')}`);
+if (versoes[0] !== versoes[1]) falhas.push(`Versões diferentes: config.js ${versoes[0]}, sw.js ${versoes[1]}`);
+
+avisos.forEach((a) => console.log(`! ${a}`));
+if (falhas.length) {
+  console.log(`\n${falhas.length} problema(s):`);
+  falhas.forEach((f) => console.log(`  - ${f}`));
+  process.exit(1);
+}
+console.log('\nTudo dentro do esperado.');

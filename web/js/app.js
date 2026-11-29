@@ -1,7 +1,7 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
 import { CONFIG } from './config.js';
-import { api, shiftMonth } from './api.js';
+import { api, shiftMonth, txDoMes } from './api.js';
 import { lock } from './lock.js';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
@@ -462,12 +462,11 @@ function periodoDados(d, p, uso, today) {
   const atual = today.slice(0, 7);
   const doUso = (t) => !uso || uso === 'Todos' || t.u === uso;
   const temDados = new Set(d.months);
-  const porMes = {};
-  d.tx.forEach((t) => { const m = t.d.slice(0, 7); if (m >= p.de && m <= p.ate && doUso(t)) (porMes[m] = porMes[m] || []).push(t); });
+  const doMes = (m) => txDoMes(d, m).filter(doUso);
 
   // Base para estimar gastos que o Previsto não cobre (mercado, cartão): média dos 6 últimos meses fechados.
   const fechados = d.months.filter((m) => m < atual).slice(-6);
-  const mediaSaidas = fechados.length ? fechados.reduce((s, m) => s + totaisDoMes(d.tx.filter((t) => t.d.startsWith(m) && doUso(t))).saidas, 0) / fechados.length : 0;
+  const mediaSaidas = fechados.length ? fechados.reduce((s, m) => s + totaisDoMes(doMes(m)).saidas, 0) / fechados.length : 0;
   const prev = Object.fromEntries((d.forecast || []).map((f) => [f.mes, f.itens.filter((i) => !i.status || i.status === 'Previsto')]));
   const projeta = !uso || uso === 'Todos';
 
@@ -476,7 +475,7 @@ function periodoDados(d, p, uso, today) {
     const estado = m < atual ? 'fechado' : m === atual ? 'parcial' : 'futuro';
     if (estado !== 'futuro' && !temDados.has(m)) continue;
     if (estado === 'futuro' && !projeta) continue;
-    const r = totaisDoMes(porMes[m] || []);
+    const r = totaisDoMes(doMes(m));
     const l = { mes: m, estado, ...r, resultado: r.entradas - r.saidas };
     if (projeta && estado !== 'fechado') {
       const itens = prev[m] || [];
@@ -522,7 +521,7 @@ function periodoDados(d, p, uso, today) {
   let anterior = null;
   const antMeses = []; for (let m = antDe; m <= antAte; m = shiftMonth(m, 1)) antMeses.push(m);
   if (antMeses.every((m) => temDados.has(m) && m < atual)) {
-    const ts = antMeses.map((m) => totaisDoMes(d.tx.filter((t) => t.d.startsWith(m) && doUso(t))));
+    const ts = antMeses.map((m) => totaisDoMes(doMes(m)));
     const c = {};
     const r = {};
     ts.forEach((t) => {

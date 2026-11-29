@@ -186,6 +186,19 @@ async function load() {
 const byUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const inMonth = (m) => (t) => t.d.startsWith(m);
 
+// Índice dos lançamentos por mês (AAAA-MM), feito uma vez por carga de dados.
+// As telas pedem um mês por vez; sem o índice, cada pedido varreria o histórico inteiro.
+const indices = new WeakMap();
+export function txDoMes(d, m) {
+  let i = indices.get(d);
+  if (!i) {
+    i = new Map();
+    d.tx.forEach((t) => { const k = t.d.slice(0, 7); let l = i.get(k); if (!l) i.set(k, (l = [])); l.push(t); });
+    indices.set(d, i);
+  }
+  return i.get(m) || [];
+}
+
 export function shiftMonth(ym, k) {
   let [y, m] = ym.split('-').map(Number);
   m += k;
@@ -194,14 +207,14 @@ export function shiftMonth(ym, k) {
   return `${y}-${String(m).padStart(2, '0')}`;
 }
 
-function sumCategories(tx, month, sinal = -1) {
+function sumCategories(tx, sinal = -1) {
   const out = {};
-  tx.filter(inMonth(month)).forEach((t) => { out[t.c] = (out[t.c] || 0) + sinal * t.v; });
+  tx.forEach((t) => { out[t.c] = (out[t.c] || 0) + sinal * t.v; });
   return out;
 }
 
 function summary(d, month, uso) {
-  const tx = d.tx.filter(inMonth(month)).filter(byUso(uso));
+  const tx = txDoMes(d, month).filter(byUso(uso));
   const receitas = tx.filter((t) => t.t === 'Receita' && t.c !== 'Venda de imóvel').reduce((s, t) => s + t.v, 0);
   const despesas = -tx.filter((t) => t.t === 'Despesa').reduce((s, t) => s + t.v, 0);
   return { month, receitas, despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
@@ -210,9 +223,9 @@ function summary(d, month, uso) {
 /** Total por categoria no mês (despesas ou receitas), com a média dos 3 meses anteriores. */
 function categories(d, month, uso, tipo = 'Despesa') {
   const sinal = tipo === 'Receita' ? 1 : -1;
-  const desp = d.tx.filter((t) => t.t === tipo).filter(byUso(uso));
-  const cur = sumCategories(desp, month, sinal);
-  const prev = [1, 2, 3].map((k) => sumCategories(desp, shiftMonth(month, -k), sinal));
+  const doMes = (m) => txDoMes(d, m).filter((t) => t.t === tipo && byUso(uso)(t));
+  const cur = sumCategories(doMes(month), sinal);
+  const prev = [1, 2, 3].map((k) => sumCategories(doMes(shiftMonth(month, -k)), sinal));
   return Object.entries(cur)
     .map(([categoria, total]) => {
       const media = prev.reduce((s, p) => s + (p[categoria] || 0), 0) / prev.length || null;
@@ -258,7 +271,7 @@ const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 /** Filtros: month, uso, tipo, cat, conta, dia, q (texto). Retorna do mais recente para o mais antigo. */
 function transactions(d, f = {}) {
   const q = norm(f.q);
-  return d.tx
+  return (f.month ? txDoMes(d, f.month) : d.tx)
     .filter((t) => (!f.month || t.d.startsWith(f.month))
       && (!f.dia || t.d === f.dia)
       && (!f.tipo || t.t === f.tipo)
@@ -287,7 +300,7 @@ function daily(d, month, uso, today) {
     const dia = `${month}-${String(i + 1).padStart(2, '0')}`;
     return { dia, total: 0, itens: [] };
   });
-  d.tx.filter((t) => t.t === 'Despesa' && t.d.startsWith(month)).filter(byUso(uso)).forEach((t) => {
+  txDoMes(d, month).filter((t) => t.t === 'Despesa').filter(byUso(uso)).forEach((t) => {
     const day = days[Number(t.d.slice(8, 10)) - 1];
     if (day) { day.total -= t.v; day.itens.push(t); }
   });
@@ -303,7 +316,7 @@ function daily(d, month, uso, today) {
 
 function usoSplit(d, month) {
   const out = { Comum: 0, Higor: 0, 'Ângela': 0 };
-  d.tx.filter((t) => t.t === 'Despesa').filter(inMonth(month)).forEach((t) => { out[t.u] = (out[t.u] || 0) - t.v; });
+  txDoMes(d, month).filter((t) => t.t === 'Despesa').forEach((t) => { out[t.u] = (out[t.u] || 0) - t.v; });
   return out;
 }
 
@@ -454,6 +467,7 @@ export const api = {
       const d = await load();
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
       d.tx.push({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso });
+      indices.delete(d);
       emit('data');
       return { ok: true };
     }
@@ -462,6 +476,7 @@ export const api = {
     if (dataset && Array.isArray(dataset.tx)) {
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
       dataset.tx.push({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso });
+      indices.delete(dataset); // o índice por mês é refeito com o lançamento novo
       emit('data');
     }
     this.reload().catch(() => refresh(meta.version));
