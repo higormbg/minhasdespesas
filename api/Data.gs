@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.14'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.15'; // subir a cada mudança na API
 
 function sheet_(name) {
   var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
@@ -143,6 +143,9 @@ function handleInvestments_() {
       plataforma: str_(r['Plataforma']),
       indexador: str_(r['Indexador']), taxaNum: numOrNull_(r['Taxa']),
       dataAplicacao: dataValida_(r['Data aplicacao']), dataSaldo: dataValida_(r['Data do saldo']),
+      // Regras de taxa promocional ou por faixa (cofrinhos): até quando vale, sobre quanto e o que vale fora.
+      taxaAte: dataValida_(r['Taxa vale ate']), taxaLimite: numOrNull_(r['Limite da taxa']),
+      taxaFora: str_(r['Taxa fora da regra']), taxaRegra: str_(r['Regra da taxa']),
     };
   });
   // Por mês: total e quantos investimentos têm saldo naquele mês (o app marca meses incompletos).

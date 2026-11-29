@@ -5,7 +5,7 @@
 
 import {
   esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtMonthShort, icon, vBars, stacked, badge,
-} from './ui.js?v=1.9.23';
+} from './ui.js?v=1.9.24';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 

@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.23';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.23';
-import { lock } from './lock.js?v=1.9.23';
+import { CONFIG } from './config.js?v=1.9.24';
+import { api, shiftMonth, txDoMes } from './api.js?v=1.9.24';
+import { lock } from './lock.js?v=1.9.24';
 import {
   esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.23';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.23';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.23';
+} from './ui.js?v=1.9.24';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.24';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.24';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -879,7 +879,30 @@ function investAlerts(itens) {
   itens.forEach((i) => {
     if (/compensa/.test(i.veredito)) out.push({ i, cls: 'warn', txt: `Resgatar e reaplicar compensa${i.diferenca != null ? ` · ${fmtMoney(Math.abs(i.diferenca))} a mais em 1 ano` : ''}` });
     const p = pctCdi(i.taxa);
-    if (p != null && p >= 125 && i.liquidez === 'Diária') out.push({ i, cls: 'muted', txt: `${String(p).replace('.', ',')}% do CDI com resgate diário: costuma ser taxa promocional. Confira até quando vale.` });
+    if (i.taxaAte || i.taxaLimite) {
+      // Regra conhecida (planilha: Taxa vale ate / Limite da taxa / Taxa fora da regra / Regra da taxa).
+      const pct = p != null ? `${String(p).replace('.', ',')}% do CDI` : i.taxa;
+      const mil = (v) => (v % 1000 === 0 ? `R$ ${v / 1000} mil` : fmtMoney(v));
+      const fora = i.taxaFora ? i.taxaFora.charAt(0).toLowerCase() + i.taxaFora.slice(1) : '';
+      const dias = i.taxaAte ? daysBetween(state.today, i.taxaAte) : null;
+      const partes = [];
+      let cls = 'muted';
+      if (dias != null && dias < 0) {
+        partes.push(`A taxa de ${pct} acabou em ${fmtDate(i.taxaAte)}${fora ? `; agora deve render ${fora}` : ''}. Confira e atualize a taxa.`);
+        cls = 'warn';
+      } else {
+        const quando = dias == null ? '' : `, até ${fmtDate(i.taxaAte)} (${dias === 0 ? 'último dia' : `faltam ${dias} ${dias === 1 ? 'dia' : 'dias'}`})`;
+        partes.push(`${pct}${i.taxaLimite ? ` sobre até ${mil(i.taxaLimite)}` : ''}${quando}.`);
+        if (fora) partes.push(`${i.taxaLimite ? 'Acima do limite' : 'Depois do prazo'}: ${fora}.`);
+        if (dias != null && dias <= 30) cls = 'warn';
+      }
+      if (i.taxaLimite && (i.saldo || 0) > i.taxaLimite + 0.004) {
+        partes.push(`${fmtMoney(i.saldo - i.taxaLimite)} estão acima do limite.`);
+        cls = 'warn';
+      }
+      if (/Mercado Livre/i.test(i.taxaRegra || '') && /perde/i.test(i.taxaRegra || '')) partes.push('O rendimento só vale para compras no Mercado Livre: se sacar para outro uso, perde o que rendeu.');
+      out.push({ i, cls, txt: partes.join(' ') });
+    } else if (p != null && p >= 125 && i.liquidez === 'Diária') out.push({ i, cls: 'muted', txt: `${String(p).replace('.', ',')}% do CDI com resgate diário: costuma ser taxa promocional. Confira até quando vale.` });
     if (i.alertaFgc) out.push({ i, cls: 'bad', txt: i.alertaFgc });
   });
   return out;
