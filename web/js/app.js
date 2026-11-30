@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.30';
-import { api, shiftMonth, txDoMes } from './api.js?v=1.9.30';
-import { lock } from './lock.js?v=1.9.30';
+import { CONFIG } from './config.js?v=1.9.31';
+import { api, txDoMes } from './api.js?v=1.9.31';
+import { lock } from './lock.js?v=1.9.31';
 import {
-  esc, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
+  esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.30';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.30';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.30';
+} from './ui.js?v=1.9.31';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.31';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.31';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -383,18 +383,6 @@ function aporteCard(a, month, prevMes) {
     <p class="fine">Sobra = salários e outras receitas (sem rendimentos dos investimentos) menos as despesas do mês. Meta em Parametros › Meta de aporte mensal.</p>`);
 }
 
-/** Contas do dia a dia no topo; as de pouco movimento ficam recolhidas embaixo. */
-function accountGroups(accounts, { compact = false } = {}) {
-  const item = (a) => accountItem(a, { compact });
-  let dia = accounts.filter((a) => a.diaADia);
-  let outras = accounts.filter((a) => !a.diaADia);
-  if (!dia.length) { dia = outras; outras = []; }
-  const resto = outras.length
-    ? `<details class="more"><summary><span>Pouco movimento · ${outras.length}</span></summary><ul class="list">${outras.map(item).join('')}</ul></details>`
-    : '';
-  return `<ul class="list">${dia.map(item).join('')}</ul>${resto}`;
-}
-
 function insightItem(i) {
   const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão' }[i.tipo] || 'Insight';
   return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${esc(maskText(i.texto))}</p></div></li>`;
@@ -600,7 +588,6 @@ async function balancoHtml() {
 
 // ---------- Ano e semestre: o período inteiro, um mês compensando o outro ----------
 
-const diasNoMes = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
 
 /** Opções de período: cada ano com dados, seus semestres (quando diferem do ano) e os últimos 12 meses. */
 function periodos(months, today) {
@@ -1236,12 +1223,6 @@ function fechamentoCard(real, prev) {
     <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.pendentes.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nenhuma receita'}). ${api.visao() === 'compra' ? 'Compras no cartão contam no dia da compra.' : 'Compras no cartão contam no mês em que a fatura vence; as já feitas aparecem como "Fatura" nos meses seguintes.'}</p>`);
 }
 
-function shiftMonthLocal(ym, k) {
-  let [y, m] = ym.split('-').map(Number);
-  m += k; y += Math.floor((m - 1) / 12); m = (((m - 1) % 12) + 12) % 12 + 1;
-  return `${y}-${String(m).padStart(2, '0')}`;
-}
-
 /** Saldo de cada mês e acumulado, a partir do fechamento previsto do mês atual. */
 function saldoAcumuladoCard(data, atual, real, media, mediaRend, pat) {
   const modo = state.prevModo || (media ? 'media' : 'previsto');
@@ -1302,7 +1283,7 @@ async function viewPrevisto() {
   const atual = data.find((d) => d.mes === mesAtual);
   const real = atual ? await api.summary(mesAtual, 'Todos') : null;
   // Gasto médio real dos 3 últimos meses fechados (para projetar o que não é conta fixa).
-  const passados = await Promise.all([1, 2, 3].map((k) => api.summary(shiftMonthLocal(mesAtual, -k), 'Todos')));
+  const passados = await Promise.all([1, 2, 3].map((k) => api.summary(shiftMonth(mesAtual, -k), 'Todos')));
   const comDados = passados.filter((p) => p.despesas > 0);
   // Sem extraordinários e anuais: esses já estão no Previsto ou não se repetem.
   const media = comDados.length ? comDados.reduce((s, p) => s + p.despesasRotina, 0) / comDados.length : 0;
@@ -1336,10 +1317,14 @@ async function viewPrevisto() {
     <p class="fine">Contas variáveis usam a média dos últimos meses. Quando a conta real chega, o previsto do mês é trocado pelo valor real.</p>`);
 }
 
+// A análise roda simulações; com os mesmos dados e o mesmo dia, reaproveita o resultado.
+const analiseCache = new WeakMap();
 async function viewAnalise() {
   renderTopbar({ title: 'Saúde financeira', visao: true });
   const d = await api.dataset();
-  mount(analiseHtml(analisar(d, state.today)));
+  let c = analiseCache.get(d);
+  if (!c || c.today !== state.today) analiseCache.set(d, (c = { today: state.today, a: analisar(d, state.today) }));
+  mount(analiseHtml(c.a));
 }
 
 async function viewMais(section) {
