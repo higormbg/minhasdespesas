@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## API · Open Finance (piloto) · 30/11/2026
+
+- **Importação só leitura pelo Meu Pluggy:** função `importarOpenFinance` na API, rodando só por gatilho diário (não é ação do app nem da web). Grava as transações na aba Importados (área de espera) com o mínimo: data, descrição, valor, parcela e a conta do app; sem CPF, agência ou número de conta. A rotina do Claude categoriza, confere duplicidade e lança. Credenciais só nas Propriedades do script. Inerte até ser configurada.
+
 ## 1.10.2 · 30/11/2026
 
 - **Modo privado anonimiza as descrições:** com o olho fechado, lançamentos, contas a pagar, Previsto e maiores gastos mostram só a categoria (ex.: "Presentes e doações"), sem nome de pessoa, loja ou motivo. Reembolsos viram "Reembolso · Pessoa", o texto dos insights some e as sugestões do Novo lançamento ficam desligadas. Faturas continuam com o nome do banco.

@@ -1,0 +1,195 @@
+/**
+ * Open Finance, só leitura, pelo Meu Pluggy (gratuito para uso pessoal, até 5 conexões por titular).
+ *
+ * Roda SÓ por gatilho de tempo, na conta do dono da planilha. Não é ação da API web: nenhuma
+ * chamada do app ou da internet alcança estas funções, e o app nunca fala com a Pluggy.
+ *
+ * O que faz: busca as transações das contas autorizadas no Meu Pluggy e grava na aba Importados
+ * (área de espera). Não mexe em Lancamentos: a tarefa agendada do Claude categoriza, confere
+ * duplicidade com o que já existe e lança. Guarda só o necessário (data, descrição, valor,
+ * parcela e a conta do app); nada de CPF, agência, número de conta ou nome do titular.
+ *
+ * Propriedades do script (Configurações do projeto › Propriedades do script). NUNCA no GitHub:
+ *   PLUGGY_PESSOAS              quem tem Meu Pluggy, separado por vírgula: HIGOR ou HIGOR,ANGELA
+ *   PLUGGY_<PESSOA>_CLIENT_ID   Client ID da aplicação no dashboard.pluggy.ai
+ *   PLUGGY_<PESSOA>_SECRET      Client Secret (aparece uma vez só no dashboard)
+ *   PLUGGY_<PESSOA>_ITEMS       itemId de cada banco (página Demo › Itens conectados), por vírgula
+ *   PLUGGY_DESDE                (opcional) primeira data a buscar, AAAA-MM-DD; depois relê só os
+ *                               últimos dias
+ *
+ * Ligar: preencha as propriedades, rode testarOpenFinance (lista as contas, sem números) e
+ * depois instalarOpenFinance (cria o gatilho diário). Sem as propriedades, não faz nada.
+ */
+
+var PLUGGY_API = 'https://api.pluggy.ai';
+var ABA_IMPORTADOS = 'Importados';
+var IMP_CABECALHO = ['ID', 'Data', 'Descricao', 'Valor', 'Conta', 'Situacao banco', 'Parcela', 'Data compra',
+  'Importado em', 'Situacao', 'Linha', 'Observacao'];
+var IMP_RELER_DIAS = 10; // compras pendentes no cartão viram definitivas alguns dias depois
+
+function pluggyConfig_() {
+  var p = PropertiesService.getScriptProperties();
+  var pessoas = String(p.getProperty('PLUGGY_PESSOAS') || '').split(',').map(function (s) { return s.trim().toUpperCase(); }).filter(String);
+  return pessoas.map(function (pessoa) {
+    return {
+      pessoa: pessoa,
+      clientId: String(p.getProperty('PLUGGY_' + pessoa + '_CLIENT_ID') || '').trim(),
+      secret: String(p.getProperty('PLUGGY_' + pessoa + '_SECRET') || '').trim(),
+      items: String(p.getProperty('PLUGGY_' + pessoa + '_ITEMS') || '').split(',').map(function (s) { return s.trim(); }).filter(String),
+    };
+  }).filter(function (c) { return c.clientId && c.secret && c.items.length; });
+}
+
+/** Chave de acesso temporária (2 h). O secret só sai daqui para a Pluggy, por HTTPS. */
+function pluggyChave_(c) {
+  var res = UrlFetchApp.fetch(PLUGGY_API + '/auth', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ clientId: c.clientId, clientSecret: c.secret }),
+  });
+  if (res.getResponseCode() !== 200) throw new Error('Pluggy recusou as credenciais de ' + c.pessoa + ' (HTTP ' + res.getResponseCode() + ')');
+  return JSON.parse(res.getContentText()).apiKey;
+}
+
+function pluggyGet_(caminho, chave) {
+  var res = UrlFetchApp.fetch(PLUGGY_API + caminho, { headers: { 'X-API-KEY': chave }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Pluggy ' + caminho.split('?')[0] + ': HTTP ' + res.getResponseCode());
+  return JSON.parse(res.getContentText());
+}
+
+/** Todas as páginas de transações de uma conta no período. */
+function pluggyTransacoes_(contaId, de, ate, chave) {
+  var out = [], pagina = 1, total = 1;
+  while (pagina <= total && pagina <= 50) {
+    var r = pluggyGet_('/transactions?accountId=' + encodeURIComponent(contaId) + '&from=' + de + '&to=' + ate + '&pageSize=500&page=' + pagina, chave);
+    out = out.concat(r.results || []);
+    total = r.totalPages || 1;
+    pagina += 1;
+  }
+  return out;
+}
+
+function abaImportados_() {
+  var sh = ss_().getSheetByName(ABA_IMPORTADOS);
+  if (!sh) {
+    sh = ss_().insertSheet(ABA_IMPORTADOS);
+    sh.getRange(1, 1, 1, IMP_CABECALHO.length).setValues([IMP_CABECALHO]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** Conta da Pluggy → nome da conta no app, pela coluna "ID Open Finance" da aba Contas. */
+function mapaContasOpenFinance_() {
+  var mapa = {};
+  rows_('Contas').forEach(function (r) {
+    String(r['ID Open Finance'] || '').split(',').map(function (s) { return s.trim(); }).filter(String)
+      .forEach(function (id) { mapa[id] = str_(r['Conta']); });
+  });
+  return mapa;
+}
+
+function isoDia_(d) { return Utilities.formatDate(d, TZ, 'yyyy-MM-dd'); }
+
+/** Valor com o sinal do app: saída negativa, entrada positiva (vale para conta e cartão). */
+function valorOpenFinance_(t) {
+  var v = Math.abs(Number(t.amount) || 0);
+  return Math.round((t.type === 'CREDIT' ? v : -v) * 100) / 100;
+}
+
+/** Gatilho diário. Também pode ser rodado à mão no editor. */
+function importarOpenFinance() {
+  var cfgs = pluggyConfig_();
+  if (!cfgs.length) { console.log('Open Finance: sem propriedades PLUGGY_* configuradas; nada a fazer.'); return; }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  var resumo = '';
+  try {
+    var sh = abaImportados_();
+    var ultima = sh.getLastRow();
+    var existentes = {};
+    if (ultima > 1) {
+      sh.getRange(2, 1, ultima - 1, 6).getValues().forEach(function (r, i) { existentes[String(r[0])] = { linha: i + 2, situacao: r[5] }; });
+    }
+    var mapa = mapaContasOpenFinance_();
+    var hoje = new Date();
+    var props = PropertiesService.getScriptProperties();
+    var desde = String(props.getProperty('PLUGGY_DESDE') || '').trim();
+    var inicio = new Date(hoje.getTime() - IMP_RELER_DIAS * 86400000);
+    var de = ultima > 1 || !/^\d{4}-\d{2}-\d{2}$/.test(desde) ? isoDia_(inicio) : desde;
+    var ate = isoDia_(hoje);
+    var novos = [], atualizados = 0, semConta = {};
+
+    cfgs.forEach(function (c) {
+      var chave = pluggyChave_(c);
+      c.items.forEach(function (itemId) {
+        var contas = pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || [];
+        contas.forEach(function (a) {
+          var nome = mapa[a.id];
+          if (!nome) { semConta[a.id] = (a.marketingName || a.name || 'conta') + ' (' + (a.subtype || a.type || '') + ')'; nome = '? ' + semConta[a.id]; }
+          pluggyTransacoes_(a.id, de, ate, chave).forEach(function (t) {
+            var situacaoBanco = t.status || 'POSTED';
+            var ja = existentes[t.id];
+            if (ja) {
+              // Pendente que virou definitiva: só atualiza a situação do banco.
+              if (ja.situacao !== situacaoBanco) { sh.getRange(ja.linha, 6).setValue(situacaoBanco); atualizados += 1; }
+              return;
+            }
+            var m = t.creditCardMetadata || {};
+            novos.push([
+              t.id, new Date(t.date), String(t.description || '').slice(0, 200), valorOpenFinance_(t), nome, situacaoBanco,
+              m.totalInstallments > 1 ? m.installmentNumber + '/' + m.totalInstallments : '',
+              m.purchaseDate ? new Date(m.purchaseDate) : '', hoje, 'Novo', '', '',
+            ]);
+            existentes[t.id] = { linha: 0, situacao: situacaoBanco };
+          });
+        });
+      });
+    });
+
+    if (novos.length) {
+      sh.getRange(sh.getLastRow() + 1, 1, novos.length, IMP_CABECALHO.length).setValues(novos);
+      sh.getRange(2, 2, sh.getLastRow() - 1, 1).setNumberFormat('dd/MM/yyyy');
+      sh.getRange(2, 8, sh.getLastRow() - 1, 2).setNumberFormat('dd/MM/yyyy');
+      sh.getRange(2, 4, sh.getLastRow() - 1, 1).setNumberFormat('#,##0.00');
+    }
+    var faltam = Object.keys(semConta).length;
+    resumo = novos.length + ' novas, ' + atualizados + ' atualizadas (' + de + ' a ' + ate + ')' +
+      (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas' : '');
+  } finally {
+    lock.releaseLock();
+  }
+  // Fora do lock: a Auditoria usa o mesmo lock do script.
+  sheet_('Auditoria').appendRow([new Date(), 'Open Finance', 'Gatilho', ABA_IMPORTADOS, '', 'Importação Open Finance', '', resumo, '']);
+  console.log('Open Finance: ' + resumo);
+}
+
+/**
+ * Rodar no editor depois de preencher as propriedades: confere as credenciais e lista as contas
+ * de cada banco (nome, tipo e o ID da Pluggy, que vai na coluna "ID Open Finance" da aba Contas).
+ * Não mostra número de conta, agência nem saldo.
+ */
+function testarOpenFinance() {
+  var cfgs = pluggyConfig_();
+  if (!cfgs.length) { Logger.log('Preencha PLUGGY_PESSOAS e as propriedades PLUGGY_<PESSOA>_* primeiro.'); return; }
+  cfgs.forEach(function (c) {
+    var chave = pluggyChave_(c);
+    Logger.log('%s: credenciais ok', c.pessoa);
+    c.items.forEach(function (itemId) {
+      var item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
+      Logger.log('  Banco: %s · situação %s · autorização até %s', (item.connector && item.connector.name) || itemId, item.status, item.consentExpiresAt || '?');
+      (pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || []).forEach(function (a) {
+        Logger.log('    %s (%s) → ID Open Finance: %s', a.marketingName || a.name, a.subtype || a.type, a.id);
+      });
+    });
+  });
+}
+
+/** Rodar uma vez no editor: cria o gatilho diário (6h, depois da atualização do Meu Pluggy) e importa agora. */
+function instalarOpenFinance() {
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return t.getHandlerFunction() === 'importarOpenFinance'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('importarOpenFinance').timeBased().everyDays(1).atHour(6).create();
+  importarOpenFinance();
+  Logger.log('Gatilho criado: importarOpenFinance todo dia por volta das 6h.');
+}
