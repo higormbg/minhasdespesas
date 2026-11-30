@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.10.0 · 30/11/2026
+
+Layout próprio para celular e para computador, no mesmo app (Fiori Horizon nos dois). Quem decide é a tela: toque e tela pequena = celular; mouse e tela a partir de 1024 px = computador.
+
+- **Computador (Chrome/Edge):** navegação lateral no lugar das abas, com "Novo lançamento" no pé; barra superior numa linha (título, Todos/Comum/Higor/Ângela, Pagamento/Compra, mês); conteúdo até 1240 px; cartões em duas colunas no Início, Relatórios, Investir, Análise, categoria e Mais (tabelas e faixas na largura toda); linhas de lista mais compactas; destaque ao passar o mouse.
+- **Celular (iPhone/Safari):** alvos de toque de 44 px, sem atraso de toque duplo, retorno visual ao tocar, campos com 16 px (o Safari não dá mais zoom ao tocar em busca e filtros), margens que respeitam o entalhe com o iPhone deitado e sem "puxar" a tela no app instalado.
+
 ## 1.9.33 · 30/11/2026 (só o e-mail mensal)
 
 - **E-mail mensal mais claro:** abre com uma frase ("sobraram…" ou "gastaram … a mais do que a renda"), e "O mês" mostra a conta inteira: renda do trabalho − gastos do dia a dia − anuais e extraordinários = sobrou, com a meta ao lado.

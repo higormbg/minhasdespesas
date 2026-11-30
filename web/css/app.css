@@ -782,3 +782,101 @@ body.has-fab .view { padding-bottom: 88px; }
 
 /* Listas longas (Lançamentos): o navegador só desenha as linhas que aparecem na tela. */
 #lanc-result .list > li { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+
+/* ================= 1.10.0 · Celular (iPhone/Safari) e computador (Chrome/Edge) =================
+   Fiori Horizon nos dois. O layout é decidido pela tela, não pelo nome do navegador:
+   - celular e tablet (toque): densidade "cozy" (alvos de 44 px), abas embaixo, uma coluna;
+   - computador (mouse e tela a partir de 1024 px): densidade "compact", navegação lateral,
+     barra superior numa linha só e cartões em duas colunas. */
+
+.desk-only { display: none !important; }
+
+/* ---------- Toque (iPhone, Android, iPad) ---------- */
+@media (hover: none), (pointer: coarse) {
+  a, button, select, input, summary, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .icon-btn { width: 44px; height: 44px; }
+  .icon-btn:hover { background: transparent; }
+  .icon-btn:active, .row-link:active, .kpi-link:active, .chip:active, .tab:active { background: var(--accent-soft); }
+  /* Safari amplia a tela ao focar campo com letra menor que 16 px */
+  select, textarea, .sel, .search, .field input { font-size: 16px !important; }
+  .field .money-input input { font-size: 24px !important; }
+  .chip { min-height: 36px; }
+  .seg a, .seg-btn button { min-height: 36px; display: grid; place-items: center; }
+  .tab { min-height: 48px; }
+  .tabbar, .topbar, .view { -webkit-user-select: none; user-select: none; }
+  .view input, .view textarea, .view .row-value, .view .fine { -webkit-user-select: text; user-select: text; }
+}
+/* iPhone deitado: respeita o entalhe dos lados */
+.is-ios .topbar, .is-ios .view { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+/* App instalado: o arrasto no fim da página não puxa a tela inteira */
+.is-standalone body { overscroll-behavior-y: none; }
+.fab-label { display: none; }
+
+/* ---------- Computador ---------- */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  :root { --side-w: 232px; }
+  .desk-only { display: revert !important; }
+  .topbar .brand:not(.side-brand) { display: none; }
+  body { padding-bottom: 32px; padding-left: var(--side-w); font-size: 14.5px; }
+  body.is-login { padding-left: 0; }
+
+  /* Barra lateral (Fiori side navigation) no lugar das abas de baixo */
+  .tabbar {
+    top: 0; bottom: 0; right: auto; width: var(--side-w); height: auto;
+    display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 88px;
+    box-shadow: 1px 0 0 var(--border); background: var(--surface);
+  }
+  .side-brand { display: flex !important; padding: 8px 10px 18px; font-size: 15px; }
+  .tab { display: flex; align-items: center; justify-content: flex-start; gap: 12px; height: 42px;
+    padding: 0 12px; border-radius: var(--radius-sm); font-size: 14px; color: var(--text); }
+  .tab span { font-size: 14px; }
+  .tab:hover { background: var(--surface-2); }
+  .tab.is-active { background: var(--accent-soft); color: var(--accent); }
+  .tab.is-active::before { top: 8px; bottom: 8px; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
+
+  /* Novo lançamento: botão no pé da barra lateral */
+  .fab { left: 16px; right: auto; bottom: 20px; width: calc(var(--side-w) - 32px); height: 44px; border-radius: var(--radius-sm);
+    display: flex; gap: 8px; justify-content: center; font-weight: 600; font-size: 14px; box-shadow: none; }
+  .fab .ico { width: 20px; height: 20px; }
+  .fab-label { display: inline; }
+  .fab:hover { background: var(--accent-strong); }
+  body.has-fab .view { padding-bottom: 24px; }
+  .toast { bottom: 24px; left: calc(50% + var(--side-w) / 2); }
+
+  /* Barra superior numa linha: título · filtros · mês */
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 8px 32px; }
+  .topbar-row { display: contents; }
+  .topbar-row > .icon-btn { order: 0; }
+  .topbar-row > .title { order: 1; flex: 1 1 auto; min-width: 160px; }
+  .topbar-row > span:empty { display: none; }
+  .topbar .chips { padding-top: 0; order: 2; }
+  .topbar .visao-row { order: 3; margin: 0; padding: 0; border: 0; gap: 10px; }
+  .topbar-actions { order: 4; }
+  .title { font-size: 18px; text-align: left; }
+  /* Fiori compact: linhas de lista mais baixas no mouse */
+  .row { padding: 7px 0; }
+  .list > li > .row-link { padding-top: 7px; }
+  #lanc-result .list > li { contain-intrinsic-size: auto 52px; }
+
+  /* Área de conteúdo larga; densidade compacta */
+  .view { max-width: 1240px; padding: 24px 32px; gap: 16px; }
+  .card { padding: 16px 20px; }
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .kpis.kpis-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi strong { font-size: 24px; }
+  .seg { max-width: 640px; }
+  .row-link:hover, .kpi-link:hover, a.card:hover { background: var(--surface-2); }
+  .chip:hover:not(.is-active), .seg a:hover:not(.is-active) { background: var(--surface-2); }
+
+  /* Telas de painel: cartões em duas colunas (sem buracos); faixas e tabelas na largura toda */
+  .view[data-layout="cols"] { display: block; columns: 2; column-gap: 16px; }
+  .view[data-layout="cols"] > * { break-inside: avoid; margin: 0 0 16px; }
+  .view[data-layout="cols"] > .seg, .view[data-layout="cols"] > .kpis, .view[data-layout="cols"] > .chips,
+  .view[data-layout="cols"] > p.fine, .view[data-layout="cols"] > .card:has(table), .view[data-layout="cols"] > .bills { column-span: all; }
+  .view[data-layout="cols"] > .btn { display: flex; max-width: 320px; }
+  .view > .card:has(table) { overflow-x: auto; }
+
+  /* Lançamentos e formulário: largura de leitura */
+  .view[data-r="lancamentos"] { max-width: 1040px; }
+  .view[data-r="novo"] { max-width: 640px; }
+}
