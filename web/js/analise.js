@@ -4,8 +4,8 @@
 // sozinho, e por quantos meses a reserva aguenta se uma das rendas parar.
 
 import {
-  esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtMonthShort, icon, vBars, stacked, badge,
-} from './ui.js?v=1.10.0';
+  esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonthShort, icon, vBars, stacked, badge,
+} from './ui.js?v=1.10.1';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 
@@ -402,7 +402,7 @@ const meses = (x) => {
 /** Medidor horizontal com marca de meta. */
 function medidor(valor, max, { meta, cls = '', marcas = [] } = {}) {
   const w = Math.max(0, Math.min(100, (valor / max) * 100));
-  return `<div class="meter ${cls}" role="img" aria-label="${esc(`${Math.round(w)}%`)}">
+  return `<div class="meter ${cls}" role="img" aria-label="${isHidden() ? 'Valor oculto' : esc(`${Math.round(w)}%`)}">
     <div class="meter-fill" data-w="${w.toFixed(1)}"></div>
     ${[meta, ...marcas].filter((x) => x != null).map((x) => `<span class="meter-mark" data-l="${Math.min(100, (x / max) * 100).toFixed(1)}"></span>`).join('')}
   </div>`;
@@ -419,8 +419,8 @@ function termometroCard(a) {
     : sobraSal < 0
       ? `O salário sozinho não paga o mês típico: faltam <b class="neg">${fmtMoney(-sobraSal)}</b> por mês, que hoje saem dos rendimentos dos investimentos.`
       : taxa < meta
-        ? `O salário paga o mês e sobram <b class="pos">${fmtMoney(sobraSal)}</b>. Para chegar a ${fmtPct(meta)}, faltam <b>${fmtMoney(meta * a.rendaFixa - sobraSal)}</b> por mês.`
-        : `O salário paga o mês e ainda sobram <b class="pos">${fmtMoney(sobraSal)}</b> (${fmtPct(taxa)}), acima da meta de ${fmtPct(meta)}.`;
+        ? `O salário paga o mês e sobram <b class="pos">${fmtMoney(sobraSal)}</b>. Para chegar a ${fmtPctRef(meta)}, faltam <b>${fmtMoney(meta * a.rendaFixa - sobraSal)}</b> por mês.`
+        : `O salário paga o mês e ainda sobram <b class="pos">${fmtMoney(sobraSal)}</b> (${fmtPct(taxa)}), acima da meta de ${fmtPctRef(meta)}.`;
   return card('Termômetro do mês', `
     <div class="kpis">
       <div class="kpi"><span>Renda do trabalho</span><strong>${fmtMoney(a.rendaFixa)}</strong><em class="kpi-hint">salários e benefícios</em></div>
@@ -429,7 +429,7 @@ function termometroCard(a) {
     <div class="gauge">
       <div class="gauge-top"><span>Quanto do salário sobra</span><strong class="${taxa >= 0 ? 'pos' : 'neg'}">${fmtPct(taxa)}</strong></div>
       ${medidor(Math.max(taxa || 0, 0), 0.4, { meta, cls: taxa >= meta ? 'is-ok' : taxa >= 0.1 ? 'is-warn' : 'is-bad' })}
-      <div class="gauge-scale"><span>0%</span><span>meta ${fmtPct(meta)}</span><span>40%</span></div>
+      <div class="gauge-scale"><span>0%</span><span>meta ${fmtPctRef(meta)}</span><span>40%</span></div>
     </div>
     <p class="lead">${frase}</p>
     <p class="fine">Contando os rendimentos (${fmtMoney(a.rendimentos)}/mês em média), a taxa de poupança fica em <b>${fmtPct(taxaRend)}</b>. Rendimento ajuda, mas some se for preciso resgatar a reserva, por isso a régua aqui é o salário.</p>`,
@@ -448,7 +448,7 @@ function reservaCard(a) {
       <div class="kpi"><span>Aguenta, só no essencial</span><strong>${meses(mesesEss)}</strong><em class="kpi-hint">${meses(mesesPad)} no padrão de hoje</em></div>
     </div>
     <div class="gauge">
-      <div class="gauge-top"><span>Meses de custo essencial guardados</span><strong>${mesesEss.toFixed(1).replace('.', ',')}</strong></div>
+      <div class="gauge-top"><span>Meses de custo essencial guardados</span><strong>${isHidden() ? '••' : mesesEss.toFixed(1).replace('.', ',')}</strong></div>
       ${medidor(mesesEss, max, { meta: REFS.MESES_RESERVA_CLT, marcas: [REFS.MESES_RESERVA_FOLGA], cls: mesesEss >= REFS.MESES_RESERVA_CLT ? 'is-ok' : mesesEss >= 3 ? 'is-warn' : 'is-bad' })}
       <div class="gauge-scale"><span>0</span><span>marcas: 6 e 12 meses</span><span>${max}</span></div>
     </div>
@@ -504,7 +504,7 @@ function ondeVaiCard(a) {
   const pof = POF.map((p) => {
     const v = soma(a.cats.filter((c) => p.cats.includes(c.categoria)).map((c) => c.tipico));
     const share = v / tot;
-    return `<li class="cmp"><div class="cmp-top"><span>${esc(p.label)}</span><span><b>${fmtPct(share)}</b> vocês · ${fmtPct(p.ref)} IBGE</span></div>
+    return `<li class="cmp"><div class="cmp-top"><span>${esc(p.label)}</span><span><b>${fmtPct(share)}</b> vocês · ${fmtPctRef(p.ref)} IBGE</span></div>
       <div class="cmp-bars"><div class="cmp-bar is-you" data-w="${Math.min(100, share * 250).toFixed(1)}"></div><div class="cmp-bar is-ref" data-w="${Math.min(100, p.ref * 250).toFixed(1)}"></div></div></li>`;
   }).join('');
   return card('Pra onde vai o dinheiro', `
@@ -571,7 +571,7 @@ function independenciaCard(a) {
     <h3 class="sub-h">Em quanto tempo o patrimônio paga tudo</h3>
     <ul class="list">${x.cenarios.map(linha).join('')}</ul>
     ${faltam.length ? `<p class="lead">Para contar o INSS a partir dos 65 (Higor) e 62 (Ângela), preencha na aba Parametros: ${esc(faltam.join(' e '))}.</p>` : ''}
-    <p class="fine">Independência financeira: quando o patrimônio, sacando ${fmtPct(x.retirada)} ao ano (meta = ${Math.round(12 / x.retirada)} vezes o gasto mensal; com 4%, é a regra dos 300), paga o padrão de vida sem acabar. Projeção em valores de hoje, com retorno de ${fmtPct(x.retorno)} ao ano acima da inflação, aportando a cada mês a renda do trabalho com 13º (${fmtMoney(x.rendaMes)}) menos o gasto do cenário. PLR, férias e aumentos ficam de fora. Com o INSS preenchido, o patrimônio só precisa bancar tudo até a idade do INSS (65 homem, 62 mulher) e, depois, a diferença.${x.gastoAposentado ? ` Gasto na aposentadoria: ${fmtMoney(x.gastoAposentado)}/mês (Parametros).` : ''}</p>`);
+    <p class="fine">Independência financeira: quando o patrimônio, sacando ${fmtPctRef(x.retirada)} ao ano (meta = ${Math.round(12 / x.retirada)} vezes o gasto mensal; com 4%, é a regra dos 300), paga o padrão de vida sem acabar. Projeção em valores de hoje, com retorno de ${fmtPctRef(x.retorno)} ao ano acima da inflação, aportando a cada mês a renda do trabalho com 13º (${fmtMoney(x.rendaMes)}) menos o gasto do cenário. PLR, férias e aumentos ficam de fora. Com o INSS preenchido, o patrimônio só precisa bancar tudo até a idade do INSS (65 homem, 62 mulher) e, depois, a diferença.${x.gastoAposentado ? ` Gasto na aposentadoria: ${fmtMoney(x.gastoAposentado)}/mês (Parametros).` : ''}</p>`);
 }
 
 function planoCard(a) {
@@ -600,7 +600,7 @@ function planoCard(a) {
       <li>${icon('check', 'ico ico-sm')}<div><strong>Troca de carro no orçamento</strong><span>Na aposentadoria, reserve no gasto mensal a troca dos veículos de tempos em tempos.</span></div></li>
     </ul>
     ${bens.length ? `<p class="fine">Bens fora da conta (perdem valor e um dia precisam ser trocados): ${bens.map(([n, v]) => `${esc(n)} ${fmtMoney(v)}`).join(' · ')}.</p>` : ''}
-    <p class="fine">Idade-alvo na aba Parametros ("Parar de trabalhar"). Mesmo modelo do card acima: retorno de ${fmtPct(x.retorno)} acima da inflação, saque de ${fmtPct(x.retirada)} ao ano e INSS como ponte.</p>`,
+    <p class="fine">Idade-alvo na aba Parametros ("Parar de trabalhar"). Mesmo modelo do card acima: retorno de ${fmtPctRef(x.retorno)} acima da inflação, saque de ${fmtPctRef(x.retirada)} ao ano e INSS como ponte.</p>`,
   `<span class="fine">alvo: ${alvo.idade} anos</span>`);
 }
 
@@ -610,7 +610,7 @@ function usufruirCard(a) {
   const x = a.independencia;
   const linha = (nome, s, sub) => `<li class="row"><div><strong>${esc(nome)}</strong><span class="sub">${sub}</span></div>
     <span class="row-value">${fmtMoney(s.gasto)}<em class="row-pct">por mês</em></span></li>`;
-  const curto = (v) => (v >= 1e6 ? `R$ ${(v / 1e6).toFixed(1).replace('.', ',')} mi` : `R$ ${Math.round(v / 1e3)} mil`);
+  const curto = (v) => (isHidden() ? 'R$ •••••' : v >= 1e6 ? `R$ ${(v / 1e6).toFixed(1).replace('.', ',')} mi` : `R$ ${Math.round(v / 1e3)} mil`);
   const marcos = (s) => [65, 80, u.horizonte].map((i) => `${i}: ${curto(s.marcos[i] || 0)}`).join(' · ');
   return card('Fase de usufruir', `
     <p class="lead">Parando com o Higor aos <b>${u.alvo.idade} (${u.alvo.ano})</b> com a meta de <b>${fmtMoney(u.alvo.meta)}</b>: viver só da renda dá ${fmtMoney(u.renda.gasto)} por mês e deixa uns <b>${fmtMoney(u.renda.fim)}</b> aos ${u.horizonte}. Usando o patrimônio aos poucos até lá, e guardando ${fmtMoney(u.reservaCuidados)} para saúde e cuidados, dá para gastar <b class="pos">${fmtMoney(u.igual.gasto)} por mês</b>.</p>
@@ -630,7 +630,7 @@ function usufruirCard(a) {
       <li>${icon('check', 'ico ico-sm')}<div><strong>Revisar a cada 5 anos</strong><span>Retorno, saúde e INSS mudam; o gasto possível sobe ou desce junto. A reserva de cuidados é a última a ser usada.</span></div></li>
       <li>${icon('check', 'ico ico-sm')}<div><strong>Quem fica com o que sobrar</strong><span>Sem testamento, a herança vai também para os pais de quem morrer. Testamento e previdência privada com o outro como beneficiário (fora do inventário e sem imposto de herança) garantem o destino.</span></div></li>
     </ul>
-    <p class="fine">Valores de hoje, retorno de ${fmtPct(x.retorno)} ao ano acima da inflação e INSS dos dois a partir dos 65 (Higor) e 62 (Ângela). Horizonte: Higor com ${u.horizonte}${u.idadeAngela ? ` (Ângela com ${u.idadeAngela})` : ''}, em Parametros › "Planejar até". Reserva de cuidados ${u.reservaPadrao ? '= 36 meses do essencial (ajuste em Parametros › Reserva para cuidados)' : 'da aba Parametros'}. Patrimônio por idade do Higor. Viver mais que o horizonte: sobram o INSS e a reserva.</p>`,
+    <p class="fine">Valores de hoje, retorno de ${fmtPctRef(x.retorno)} ao ano acima da inflação e INSS dos dois a partir dos 65 (Higor) e 62 (Ângela). Horizonte: Higor com ${u.horizonte}${u.idadeAngela ? ` (Ângela com ${u.idadeAngela})` : ''}, em Parametros › "Planejar até". Reserva de cuidados ${u.reservaPadrao ? '= 36 meses do essencial (ajuste em Parametros › Reserva para cuidados)' : 'da aba Parametros'}. Patrimônio por idade do Higor. Viver mais que o horizonte: sobram o INSS e a reserva.</p>`,
   `<span class="fine">até os ${u.horizonte}</span>`);
 }
 
@@ -644,9 +644,9 @@ function moradiaCard(a) {
       <div class="kpi"><span>Ter o imóvel custaria</span><strong class="${alerta ? 'neg' : ''}">${fmtMoney(m.custoDono)}</strong><em class="kpi-hint">por ano</em></div>
     </div>
     <p class="lead">${alerta
-    ? `<b class="neg">Hora de refazer a conta:</b> com o CDI em ${fmtPct(m.cdi)}, comprar já custa quase o mesmo que alugar.`
-    : `Alugar segue valendo: o dinheiro investido rende ${fmtMoney(m.folga)} por ano a mais do que o aluguel custa. O aviso acende se o CDI cair para perto de <b>${fmtPct(m.cdiVirada)}</b> (hoje ${fmtPct(m.cdi)}).`}</p>
-    <p class="fine">Ter o imóvel = rendimento líquido que o valor do imóvel deixaria de dar (${fmtPct(m.liquido)} ao ano, CDI menos IR) − valorização (${fmtPct(m.valorizacao)}) + 1% de IPTU e manutenção. Imóvel de ${fmtMoney(m.imovel)}${m.imovelEstimado ? ', estimado em 200 aluguéis (ajuste em Parametros › Imóvel equivalente)' : ''}. CDI da aba Parametros. Condomínio fica de fora porque existe nos dois casos.</p>`,
+    ? `<b class="neg">Hora de refazer a conta:</b> com o CDI em ${fmtPctRef(m.cdi)}, comprar já custa quase o mesmo que alugar.`
+    : `Alugar segue valendo: o dinheiro investido rende ${fmtMoney(m.folga)} por ano a mais do que o aluguel custa. O aviso acende se o CDI cair para perto de <b>${fmtPctRef(m.cdiVirada)}</b> (hoje ${fmtPctRef(m.cdi)}).`}</p>
+    <p class="fine">Ter o imóvel = rendimento líquido que o valor do imóvel deixaria de dar (${fmtPctRef(m.liquido)} ao ano, CDI menos IR) − valorização (${fmtPctRef(m.valorizacao)}) + 1% de IPTU e manutenção. Imóvel de ${fmtMoney(m.imovel)}${m.imovelEstimado ? ', estimado em 200 aluguéis (ajuste em Parametros › Imóvel equivalente)' : ''}. CDI da aba Parametros. Condomínio fica de fora porque existe nos dois casos.</p>`,
   badge(alerta ? 'Revisar' : 'Alugar', alerta ? 'warn' : 'ok'));
 }
 
@@ -657,18 +657,18 @@ function livreCard(a) {
   return card('Livre para aproveitar', `
     ${stacked([{ label: 'Essencial', valor: Math.max(a.essencial, 0) }, { label: 'Guardar', valor: Math.max(guardar, 0) }, { label: 'Aproveitar', valor: Math.max(teto, 0) }])}
     <p class="lead">${teto <= 0
-    ? `Com o salário de hoje, o essencial (${fmtMoney(a.essencial)}) mais ${fmtPct(REFS.META_POUPANCA)} guardados já usam toda a renda do trabalho.`
+    ? `Com o salário de hoje, o essencial (${fmtMoney(a.essencial)}) mais ${fmtPctRef(REFS.META_POUPANCA)} guardados já usam toda a renda do trabalho.`
     : folga >= 0
       ? `Dá para gastar até <b>${fmtMoney(teto)}</b> por mês com opcionais sem culpa. Hoje os opcionais somam ${fmtMoney(a.opcional)}: sobra folga de <b class="pos">${fmtMoney(folga)}</b>.`
-      : `Dá para gastar até <b>${fmtMoney(teto)}</b> por mês com opcionais e ainda guardar ${fmtPct(REFS.META_POUPANCA)}. Hoje os opcionais somam ${fmtMoney(a.opcional)}: <b class="neg">${fmtMoney(-folga)}</b> acima desse limite.`}</p>
-    <p class="fine">Conta: renda do trabalho (${fmtMoney(a.rendaFixa)}) − essencial (${fmtMoney(a.essencial)}) − ${fmtPct(REFS.META_POUPANCA)} para guardar (${fmtMoney(guardar)}). Rendimentos dos investimentos ficam fora de propósito: eles reforçam o patrimônio em vez de pagar o dia a dia. Com a reserva cheia, gastar o "aproveitar" é dinheiro bem usado.</p>`);
+      : `Dá para gastar até <b>${fmtMoney(teto)}</b> por mês com opcionais e ainda guardar ${fmtPctRef(REFS.META_POUPANCA)}. Hoje os opcionais somam ${fmtMoney(a.opcional)}: <b class="neg">${fmtMoney(-folga)}</b> acima desse limite.`}</p>
+    <p class="fine">Conta: renda do trabalho (${fmtMoney(a.rendaFixa)}) − essencial (${fmtMoney(a.essencial)}) − ${fmtPctRef(REFS.META_POUPANCA)} para guardar (${fmtMoney(guardar)}). Rendimentos dos investimentos ficam fora de propósito: eles reforçam o patrimônio em vez de pagar o dia a dia. Com a reserva cheia, gastar o "aproveitar" é dinheiro bem usado.</p>`);
 }
 
 function praticasCard() {
   const itens = [
     ['Reserva antes de tudo', `${REFS.MESES_RESERVA_CLT} meses do custo essencial é a referência para CLT; até ${REFS.MESES_RESERVA_FOLGA} quando a casa depende mais de uma renda do que da outra. Liquidez diária e baixo risco.`],
     ['Régua pelo salário', 'O padrão de vida deve caber na renda do trabalho. Rendimento, 13º, férias e bônus vão para objetivos (viagem, troca de carro) ou para o patrimônio.'],
-    ['Guardar primeiro', `Separe os ${fmtPct(REFS.META_POUPANCA)} logo que o salário entra; o que sobra é para viver.`],
+    ['Guardar primeiro', `Separe os ${fmtPctRef(REFS.META_POUPANCA)} logo que o salário entra; o que sobra é para viver.`],
     ['Gastar sem culpa', 'Com reserva cheia e meta cumprida, o "livre para aproveitar" existe para ser usado.'],
     ['Revisar a cada 6 meses', 'Aumento de salário: suba primeiro a poupança, depois o padrão de vida.'],
   ];

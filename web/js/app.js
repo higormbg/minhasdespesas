@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.10.0';
-import { api, txDoMes } from './api.js?v=1.10.0';
-import { lock } from './lock.js?v=1.10.0';
+import { CONFIG } from './config.js?v=1.10.1';
+import { api, txDoMes } from './api.js?v=1.10.1';
+import { lock } from './lock.js?v=1.10.1';
 import {
-  esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
+  esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.10.0';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.10.0';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.10.0';
+} from './ui.js?v=1.10.1';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.10.1';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.10.1';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -33,6 +33,7 @@ const state = {
   rentModo: 'mes',
 };
 setHidden(state.hidden);
+document.body.classList.toggle('is-private', state.hidden);
 
 const $view = document.getElementById('view');
 const $topbar = document.getElementById('topbar');
@@ -272,7 +273,7 @@ function metaRow(m, ritmo, month, modo, prox) {
   if (m.proximo > 0.004 && prox) sub = `${sub ? `${sub} · ` : ''}${fmtMoney(m.proximo)} já no cartão para ${fmtMonthShort(prox).slice(0, 3)}`;
   return `<li><a class="meta-row st-${st}" href="${metaHref(m)}">
     <div class="meta-top"><strong>${esc(m.nome)}</strong><span class="meta-val">${fmtMoney(m.gasto)}${m.valor ? ` <em>de ${fmtMoney(m.valor)}</em>` : ''}</span></div>
-    <div class="meta-bar" role="img" aria-label="${esc(m.nome)}: ${Math.round(m.valor ? (m.gasto / m.valor) * 100 : 0)}% da meta"><i data-w="${pct.toFixed(1)}"></i>${modo !== 'pagamento' && ritmo > 0 && ritmo < 1 ? `<b data-l="${(ritmo * 100).toFixed(1)}"></b>` : ''}</div>
+    <div class="meta-bar" role="img" aria-label="${esc(m.nome)}: ${isHidden() ? 'valor oculto' : `${Math.round(m.valor ? (m.gasto / m.valor) * 100 : 0)}% da meta`}"><i data-w="${pct.toFixed(1)}"></i>${modo !== 'pagamento' && ritmo > 0 && ritmo < 1 ? `<b data-l="${(ritmo * 100).toFixed(1)}"></b>` : ''}</div>
     <span class="meta-sub"><span class="meta-st">${esc(rot)}</span>${sub ? ` · ${esc(sub)}` : ''}</span></a></li>`;
 }
 
@@ -393,7 +394,7 @@ function aporteCard(a, month, prevMes) {
   ].filter(Boolean);
   return card(`Aporte · ${fmtMonth(month)}`, `<ul class="meta-list"><li><div class="meta-row st-${st}">
       <div class="meta-top"><strong>Sobra para investir</strong><span class="meta-val">${fmtMoney(base)} <em>de ${fmtMoney(a.meta)}</em></span></div>
-      <div class="meta-bar" role="img" aria-label="${Math.round(pct)}% da meta de aporte"><i data-w="${pct.toFixed(1)}"></i></div>
+      <div class="meta-bar" role="img" aria-label="${isHidden() ? 'Meta de aporte, valor oculto' : `${Math.round(pct)}% da meta de aporte`}"><i data-w="${pct.toFixed(1)}"></i></div>
       <span class="meta-sub"><span class="meta-st">${esc(rot)}</span></span></div></li></ul>
     <p class="fine">${linhas.join('<br>')}</p>
     <p class="fine">Sobra = salários e outras receitas (sem rendimentos dos investimentos) menos as despesas do mês. Meta em Parametros › Meta de aporte mensal.</p>`);
@@ -824,7 +825,7 @@ function periodoHtml(d, sel, tipoCat = 'Despesa') {
     const alvo = metaMes * n;
     const w = Math.max(0, Math.min(100, (aporte / (alvo || 1)) * 100));
     const cls = aporte >= alvo ? 'is-ok' : aporte >= alvo * 0.7 ? 'is-warn' : 'is-bad';
-    return card('Meta de aporte', `<div class="meter ${cls}" role="img" aria-label="${Math.round(w)}% da meta"><div class="meter-fill" data-w="${w.toFixed(1)}"></div></div>
+    return card('Meta de aporte', `<div class="meter ${cls}" role="img" aria-label="${isHidden() ? 'Meta, valor oculto' : `${Math.round(w)}% da meta`}"><div class="meter-fill" data-w="${w.toFixed(1)}"></div></div>
       <p class="lead-txt">${aporte >= 0 ? `Sobraram ${fmtMoneyShort(aporte)}` : `Faltaram ${fmtMoneyShort(-aporte)}`} sem contar rendimentos, ${aporte >= alvo ? 'acima' : 'abaixo'} da meta de ${fmtMoneyShort(alvo)} para o período (${fmtMoneyShort(metaMes)} por mês). Média: ${fmtMoneyShort(aporte / (n || 1))} por mês.</p>`,
     aporte > 0 ? `<span class="fine">${fmtPct(aporte / (alvo || 1))} da meta</span>` : '');
   })() : '';
@@ -882,7 +883,7 @@ function periodoHtml(d, sel, tipoCat = 'Despesa') {
     'Entradas sem venda de imóvel; reembolsos abatem as saídas em vez de contar como entrada; transferências entre contas, aplicações e pagamento de fatura não entram.',
     tot.rendimentos ? `Os rendimentos (${fmtMoneyShort(tot.rendimentos)}) estão nas entradas.` : '',
     tot.imovel ? `Ficaram de fora a venda de imóvel e outras receitas extraordinárias (já descontados comissão e impostos): ${fmtMoneyShort(tot.imovel)}.` : '',
-    a.parcial ? `* ${fmtMonthShort(a.parcial.mes)} ainda em andamento; nas médias conta como ${fmtPct(a.fracao)} de mês.` : '',
+    a.parcial ? `* ${fmtMonthShort(a.parcial.mes)} ainda em andamento; nas médias conta como ${fmtPctRef(a.fracao)} de mês.` : '',
     state.uso !== 'Todos' ? `Filtro: uso ${esc(state.uso)} (sem estimativa de fechamento).` : '',
   ].filter(Boolean).join(' ');
 
@@ -1526,6 +1527,7 @@ document.addEventListener('click', async (ev) => {
   if (action === 'privacy') {
     state.hidden = !state.hidden;
     setHidden(state.hidden);
+    document.body.classList.toggle('is-private', state.hidden);
     prefSet(PRIVACY_KEY, state.hidden ? '1' : '0');
     route({ keepScroll: true });
   }

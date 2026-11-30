@@ -3,12 +3,15 @@
 // antes disso, estimado pelas taxas contratadas da carteira de hoje (linha tracejada).
 // Desde a aplicação: quanto cada investimento rendeu contra o CDI e o IPCA do mesmo período.
 
-import { esc, fmtMoney, fmtMoneyShort, fmtMonthShort, diasNoMes, shiftMonth } from './ui.js?v=1.10.0';
+import { esc, fmtMoney, fmtMoneyShort, fmtMonthShort, diasNoMes, shiftMonth, isHidden } from './ui.js?v=1.10.1';
 
 const pct2 = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct0 = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
 export const fmtP = (v) => (v == null || !isFinite(v) ? '—' : pct2.format(v));
 const fmtP0 = (v) => (v == null || !isFinite(v) ? '—' : pct0.format(v));
+// Rendimento da carteira de vocês: some no modo privado (CDI e IPCA continuam).
+const fmtPC = (v) => (isHidden() ? '••%' : fmtP(v));
+const fmtPC0 = (v) => (isHidden() ? '••%' : fmtP0(v));
 
 const proxMes = (ym) => shiftMonth(ym, 1);
 
@@ -125,7 +128,7 @@ function grafico(a, modo) {
   const estFiltro = (k) => !L[k].real || k === primeiroReal;
   const realFiltro = (k) => L[k].real;
   const ticks = [min, (min + max) / 2, max].filter((v, k, xs) => xs.indexOf(v) === k);
-  const pontos = (vals, cls, nome) => vals.map((v, k) => (v == null ? '' : `<circle class="${cls}" cx="${x(k).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"><title>${esc(nome)} · ${esc(fmtMonthShort(L[k].mes))}: ${fmtP(v)}${nome === 'Carteira' && !L[k].real ? ' (estimado)' : ''}</title></circle>`)).join('');
+  const pontos = (vals, cls, nome) => vals.map((v, k) => (v == null ? '' : `<circle class="${cls}" cx="${x(k).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"><title>${esc(nome)} · ${esc(fmtMonthShort(L[k].mes))}: ${nome === 'Carteira' ? fmtPC(v) : fmtP(v)}${nome === 'Carteira' && !L[k].real ? ' (estimado)' : ''}</title></circle>`)).join('');
   const rot = L.map((l, k) => (L.length > 8 && k % 2 ? '' : `<text class="rc-lab" x="${x(k).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(fmtMonthShort(l.mes).slice(0, 3))}</text>`)).join('');
   return `<svg class="rentchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rendimento da carteira, CDI e IPCA ${modo === 'acum' ? 'acumulados' : 'por mês'}">
     ${ticks.map((t) => `<line class="rc-grid" x1="${esq}" x2="${W - dir}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}"></line><text class="rc-tick" x="${esq - 4}" y="${(y(t) + 3).toFixed(1)}" text-anchor="end">${fmtP(t).replace(/\s/g, '')}</text>`).join('')}
@@ -152,11 +155,11 @@ export function rentabilidadeCard(a, { card, modo = 'mes' }) {
     <button type="button" class="${modo === 'acum' ? 'is-active' : ''}" aria-checked="${modo === 'acum'}" data-action="rent-modo" data-value="acum">Acumulado 12 meses</button></div>`;
   const legenda = `<div class="legend-inline rc-legend"><span><i class="rc-sw rc-cart"></i>Carteira</span>${temEst ? '<span><i class="rc-sw rc-cart rc-est"></i>Estimado</span>' : ''}<span><i class="rc-sw rc-cdi"></i>CDI</span><span><i class="rc-sw rc-ipca"></i>IPCA</span></div>`;
   const resumo = modo === 'acum'
-    ? `<p class="lead-txt">Em ${L.length} meses: carteira <strong>${fmtP(a.acumCarteira[ult])}</strong>, CDI ${fmtP(a.acumCdi[ult])}, inflação ${fmtP(a.acumIpca[ult])}.</p>`
+    ? `<p class="lead-txt">Em ${L.length} meses: carteira <strong>${fmtPC(a.acumCarteira[ult])}</strong>, CDI ${fmtP(a.acumCdi[ult])}, inflação ${fmtP(a.acumIpca[ult])}.</p>`
     : '';
   const tabela = `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Carteira</th><th>CDI</th><th>IPCA</th></tr></thead><tbody>
     ${[...L].reverse().map((l) => `<tr class="${l.real ? 'is-current' : ''}"><td>${esc(fmtMonthShort(l.mes))}${l.parcial ? '*' : ''}</td>
-      <td>${l.real ? '' : '≈ '}${fmtP(l.carteira)}</td><td>${fmtP(l.cdi)}</td><td>${fmtP(l.ipca)}</td></tr>`).join('')}
+      <td>${l.real ? '' : '≈ '}${fmtPC(l.carteira)}</td><td>${fmtP(l.cdi)}</td><td>${fmtP(l.ipca)}</td></tr>`).join('')}
     </tbody></table></div>`;
   const reais = L.filter((l) => l.real);
   const nota = [
@@ -169,11 +172,11 @@ export function rentabilidadeCard(a, { card, modo = 'mes' }) {
   const desde = a.comparaveis.length ? `
     <div class="kpis kpis-2 rc-kpis">
       <div class="kpi"><span>Rendeu desde a aplicação</span><strong class="${a.ganho >= 0 ? 'pos' : 'neg'}">${fmtMoneyShort(a.ganho)}</strong></div>
-      <div class="kpi"><span>Comparado ao CDI</span><strong>${a.doCdi == null ? '—' : `${fmtP0(a.doCdi)} do CDI`}</strong></div>
+      <div class="kpi"><span>Comparado ao CDI</span><strong>${a.doCdi == null ? '—' : `${fmtPC0(a.doCdi)} do CDI`}</strong></div>
     </div>
     <p class="lead-txt">No CDI, o mesmo dinheiro teria rendido ${fmtMoneyShort(a.ganhoCdi)}. A inflação do período comeu ${fmtMoneyShort(a.ganhoIpca)}, então o ganho real foi de <strong class="${a.ganho - a.ganhoIpca >= 0 ? 'pos' : 'neg'}">${fmtMoneyShort(a.ganho - a.ganhoIpca)}</strong>.</p>` : '';
   const linhaProd = (p) => `<li class="row"><div><strong>${esc(p.produto)}</strong><span class="sub">desde ${esc(p.dataAplicacao.split('-').reverse().join('/'))} · CDI ${fmtP(p.cdi)} · IPCA ${fmtP(p.ipca)}</span></div>
-    <span class="row-value"><span class="${p.ret >= 0 ? 'pos' : 'neg'}">${fmtP(p.ret)}</span><em class="rc-doc">${p.doCdi == null ? '' : `${fmtP0(p.doCdi)} do CDI`}</em></span></li>`;
+    <span class="row-value"><span class="${p.ret >= 0 ? 'pos' : 'neg'}">${fmtPC(p.ret)}</span><em class="rc-doc">${p.doCdi == null ? '' : `${fmtPC0(p.doCdi)} do CDI`}</em></span></li>`;
   const ordenados = [...a.comparaveis].sort((x, y) => (y.doCdi ?? -9) - (x.doCdi ?? -9));
   const fora = a.produtos.filter((p) => p.pagaNoCaminho);
   const listaProd = ordenados.length ? `<details class="more"><summary><span><strong>Cada investimento desde a aplicação</strong><span class="sub">${ordenados.length} com data de aplicação</span></span></summary>

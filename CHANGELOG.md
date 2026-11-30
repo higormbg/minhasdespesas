@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.10.1 · 30/11/2026
+
+- **Modo privado (olho fechado) mais completo:** além dos valores em reais, somem os percentuais que vêm dos números de vocês (taxa de poupança, % da meta, % de cada categoria e "vs média", divisão da carteira, rendimento da carteira), a cobertura da reserva em meses, os marcos de patrimônio da aposentadoria e o preenchimento das barras de meta. Também os textos lidos pelo leitor de tela. Continuam visíveis só referências públicas (CDI, IPCA, meta de 20%, IBGE, taxa contratada dos produtos), datas e quantidades.
+
 ## 1.10.0 · 30/11/2026
 
 Layout próprio para celular e para computador, no mesmo app (Fiori Horizon nos dois). Quem decide é a tela: toque e tela pequena = celular; mouse e tela a partir de 1024 px = computador.

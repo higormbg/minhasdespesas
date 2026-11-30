@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.10.0';
+import { CONFIG } from './config.js?v=1.10.1';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -41,7 +41,11 @@ export const fmtMoneyShort = (v) => (v == null ? '—' : hidden ? MASK : moneySh
 const QUANTIA = /(?:R\$|US\$|U\$|€|\$)\s?-?\d+(?:[.,]\d+)*(?:\s?(?:mil|mi|milhão|milhões|bi)\b)?/gi;
 export const maskText = (s) => (hidden ? String(s ?? '').replace(QUANTIA, MASK) : String(s ?? ''));
 export const fmtCompact = (v) => (v == null ? '—' : hidden ? '•••' : compact.format(v));
-export const fmtPct = (v) => (v == null ? '—' : pct.format(v));
+/** Percentual dos números de vocês (poupança, % da meta, participação): some no modo privado. */
+export const fmtPct = (v) => (v == null ? '—' : hidden ? '••%' : pct.format(v));
+/** Percentual de referência (CDI, meta de 20%, IBGE, retorno esperado): sempre visível. */
+export const fmtPctRef = (v) => (v == null ? '—' : pct.format(v));
+export const isHidden = () => hidden;
 export const fmtMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_FULL[m - 1]} ${y}`; };
 export const fmtMonthShort = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_PT[m - 1]}/${String(y).slice(2)}`; };
 export const fmtDate = (iso) => { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };

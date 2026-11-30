@@ -880,3 +880,10 @@ body.has-fab .view { padding-bottom: 88px; }
   .view[data-r="lancamentos"] { max-width: 1040px; }
   .view[data-r="novo"] { max-width: 640px; }
 }
+
+/* Modo privado (olho fechado): as barras de meta não mostram quanto foi usado */
+.is-private .meter-fill, .is-private .meta-bar i {
+  width: 100% !important;
+  background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--border) 6px 12px) !important;
+}
+.is-private .meter-mark { display: none; }
