@@ -6,7 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.30';
+import { CONFIG } from './config.js?v=1.9.31';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.9.31';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -179,7 +180,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.30'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.31'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -200,8 +201,6 @@ async function load() {
 const VISAO_KEY = 'md_visao_datas';
 let visao = (() => { try { return localStorage.getItem(VISAO_KEY) === 'compra' ? 'compra' : 'pagamento'; } catch { return 'pagamento'; } })();
 const derivados = new WeakMap();
-const pad2 = (n) => String(n).padStart(2, '0');
-const ultimoDiaMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /**
  * Vencimento da fatura em que cai uma compra feita em `iso`.
@@ -215,7 +214,7 @@ export function vencimentoDaCompra(iso, cartao) {
   let [y, m, d] = iso.split('-').map(Number);
   if (d >= F) { m += 1; if (m > 12) { m = 1; y += 1; } }
   if (V <= F) { m += 1; if (m > 12) { m = 1; y += 1; } }
-  return `${y}-${pad2(m)}-${pad2(Math.min(V, ultimoDiaMes(y, m)))}`;
+  return `${y}-${pad2(m)}-${pad2(Math.min(V, diasNoMes(`${y}-${pad2(m)}`)))}`;
 }
 
 /** Os mesmos dados, com as compras de cartão (e as parcelas previstas) no mês do vencimento. */
@@ -236,8 +235,7 @@ function naVisao(d) {
     let mes = f.mes;
     let item = i;
     if (c) {
-      const [y, m] = f.mes.split('-').map(Number);
-      const dp = vencimentoDaCompra(`${f.mes}-${pad2(Math.min(i.dia || 1, ultimoDiaMes(y, m)))}`, c);
+      const dp = vencimentoDaCompra(`${f.mes}-${pad2(Math.min(i.dia || 1, diasNoMes(f.mes)))}`, c);
       mes = dp.slice(0, 7);
       item = { ...i, dia: Number(dp.slice(8, 10)), compraEm: `${f.mes}-${pad2(i.dia || 1)}` };
     }
@@ -289,13 +287,7 @@ export function txDoMes(d, m) {
   return i.get(m) || [];
 }
 
-export function shiftMonth(ym, k) {
-  let [y, m] = ym.split('-').map(Number);
-  m += k;
-  y += Math.floor((m - 1) / 12);
-  m = (((m - 1) % 12) + 12) % 12 + 1;
-  return `${y}-${String(m).padStart(2, '0')}`;
-}
+export { shiftMonth };
 
 function sumCategories(tx, sinal = -1) {
   const out = {};
@@ -391,11 +383,10 @@ const ORDEM = {
   az: (a, b) => a.s.localeCompare(b.s, 'pt-BR') || b.d.localeCompare(a.d),
 };
 
-const daysInMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
 
 /** Despesas do mês dia a dia, com acumulado corrido. */
 function daily(d, month, uso, today) {
-  const n = daysInMonth(month);
+  const n = diasNoMes(month);
   const days = Array.from({ length: n }, (_, i) => {
     const dia = `${month}-${String(i + 1).padStart(2, '0')}`;
     return { dia, total: 0, itens: [] };
@@ -512,8 +503,7 @@ function metasDoMes(d, month) {
 // ---------- Contas a pagar ----------
 
 const isoAdd = (iso, n) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
-const dateIn = (ym, dia) => `${ym}-${String(Math.min(dia, lastDay(ym))).padStart(2, '0')}`;
+const dateIn = (ym, dia) => `${ym}-${pad2(Math.min(dia, diasNoMes(ym)))}`;
 
 function bills(d, today, dias) {
   const ini = isoAdd(today, -15);

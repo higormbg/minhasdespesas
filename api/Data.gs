@@ -4,13 +4,23 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.19'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.20'; // subir a cada mudança na API
+
+/** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
+var SS_ = null;
+function ss_() {
+  if (!SS_) SS_ = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  return SS_;
+}
 
 function sheet_(name) {
-  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
+  var sh = ss_().getSheetByName(name);
   if (!sh) throw apiError_('MISCONFIGURED', 'Aba não encontrada: ' + name);
   return sh;
 }
+
+/** Abas opcionais (Metas, Anuais, Insights): sem a aba, a lista vem vazia. */
+function temAba_(name) { return Boolean(ss_().getSheetByName(name)); }
 
 /** Lê uma aba como lista de objetos, usando a primeira linha como cabeçalho. Cache por requisição. */
 var ROWS_CACHE_ = {};
@@ -38,18 +48,10 @@ function num_(v) { var n = Number(v); return isFinite(n) ? n : 0; }
 function numOrNull_(v) { return v === '' || v === null || v === undefined || !isFinite(Number(v)) ? null : Number(v); }
 function str_(v) { return v === null || v === undefined ? '' : String(v); }
 
-function monthShift_(ym, k) {
-  var d = new Date(ym + '-15T12:00:00');
-  d.setMonth(d.getMonth() + k);
-  return ym_(d);
-}
-
-function filterUso_(uso) {
-  return function (r) { return !uso || uso === 'Todos' || r['Uso'] === uso; };
-}
-
+var LANC_ = null;
 function lancamentos_() {
-  return rows_('Lancamentos').filter(function (r) { return r['Data'] instanceof Date; });
+  if (!LANC_) LANC_ = rows_('Lancamentos').filter(function (r) { return r['Data'] instanceof Date; });
+  return LANC_;
 }
 
 // ---------- Handlers ----------
@@ -59,59 +61,6 @@ function handleMonths_() {
   lancamentos_().forEach(function (r) { months[ym_(r['Data'])] = true; });
   var list = Object.keys(months).sort();
   return { months: list, current: list[list.length - 1] || ym_(new Date()) };
-}
-
-function handleSummary_(p) {
-  var tx = lancamentos_().filter(function (r) { return ym_(r['Data']) === p.month; }).filter(filterUso_(p.uso));
-  var receitas = 0, despesas = 0;
-  tx.forEach(function (r) {
-    if (r['Tipo'] === 'Receita' && r['Categoria'] !== 'Venda de imóvel' && r['Categoria'] !== 'Doação recebida' && !foraDaRotina_(r['Fora da rotina'])) receitas += num_(r['Valor liquido']);
-    if (r['Tipo'] === 'Despesa') despesas -= num_(r['Valor liquido']);
-  });
-  return { month: p.month, receitas: receitas, despesas: despesas, saldo: receitas - despesas, poupanca: receitas ? (receitas - despesas) / receitas : null };
-}
-
-function handleCategories_(p) {
-  var all = lancamentos_().filter(function (r) { return r['Tipo'] === 'Despesa'; }).filter(filterUso_(p.uso));
-  var sumFor = function (month) {
-    var out = {};
-    all.forEach(function (r) { if (ym_(r['Data']) === month) out[r['Categoria']] = (out[r['Categoria']] || 0) - num_(r['Valor liquido']); });
-    return out;
-  };
-  var cur = sumFor(p.month);
-  var prev = [1, 2, 3].map(function (k) { return sumFor(monthShift_(p.month, -k)); });
-  return Object.keys(cur).map(function (cat) {
-    var media = prev.reduce(function (s, m) { return s + (m[cat] || 0); }, 0) / prev.length;
-    return { categoria: cat, total: cur[cat], media: media || null, variacao: media ? (cur[cat] - media) / media : null };
-  }).filter(function (c) { return c.total > 0; }).sort(function (a, b) { return b.total - a.total; });
-}
-
-function handleUsoSplit_(p) {
-  var out = { Comum: 0, Higor: 0, 'Ângela': 0 };
-  lancamentos_().forEach(function (r) {
-    if (r['Tipo'] === 'Despesa' && ym_(r['Data']) === p.month) out[r['Uso']] = (out[r['Uso']] || 0) - num_(r['Valor liquido']);
-  });
-  return out;
-}
-
-function handleCategory_(p) {
-  var all = lancamentos_().filter(function (r) { return r['Tipo'] === 'Despesa' && r['Categoria'] === p.categoria; }).filter(filterUso_(p.uso));
-  var trend = [5, 4, 3, 2, 1, 0].map(function (k) {
-    var m = monthShift_(p.month, -k);
-    return { mes: m, total: all.filter(function (r) { return ym_(r['Data']) === m; }).reduce(function (s, r) { return s - num_(r['Valor liquido']); }, 0) };
-  });
-  var tx = all.filter(function (r) { return ym_(r['Data']) === p.month; });
-  var porConta = {}, porUso = {};
-  tx.forEach(function (r) {
-    porConta[r['Conta']] = (porConta[r['Conta']] || 0) - num_(r['Valor liquido']);
-    porUso[r['Uso']] = (porUso[r['Uso']] || 0) - num_(r['Valor liquido']);
-  });
-  return {
-    categoria: p.categoria, trend: trend, porConta: porConta, porUso: porUso,
-    lancamentos: tx.sort(function (a, b) { return b['Data'] - a['Data']; }).map(function (r) {
-      return { data: iso_(r['Data']), descricao: str_(r['Descricao']), valor: num_(r['Valor liquido']), contaNome: str_(r['Conta']), uso: str_(r['Uso']) };
-    }),
-  };
 }
 
 function handleAccounts_() {
@@ -321,8 +270,7 @@ function handleReimbursements_() {
  * (Todos, Comum, Higor, Ângela), valor mensal, ativa e ordem. Sem a aba, lista vazia.
  */
 function handleMetas_() {
-  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Metas');
-  if (!sh) return [];
+  if (!temAba_('Metas')) return [];
   return rows_('Metas').filter(function (r) { return str_(r['Meta']) && str_(r['Ativa']).toLowerCase() !== 'não' && str_(r['Ativa']).toLowerCase() !== 'nao'; })
     .map(function (r) {
       return {
@@ -336,8 +284,7 @@ function handleMetas_() {
 }
 
 function handleInsights_() {
-  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Insights');
-  if (!sh) return [];
+  if (!temAba_('Insights')) return [];
   return rows_('Insights').filter(function (r) { return r['Ativo'] !== 'Não' && r['Titulo']; }).map(function (r) {
     return { tipo: str_(r['Tipo']), titulo: str_(r['Titulo']), texto: str_(r['Texto']), valor: numOrNull_(r['Valor']) };
   });
@@ -370,7 +317,7 @@ function dataVersion_() {
   var cache = CacheService.getScriptCache();
   var hit = cache.get(VERSION_CACHE_KEY);
   if (hit) return hit;
-  var v = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Parametros').getRange('E9:E10').getValues();
+  var v = sheet_('Parametros').getRange('E9:E10').getValues();
   var version = String(v[0][0] || '0') + '.' + String(v[1][0] || '0');
   cache.put(VERSION_CACHE_KEY, version, 60);
   return version;
@@ -409,8 +356,7 @@ function foraDaRotina_(v) {
 
 /** Gastos anuais (aba Anuais): para guardar um pouco por mês e não estourar o mês em que vencem. */
 function handleAnuais_() {
-  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Anuais');
-  if (!sh) return [];
+  if (!temAba_('Anuais')) return [];
   return rows_('Anuais').filter(function (r) { return str_(r['Item']) && str_(r['Ativo']).toLowerCase() !== 'não'; })
     .map(function (r) {
       return { item: str_(r['Item']), categoria: str_(r['Categoria']), valor: num_(r['Valor por ano']),
@@ -438,8 +384,8 @@ function handleAportes_() {
   return Object.keys(porMes).sort().slice(-24).map(function (m) { return { mes: m, valor: Math.round(porMes[m] * 100) / 100 }; });
 }
 
-/** fmt 2 = lançamentos compactos (app 1.3.0+). Sem fmt = formato antigo, para apps em cache. */
-function buildSnapshot_(fmt) {
+/** Lançamentos sempre no formato compacto (o app pede fmt 2 desde a 1.3.0). */
+function buildSnapshot_() {
   var m = handleMonths_();
   var tx = lancamentos_()
     .filter(function (r) { return r['Tipo'] === 'Receita' || r['Tipo'] === 'Despesa'; })
@@ -450,7 +396,7 @@ function buildSnapshot_(fmt) {
     });
   return {
     version: dataVersion_() + '-' + API_CODE_VERSION, geradoEm: new Date().toISOString(),
-    months: m.months, current: m.current, tx: fmt === 2 ? compactTx_(tx) : tx,
+    months: m.months, current: m.current, tx: compactTx_(tx),
     accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
     categorias: handleCategoriesList_(),
@@ -492,7 +438,6 @@ function handleSnapshot_(params) {
   // (sem isso, ele seguia com os dados guardados no formato antigo até a planilha mudar).
   var v = dataVersion_() + '-' + API_CODE_VERSION;
   if (params && params.since && String(params.since) === v) return { unchanged: true, version: v };
-  var fmt = params && Number(params.fmt) === 2 ? 2 : 1;
   // A versão do código entra na chave: depois de implantar, nada do código antigo fica no cache.
-  return cachedJson_('snap' + fmt + ':' + API_CODE_VERSION + ':' + v, 21600, function () { return buildSnapshot_(fmt); });
+  return cachedJson_('snap2:' + API_CODE_VERSION + ':' + v, 21600, buildSnapshot_);
 }

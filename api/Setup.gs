@@ -11,7 +11,7 @@ function setupCheck() {
   Logger.log('E-mails autorizados: %s', allowedEmails_().length);
   Logger.log('Tamanho do segredo: %s caracteres (mínimo recomendado: 64)', prop_('SESSION_SECRET').length);
 
-  var ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  var ss = ss_();
   Logger.log('Planilha: %s', ss.getName());
   ['Lancamentos', 'Contas', 'Previsto', 'Auditoria'].forEach(function (n) {
     var sh = ss.getSheetByName(n);
@@ -51,7 +51,7 @@ function installWarmTrigger() {
  * (Gravações feitas por API não disparam este gatilho.)
  */
 function marcarEdicaoManual(e) {
-  var sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName('Parametros');
+  var sh = sheet_('Parametros');
   if (e && e.range && e.range.getSheet().getName() === 'Parametros' && e.range.getA1Notation() === 'E10') return;
   var cel = sh.getRange('E10');
   cel.setValue(Number(cel.getValue() || 0) + 1);

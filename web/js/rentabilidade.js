@@ -3,15 +3,14 @@
 // antes disso, estimado pelas taxas contratadas da carteira de hoje (linha tracejada).
 // Desde a aplicação: quanto cada investimento rendeu contra o CDI e o IPCA do mesmo período.
 
-import { esc, fmtMoney, fmtMoneyShort, fmtMonthShort } from './ui.js?v=1.9.30';
+import { esc, fmtMoney, fmtMoneyShort, fmtMonthShort, diasNoMes, shiftMonth } from './ui.js?v=1.9.31';
 
 const pct2 = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct0 = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
 export const fmtP = (v) => (v == null || !isFinite(v) ? '—' : pct2.format(v));
 const fmtP0 = (v) => (v == null || !isFinite(v) ? '—' : pct0.format(v));
 
-const diasNoMes = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
-const proxMes = (ym) => { let [y, m] = ym.split('-').map(Number); m += 1; if (m > 12) { m = 1; y += 1; } return `${y}-${String(m).padStart(2, '0')}`; };
+const proxMes = (ym) => shiftMonth(ym, 1);
 
 // Produtos que pagam juros ou amortizam no caminho: o saldo de hoje não mostra o que já caiu na conta.
 const PAGA_NO_CAMINHO = /cupom|com juros|\bCRA\b|deb[êe]nture/i;

@@ -3,6 +3,16 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.31 · 30/11/2026 (API 1.9.20)
+
+Revisão de redundâncias e desempenho, sem mudar telas nem números (as 22 telas, nas duas visões de datas, conferidas iguais à 1.9.30). Backup antes: branch `backup/1.9.30`.
+
+- **API:** a planilha é aberta uma vez por requisição (antes, uma vez por aba: 16 aberturas por snapshot) e os lançamentos são lidos uma vez só. O snapshot sai idêntico, mais rápido de montar depois de cada carga.
+- **API:** saíram as ações antigas que o app não usa desde a 1.3 (resumos e listas separadas); toda leitura vem no snapshot. Saiu também o formato antigo de lançamentos.
+- **App:** funções de data repetidas em quatro arquivos viraram uma só (em ui.js); saiu código e CSS sem uso.
+- **App:** a Análise guarda o cálculo enquanto os dados e o dia são os mesmos (voltar à tela fica instantâneo); a lista de Lançamentos só desenha as linhas visíveis.
+- **Arquivador:** cada aba é lida uma vez por execução no e-mail mensal.
+
 ## 1.9.30 · 29/11/2026 (API 1.9.19)
 
 - Custos de uma venda de imóvel (comissão e imposto) podem abater da própria venda: lançamento com Tipo Receita, categoria Venda de imóvel e valor negativo. Assim não contam como despesa do mês.

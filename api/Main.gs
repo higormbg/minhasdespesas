@@ -24,18 +24,8 @@ function handlers_() {
     audit_(email, 'auth.logout', '', '', '', 'Logout');
     return { ok: true };
   },
+  // Leitura: tudo vem no snapshot (o app calcula resumos e relatórios no aparelho).
   'data.snapshot': handleSnapshot_,
-  'meta.months': handleMonths_,
-  'dash.summary': handleSummary_,
-  'dash.categories': handleCategories_,
-  'dash.usoSplit': handleUsoSplit_,
-  'dash.category': handleCategory_,
-  'accounts.list': handleAccounts_,
-  'investments.list': handleInvestments_,
-  'forecast.list': handleForecast_,
-  'reimbursements.list': handleReimbursements_,
-  'insights.list': handleInsights_,
-  'meta.categories': handleCategoriesList_,
   'tx.create': handleTxCreate_,
   'pay.mark': handlePayMark_,
   };

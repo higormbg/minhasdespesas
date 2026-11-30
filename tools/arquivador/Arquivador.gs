@@ -202,6 +202,7 @@ function avisoNoApp_(ss, tipo, titulo, texto) {
   var sh = ss.getSheetByName('Insights');
   sh.insertRowBefore(2);
   sh.getRange(2, 1, 1, 6).setValues([[new Date(), tipo, titulo, texto, '', 'Sim']]);
+  delete LINHAS_['Insights'];
   var par = ss.getSheetByName('Parametros');
   var linhas = par.getRange('D2:D60').getValues();
   for (var i = 0; i < linhas.length; i++) {
@@ -257,10 +258,14 @@ function enviarResumo_(ss, cfg, mes, parcial) {
   return para;
 }
 
+// Cada aba é lida uma vez por execução (o resumo usava o Previsto duas vezes, por exemplo).
+var LINHAS_ = {};
 function linhas_(ss, aba) {
+  if (LINHAS_[aba]) return LINHAS_[aba];
   var v = ss.getSheetByName(aba).getDataRange().getValues();
   var cab = v.shift();
-  return v.map(function (l) { var o = {}; cab.forEach(function (h, i) { o[h] = l[i]; }); return o; });
+  LINHAS_[aba] = v.map(function (l) { var o = {}; cab.forEach(function (h, i) { o[h] = l[i]; }); return o; });
+  return LINHAS_[aba];
 }
 
 function num_(v) { var n = Number(v); return isFinite(n) ? n : 0; }
