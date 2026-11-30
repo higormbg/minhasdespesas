@@ -495,7 +495,7 @@ function htmlResumo_(r, nomeMes, parcial, pasta) {
 
   h += cartao('Patrimônio', '<div style="font-size:22px;font-weight:700">' + brl_(r.patrimonio) + '</div>' + nota('Investimentos, contas e FGTS, menos faturas (saldos conferidos).'));
   if (r.insights.length) h += cartao('Para pensar', r.insights.slice(0, 2).map(function (i) { return '<div style="margin:8px 0"><div style="font-weight:600;font-size:14px">' + esc_(i['Titulo']) + '</div><div class="m" style="font-size:13px;line-height:1.45;color:' + CINZA + '">' + esc_(i['Texto']) + '</div></div>'; }).join(''));
-  h += cartao('Extratos do mês', '<div style="font-size:14px;line-height:1.45">Exportem extratos e faturas e coloquem na pasta <a href="' + pasta + '">01 - Entrada</a>. Depois é só pedir ao Claude: "processa a Entrada".</div>' +
+  h += cartao('Extratos do mês', '<div style="font-size:14px;line-height:1.45">Exportem extratos e faturas (CSV ou OFX quando o banco oferecer) e coloquem na pasta <a href="' + pasta + '">01 - Entrada</a>. O Claude processa sozinho todo dia às 19h37 e avisa o que entrou.</div>' +
     Object.keys(r.titulares).sort().map(function (t) { return '<div class="m" style="font-size:13px;margin-top:8px;color:' + CINZA + '"><b>' + esc_(t) + ':</b> ' + r.titulares[t].map(esc_).join(', ') + '</div>'; }).join(''));
   h += '<div style="text-align:center;margin:16px 0"><a href="' + APP_URL_ + '" style="background:#0064d9;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">Abrir o app</a></div>';
   h += '<div class="m" style="font-size:11px;color:#8396a8;text-align:center">E-mail automático do Minhas Despesas. Para mudar quem recebe, edite Parametros › E-mails do lembrete de extratos.</div></div></body></html>';
@@ -511,7 +511,7 @@ function textoResumo_(r, nomeMes, parcial, pasta) {
     'Sobrou: ' + brl_(r.aporte) + (r.meta ? ' (meta ' + brl_(r.meta) + ')' : '') + '\n' +
     (r.metas && r.metas.length ? (r.metasSimulacao ? 'Metas (prévia): ' : 'Metas: ') + r.metas.map(function (m) { return m.nome + ' ' + brl_(m.gasto) + (m.valor ? '/' + brl_(m.valor) : ''); }).join('; ') + '\n' : '') +
     'Patrimônio: ' + brl_(r.patrimonio) + '\n\n' +
-    'Extratos do mês: coloquem na pasta 01 - Entrada (' + pasta + ') e peçam ao Claude "processa a Entrada".\n\n' + APP_URL_;
+    'Extratos do mês: coloquem na pasta 01 - Entrada (' + pasta + '), de preferência em CSV ou OFX. O Claude processa sozinho todo dia às 19h37.\n\n' + APP_URL_;
 }
 
 /** Célula (coluna E) do parâmetro cujo nome (coluna D) começa com o texto. */
