@@ -573,6 +573,10 @@ a { color: var(--accent); }
 .field em { font-style: normal; font-weight: 400; }
 .field input, .field select { font: inherit; font-size: 16px; color: var(--text); background: var(--surface); width: 100%;
   border: 1px solid var(--border); border-bottom: 2px solid var(--muted); border-radius: var(--radius-sm); padding: 10px 12px; min-height: 44px; }
+/* iPhone: o campo de data tinha largura própria e passava da borda do cartão. */
+.field { min-width: 0; }
+.field input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; }
+.field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .field input:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-bottom-color: var(--accent); }
 .money-input { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-bottom: 2px solid var(--muted); border-radius: var(--radius-sm); padding: 0 12px; background: var(--surface); }
 .money-input:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; border-bottom-color: var(--accent); }

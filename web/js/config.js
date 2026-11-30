@@ -5,7 +5,7 @@
 export const CONFIG = Object.freeze({
   APP_NAME: 'Minhas Despesas',
   // A cada publicação: suba VERSION aqui e em sw.js, e registre no CHANGELOG.md.
-  VERSION: '1.9.31',
+  VERSION: '1.9.32',
   RELEASE_DATE: '2026-11-28',
   // Data e hora da publicação (horário de Brasília). O deploy preenche sozinho a partir do commit.
   BUILD: '',
