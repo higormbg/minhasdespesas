@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.10.2 · 30/11/2026
+
+- **Modo privado anonimiza as descrições:** com o olho fechado, lançamentos, contas a pagar, Previsto e maiores gastos mostram só a categoria (ex.: "Presentes e doações"), sem nome de pessoa, loja ou motivo. Reembolsos viram "Reembolso · Pessoa", o texto dos insights some e as sugestões do Novo lançamento ficam desligadas. Faturas continuam com o nome do banco.
+
 ## 1.10.1 · 30/11/2026
 
 - **Modo privado (olho fechado) mais completo:** além dos valores em reais, somem os percentuais que vêm dos números de vocês (taxa de poupança, % da meta, % de cada categoria e "vs média", divisão da carteira, rendimento da carteira), a cobertura da reserva em meses, os marcos de patrimônio da aposentadoria e o preenchimento das barras de meta. Também os textos lidos pelo leitor de tela. Continuam visíveis só referências públicas (CDI, IPCA, meta de 20%, IBGE, taxa contratada dos produtos), datas e quantidades.

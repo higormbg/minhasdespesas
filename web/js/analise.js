@@ -4,8 +4,8 @@
 // sozinho, e por quantos meses a reserva aguenta se uma das rendas parar.
 
 import {
-  esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonthShort, icon, vBars, stacked, badge,
-} from './ui.js?v=1.10.1';
+  esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonthShort, icon, vBars, stacked, badge,
+} from './ui.js?v=1.10.2';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 
@@ -536,7 +536,7 @@ function oportunidadesCard(a) {
   const opc = a.cats.filter((c) => c.natureza === 'Opcional' && c.tipico > 0).slice(0, 3);
   const linhas = opc.map((c) => `<li class="row"><div><strong>${esc(c.categoria)}</strong><span class="sub">${fmtMoney(c.tipico)}/mês · ${fmtMoney(c.tipico * 12)}/ano</span></div>
     <span class="row-value pos">${fmtMoney(c.tipico * 1.2)}<em class="row-pct">10% no ano</em></span></li>`).join('');
-  const grandes = a.grandes.map((t) => `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${esc(t.d.split('-').reverse().join('/'))} · ${esc(t.c)}</span></div><span class="row-value">${fmtMoney(-t.v)}</span></li>`).join('');
+  const grandes = a.grandes.map((t) => `<li class="row"><div><strong>${esc(maskDesc(t.s, t.c))}</strong><span class="sub">${esc(t.d.split('-').reverse().join('/'))} · ${esc(t.c)}</span></div><span class="row-value">${fmtMoney(-t.v)}</span></li>`).join('');
   return card('Onde dá para economizar', `
     <p class="lead">Os opcionais somam <b>${fmtMoney(a.opcional)}</b> por mês, ${fmtPct(a.custo ? a.opcional / a.custo : 0)} do mês típico. Cortar 10% deles libera <b class="pos">${fmtMoney(a.opcional * 1.2)}</b> por ano.</p>
     <ul class="list">${linhas}</ul>
