@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.32';
-import { api, txDoMes } from './api.js?v=1.9.32';
-import { lock } from './lock.js?v=1.9.32';
+import { CONFIG } from './config.js?v=1.10.0';
+import { api, txDoMes } from './api.js?v=1.10.0';
+import { lock } from './lock.js?v=1.10.0';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.32';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.32';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.32';
+} from './ui.js?v=1.10.0';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.10.0';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.10.0';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -37,6 +37,15 @@ setHidden(state.hidden);
 const $view = document.getElementById('view');
 const $topbar = document.getElementById('topbar');
 const $tabbar = document.getElementById('tabbar');
+
+// Plataforma: o layout vem do CSS (tamanho da tela e tipo de toque). Estas classes só ajustam
+// detalhes do iPhone/iPad (Safari) e do app instalado na tela de início.
+(() => {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  document.documentElement.classList.toggle('is-ios', ios);
+  document.documentElement.classList.toggle('is-standalone', instalado);
+})();
 const $banner = document.getElementById('banner');
 
 const TABS = [
@@ -57,7 +66,7 @@ function parseRoute() {
 
 function renderTabbar(active) {
   if (active === 'gastos' || active === 'lancamentos') active = 'relatorios';
-  $tabbar.innerHTML = TABS.map((t) => `<a href="#/${t.route}" class="tab ${active === t.route ? 'is-active' : ''}" ${active === t.route ? 'aria-current="page"' : ''}>${icon(t.icon)}<span>${t.label}</span></a>`).join('');
+  $tabbar.innerHTML = `<span class="brand side-brand desk-only"><span class="brand-mark">${icon('chart')}</span>${esc(CONFIG.APP_NAME)}</span>` + TABS.map((t) => `<a href="#/${t.route}" class="tab ${active === t.route ? 'is-active' : ''}" ${active === t.route ? 'aria-current="page"' : ''}>${icon(t.icon)}<span>${t.label}</span></a>`).join('');
 }
 
 function renderTopbar({ title, back, monthPicker, usoChips, visao }) {
@@ -65,7 +74,7 @@ function renderTopbar({ title, back, monthPicker, usoChips, visao }) {
   $topbar.innerHTML = `
     <div class="topbar-row">
       ${back === 'history' ? `<button class="icon-btn" data-action="back" aria-label="Voltar">${icon('back')}</button>`
-        : back ? `<a class="icon-btn" href="${back}" aria-label="Voltar">${icon('back')}</a>` : title ? '' : `<span class="brand"><span class="brand-mark">${icon('chart')}</span>${esc(CONFIG.APP_NAME)}</span>`}
+        : back ? `<a class="icon-btn" href="${back}" aria-label="Voltar">${icon('back')}</a>` : title ? '' : `<span class="brand"><span class="brand-mark">${icon('chart')}</span>${esc(CONFIG.APP_NAME)}</span><h1 class="title title-left desk-only">Início</h1>`}
       ${title ? `<h1 class="title ${back ? '' : 'title-left'}">${esc(title)}</h1>` : '<span></span>'}
       <div class="topbar-actions">
         <button class="icon-btn eye" data-action="privacy" aria-pressed="${state.hidden}" aria-label="${state.hidden ? 'Mostrar valores' : 'Ocultar valores'}">${icon(state.hidden ? 'eyeOff' : 'eye')}</button>
@@ -1632,6 +1641,12 @@ async function route({ keepScroll = false } = {}) {
   document.body.classList.remove('is-login');
   const { route: r, param } = parseRoute();
   state.today = hojeLocal();
+  // O layout do computador muda por tela (colunas, largura); no celular nada muda.
+  $view.dataset.r = r || 'inicio';
+  $view.dataset.s = String(param || '').split('/')[0];
+  const larga = ['balanco', 'diario'].includes($view.dataset.s);
+  $view.dataset.layout = ['inicio', 'investimentos', 'analise', 'gastos', 'mais'].includes($view.dataset.r)
+    || ($view.dataset.r === 'relatorios' && !larga) ? 'cols' : 'single';
   renderTabbar(r);
   if (!api.isLoaded()) mount(skeleton());
   try {
@@ -1663,7 +1678,7 @@ function toggleFab(show) {
     fab.className = 'fab';
     fab.href = '#/novo';
     fab.setAttribute('aria-label', 'Novo lançamento');
-    fab.innerHTML = icon('plus');
+    fab.innerHTML = `${icon('plus')}<span class="fab-label">Novo lançamento</span>`;
     document.body.appendChild(fab);
   }
   fab.hidden = false;
