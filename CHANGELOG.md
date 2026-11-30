@@ -3,6 +3,15 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.33 · 30/11/2026 (só o e-mail mensal)
+
+- **E-mail mensal mais claro:** abre com uma frase ("sobraram…" ou "gastaram … a mais do que a renda"), e "O mês" mostra a conta inteira: renda do trabalho − gastos do dia a dia − anuais e extraordinários = sobrou, com a meta ao lado.
+- Anuais e extraordinários viraram uma nota em letra menor, com os maiores itens e quanto guardar por mês.
+- "Onde foi o dinheiro": cada categoria com a média em reais e os meses usados na média (os 3 anteriores, casal, sem fora da rotina).
+- Metas antes de começar: mostra como o mês teria ficado (prévia), igual ao app.
+- Totais pela data de pagamento (cartão no mês da fatura), igual à visão padrão do app.
+- Contas do próximo mês com total a pagar; legível no modo escuro; valores não quebram mais em duas linhas.
+
 ## 1.9.32 · 29/11/2026
 
 - **Novo lançamento:** abre sempre em Despesa, com a conta Carteira (dinheiro) já marcada.

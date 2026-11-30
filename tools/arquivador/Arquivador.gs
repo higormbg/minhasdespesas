@@ -278,10 +278,32 @@ function mesAntes_(mes, k) {
   return y + '-' + (m < 10 ? '0' : '') + m;
 }
 
+/** Mês em que o lançamento pesa no caixa: compra no cartão conta no mês em que a fatura vence (como o app). */
+function mesPagamento_(contas, tz) {
+  var cartoes = {};
+  contas.forEach(function (a) {
+    if (a['Tipo'] === 'Cartão de crédito' && num_(a['Dia vencimento'])) cartoes[a['Conta']] = { V: num_(a['Dia vencimento']), F: num_(a['Dia fechamento']) };
+  });
+  return function (t) {
+    var c = cartoes[t['Conta']], d = t['Data'];
+    if (!c) return mesDe_(d, tz);
+    var F = c.F || ((c.V - 8 + 30) % 30 || 30);
+    var y = Number(Utilities.formatDate(d, tz, 'yyyy')), m = Number(Utilities.formatDate(d, tz, 'M')), dia = Number(Utilities.formatDate(d, tz, 'd'));
+    if (dia >= F) m += 1;
+    if (c.V <= F) m += 1;
+    while (m > 12) { m -= 12; y += 1; }
+    return y + '-' + (m < 10 ? '0' : '') + m;
+  };
+}
+
 function dadosDoResumo_(ss, mes) {
   var tz = Session.getScriptTimeZone();
-  var tx = linhas_(ss, 'Lancamentos').filter(function (t) { return t['Data'] instanceof Date; });
-  var doMes = tx.filter(function (t) { return mesDe_(t['Data'], tz) === mes; });
+  var contas = linhas_(ss, 'Contas').filter(function (a) { return a['Conta'] && a['Ativa'] !== 'Não'; });
+  var mesPag = mesPagamento_(contas, tz);
+  // Cada lançamento com o mês em que pesou no caixa (mesma visão padrão do app).
+  var tx = linhas_(ss, 'Lancamentos').filter(function (t) { return t['Data'] instanceof Date; })
+    .map(function (t) { return { t: t, m: mesPag(t) }; });
+  var doMes = tx.filter(function (x) { return x.m === mes; }).map(function (x) { return x.t; });
   var soma = function (xs) { return xs.reduce(function (s, t) { return s + num_(t['Valor liquido']); }, 0); };
   // Reembolso não é renda: abate as despesas (mesma regra do app).
   var reembolsos = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] === 'Reembolso'; }));
@@ -296,13 +318,18 @@ function dadosDoResumo_(ss, mes) {
   var foraExtra = -soma(doMes.filter(function (t) { return t['Tipo'] === 'Despesa' && /^extra/i.test(String(t['Fora da rotina'] || '')); }));
   var rendimentos = soma(doMes.filter(function (t) { return t['Tipo'] === 'Receita' && t['Categoria'] === 'Rendimentos'; }));
   var aporte = receitas - rendimentos - despesas;
+  // Os maiores gastos fora da rotina do mês, para saber o que foi.
+  var foraItens = doMes.filter(function (t) { return t['Tipo'] === 'Despesa' && fora(t); })
+    .map(function (t) { return { nome: String(t['Descricao'] || ''), valor: -num_(t['Valor liquido']) }; })
+    .sort(function (a, b) { return b.valor - a.valor; }).slice(0, 3);
 
   // Categorias do mês contra a média dos 3 meses anteriores.
   var porCat = {}, antes = {};
   var anteriores = [mesAntes_(mes, 1), mesAntes_(mes, 2), mesAntes_(mes, 3)];
-  tx.forEach(function (t) {
+  tx.forEach(function (x) {
+    var t = x.t;
     if (t['Tipo'] !== 'Despesa' || fora(t)) return;
-    var m = mesDe_(t['Data'], tz), c = t['Categoria'] || 'Outros';
+    var m = x.m, c = t['Categoria'] || 'Outros';
     if (m === mes) porCat[c] = (porCat[c] || 0) - num_(t['Valor liquido']);
     else if (anteriores.indexOf(m) >= 0) antes[c] = (antes[c] || 0) - num_(t['Valor liquido']) / 3;
   });
@@ -311,7 +338,6 @@ function dadosDoResumo_(ss, mes) {
 
   // Patrimônio: investimentos + contas conferidas (fora as de investimento) − faturas.
   var investido = linhas_(ss, 'Investimentos').reduce(function (s, i) { return s + (i['ID'] ? num_(i['Saldo bruto']) : 0); }, 0);
-  var contas = linhas_(ss, 'Contas').filter(function (a) { return a['Conta'] && a['Ativa'] !== 'Não'; });
   var emContas = 0, faturas = [];
   contas.forEach(function (a) {
     var saldo = a['Saldo conferido'];
@@ -332,7 +358,7 @@ function dadosDoResumo_(ss, mes) {
   var receitasPrevistas = linhas_(ss, 'Previsto').filter(function (p) { return String(p['Mes']) === prox && p['Tipo'] === 'Receita'; })
     .reduce(function (s, p) { return s + num_(p['Valor considerado']); }, 0);
 
-  var metas = metasDoResumo_(ss, tx, contas, mes, tz, fora);
+  var metas = metasDoResumo_(ss, tx, mes, tz, fora);
   var anuais = ss.getSheetByName('Anuais') ? linhas_(ss, 'Anuais').filter(function (a) { return a['Item'] && a['Ativo'] !== 'Não'; }) : [];
   var mesNum = Number(prox.slice(5, 7));
   var proxAnuais = anuais.filter(function (a) { var m = num_(a['Mes (vence)']); return m && ((m - mesNum + 12) % 12) <= 1; })
@@ -350,42 +376,34 @@ function dadosDoResumo_(ss, mes) {
     categorias: categorias, patrimonio: investido + emContas, investido: investido,
     previsto: previsto, receitasPrevistas: receitasPrevistas, faturas: faturas, insights: insights,
     titulares: titulares, prox: prox,
-    metas: metas, foraAnual: foraAnual, foraExtra: foraExtra, provisao: provisao, proxAnuais: proxAnuais,
+    metas: metas.lista, metasSimulacao: metas.simulacao, metasDesde: metas.desde,
+    foraAnual: foraAnual, foraExtra: foraExtra, foraItens: foraItens, provisao: provisao, proxAnuais: proxAnuais,
+    mediaDe: anteriores[2], mediaAte: anteriores[0],
   };
 }
 
 /**
- * Metas do mês como no app (padrão: data de pagamento — compra no cartão conta no mês em que
- * a fatura vence). Gastos fora da rotina não entram. Sem a aba Metas, lista vazia.
+ * Metas do mês como no app (data de pagamento: compra no cartão conta no mês da fatura).
+ * Gastos fora da rotina não entram. Antes de as metas começarem (coluna Desde), mostra como
+ * o mês teria ficado, igual ao app. Sem a aba Metas, lista vazia.
  */
-function metasDoResumo_(ss, tx, contas, mes, tz, fora) {
-  var sh = ss.getSheetByName('Metas');
-  if (!sh) return [];
-  var cartoes = {};
-  contas.forEach(function (a) {
-    if (a['Tipo'] === 'Cartão de crédito' && num_(a['Dia vencimento'])) cartoes[a['Conta']] = { V: num_(a['Dia vencimento']), F: num_(a['Dia fechamento']) };
-  });
-  var mesPag = function (t) {
-    var c = cartoes[t['Conta']], d = t['Data'];
-    if (!c) return mesDe_(d, tz);
-    var F = c.F || ((c.V - 8 + 30) % 30 || 30);
-    var y = Number(Utilities.formatDate(d, tz, 'yyyy')), m = Number(Utilities.formatDate(d, tz, 'M')), dia = Number(Utilities.formatDate(d, tz, 'd'));
-    if (dia >= F) m += 1;
-    if (c.V <= F) m += 1;
-    while (m > 12) { m -= 12; y += 1; }
-    return y + '-' + (m < 10 ? '0' : '') + m;
-  };
-  var doMes = tx.filter(function (t) { return t['Tipo'] === 'Despesa' && !fora(t) && mesPag(t) === mes; });
-  return linhas_(ss, 'Metas').filter(function (m) {
-    var desde = m['Desde'] instanceof Date ? Utilities.formatDate(m['Desde'], tz, 'yyyy-MM') : '';
-    return m['Meta'] && String(m['Ativa']).toLowerCase() !== 'não' && (!desde || desde <= mes);
-  }).map(function (m) {
+function metasDoResumo_(ss, tx, mes, tz, fora) {
+  if (!ss.getSheetByName('Metas')) return { lista: [], simulacao: false, desde: '' };
+  var doMes = tx.filter(function (x) { return x.m === mes && x.t['Tipo'] === 'Despesa' && !fora(x.t); }).map(function (x) { return x.t; });
+  var ativas = linhas_(ss, 'Metas').filter(function (m) { return m['Meta'] && String(m['Ativa']).toLowerCase() !== 'não'; });
+  var desdeDe = function (m) { return m['Desde'] instanceof Date ? Utilities.formatDate(m['Desde'], tz, 'yyyy-MM') : ''; };
+  var valendo = ativas.filter(function (m) { var d = desdeDe(m); return !d || d <= mes; });
+  var simulacao = !valendo.length && ativas.length > 0;
+  var usar = simulacao ? ativas : valendo;
+  var lista = usar.map(function (m) {
     var cats = String(m['Categorias'] || '').split(';').map(function (c) { return c.trim(); });
     var uso = String(m['Uso'] || 'Todos');
     var gasto = -doMes.filter(function (t) { return cats.indexOf(t['Categoria']) >= 0 && (uso === 'Todos' || (t['Uso'] || 'Comum') === uso); })
       .reduce(function (s, t) { return s + num_(t['Valor liquido']); }, 0);
     return { nome: String(m['Meta']), valor: num_(m['Valor mensal']), gasto: gasto, pessoal: uso !== 'Todos' && uso !== 'Comum' };
   }).filter(function (m) { return m.valor > 0 || m.gasto > 0.004; });
+  var desde = ativas.map(desdeDe).filter(String).sort()[0] || '';
+  return { lista: lista, simulacao: simulacao, desde: desde };
 }
 
 function brl_(v) {
@@ -397,60 +415,101 @@ function pct_(v) { return v === null || !isFinite(v) ? '—' : Math.round(v * 10
 function esc_(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 function htmlResumo_(r, nomeMes, parcial, pasta) {
-  var cor = function (v) { return v >= 0 ? '#256f3a' : '#aa0808'; };
-  var linha = function (a, b, estilo) { return '<tr><td style="padding:6px 0;color:#556b82">' + a + '</td><td style="padding:6px 0;text-align:right;font-weight:600;' + (estilo || '') + '">' + b + '</td></tr>'; };
-  var cartao = function (titulo, corpo) { return '<div style="background:#fff;border:1px solid #e5e8eb;border-radius:12px;padding:16px;margin:12px 0"><div style="font-size:15px;font-weight:700;margin-bottom:8px;color:#1d2d3e">' + titulo + '</div>' + corpo + '</div>'; };
-  var h = '<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f5f6f7;padding:16px;color:#1d2d3e;max-width:560px;margin:auto">';
-  h += '<div style="font-size:20px;font-weight:700;margin:4px 0">Resumo de ' + esc_(nomeMes) + (parcial ? ' <span style="font-size:13px;color:#556b82;font-weight:400">(até hoje)</span>' : '') + '</div>';
-  h += cartao('O mês', '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
-    linha('Receitas', brl_(r.receitas), 'color:#256f3a') + linha('Despesas', brl_(r.despesas)) +
-    linha('Saldo', brl_(r.saldo), 'color:' + cor(r.saldo)) + linha('Taxa de poupança', pct_(r.poupanca)) + '</table>');
-  var metaTxt = r.meta ? linha('Meta de aporte', brl_(r.meta)) + linha('Diferença', brl_(r.aporte - r.meta), 'color:' + cor(r.aporte - r.meta)) : '';
-  h += cartao('Aporte (sem rendimentos)', '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
-    linha('Sobrou da renda do trabalho', brl_(r.aporte), 'color:' + cor(r.aporte)) + metaTxt +
-    linha('Rendimentos dos investimentos', brl_(r.rendimentos)) + '</table>');
+  var VERDE = '#1e7a3c', VERM = '#b3261e', CINZA = '#5b6b7b';
+  var cor = function (v) { return v >= 0 ? VERDE : VERM; };
+  var nomeM = function (ym) { return MESES_[Number(ym.slice(5, 7)) - 1]; };
+  var val = function (v, estilo) { return '<td class="v" style="padding:5px 0;text-align:right;font-weight:600;white-space:nowrap;vertical-align:top;' + (estilo || '') + '">' + v + '</td>'; };
+  var linha = function (a, b, estilo, sub) {
+    return '<tr><td class="m" style="padding:5px 12px 5px 0;color:' + CINZA + ';vertical-align:top">' + a + (sub ? '<div style="font-size:12px">' + sub + '</div>' : '') + '</td>' + val(b, estilo) + '</tr>';
+  };
+  var tabela = function (linhas) { return '<table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px">' + linhas + '</table>'; };
+  var nota = function (t) { return '<div class="m" style="font-size:12px;line-height:1.45;color:' + CINZA + ';margin-top:8px">' + t + '</div>'; };
+  var cartao = function (titulo, corpo) {
+    return '<div class="c" style="background:#ffffff;border:1px solid #e3e7eb;border-radius:12px;padding:14px 16px;margin:12px 0">' +
+      '<div style="font-size:15px;font-weight:700;margin-bottom:6px">' + titulo + '</div>' + corpo + '</div>';
+  };
+  var h = '<!DOCTYPE html><html><head><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">' +
+    '<style>@media (prefers-color-scheme: dark){.c{background:#1c2127!important;border-color:#2e353d!important}.m{color:#9fb0c0!important}.t{color:#e8edf2!important}}</style></head>' +
+    '<body style="margin:0;padding:0"><div class="t" style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:8px 4px;color:#1d2d3e;max-width:560px;margin:auto">';
+
+  // Abertura: a resposta em uma frase.
+  var renda = r.receitas - r.rendimentos;
+  var frase = r.aporte >= 0
+    ? 'Sobraram <b style="color:' + VERDE + '">' + brl_(r.aporte) + '</b> da renda do trabalho' + (r.meta ? ' (meta: ' + brl_(r.meta) + ')' : '') + '.'
+    : 'Vocês gastaram <b style="color:' + VERM + '">' + brl_(-r.aporte) + ' a mais</b> do que a renda do trabalho' + (r.meta ? ' (a meta era guardar ' + brl_(r.meta) + ')' : '') + '.';
+  h += '<div style="font-size:20px;font-weight:700;margin:4px 0">' + esc_(nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1)) +
+    (parcial ? ' <span class="m" style="font-size:13px;color:' + CINZA + ';font-weight:400">(até hoje)</span>' : '') + '</div>';
+  h += '<div style="font-size:15px;line-height:1.45;margin:4px 0 8px">' + frase + '</div>';
+
+  // O mês, com a conta à mostra.
+  var fora = (r.foraAnual || 0) + (r.foraExtra || 0);
+  var corpoMes = tabela(
+    linha('Renda do trabalho', brl_(renda), 'color:' + VERDE, 'salários e outras entradas do mês, sem rendimentos') +
+    linha('Gastos do dia a dia', '−' + brl_(r.despesas - fora)) +
+    (fora ? linha('Anuais e extraordinários', '−' + brl_(fora)) : '') +
+    '<tr><td colspan="2" style="border-top:1px solid #d5dbe1;padding:0"></td></tr>' +
+    linha('<b>Sobrou</b>', brl_(r.aporte), 'color:' + cor(r.aporte)) +
+    (r.meta ? linha('Meta de guardar por mês', brl_(r.meta)) : ''));
+  var notas = [];
+  if (fora) {
+    notas.push('Fora da rotina: ' + [r.foraAnual > 0.5 ? 'anuais ' + brl_(r.foraAnual) : '', r.foraExtra > 0.5 ? 'extraordinários ' + brl_(r.foraExtra) : ''].filter(String).join(' · ') +
+      ((r.foraItens || []).length ? ' (' + r.foraItens.map(function (i) { return esc_(i.nome) + ' ' + brl_(i.valor); }).join(', ') + ')' : '') + '.');
+  }
+  if (r.provisao) {
+    notas.push('Para os anuais, guardar ' + brl_(r.provisao) + ' por mês' +
+      ((r.proxAnuais || []).length ? '; vence em breve: ' + r.proxAnuais.map(function (a) { return esc_(a.nome) + ' ' + brl_(a.valor) + ' (' + MESES_[a.mes - 1] + ')'; }).join(', ') : '') + '.');
+  }
+  notas.push('Rendimentos dos investimentos no mês: ' + brl_(r.rendimentos) + ' (não entram na conta acima).');
+  notas.push('Compras no cartão contam no mês em que a fatura vence, como no app.');
+  h += cartao('O mês', corpoMes + nota(notas.join('<br>')));
+
+  // Metas.
   if (r.metas && r.metas.length) {
     var casal = r.metas.filter(function (m) { return !m.pessoal && m.valor > 0; });
     var dentro = casal.filter(function (m) { return m.gasto <= m.valor; }).length;
-    h += cartao('Metas do mês · ' + dentro + ' de ' + casal.length + ' dentro', '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
-      r.metas.map(function (m) {
-        var passou = m.valor ? m.gasto > m.valor : m.gasto > 0;
-        return linha(esc_(m.nome) + (m.valor ? '' : ' (sem dono)'), brl_(m.gasto) + (m.valor ? ' <span style="color:#556b82;font-weight:400">de ' + brl_(m.valor) + '</span>' : ''), passou ? 'color:#aa0808' : '');
-      }).join('') + '</table>' +
-      '<div style="font-size:12px;color:#556b82;margin-top:6px">Pela data de pagamento (compra no cartão conta no mês da fatura). Anuais e extraordinários ficam fora.</div>');
+    var titulo = r.metasSimulacao ? 'Metas · como este mês teria ficado' : 'Metas do mês · ' + dentro + ' de ' + casal.length + ' dentro';
+    h += cartao(titulo, tabela(r.metas.map(function (m) {
+      var passou = m.valor ? m.gasto > m.valor : m.gasto > 0;
+      return linha(esc_(m.nome), brl_(m.gasto) + (m.valor ? ' <span class="m" style="color:' + CINZA + ';font-weight:400">de ' + brl_(m.valor) + '</span>' : ''), passou ? 'color:' + VERM : '');
+    }).join('')) + nota((r.metasSimulacao && r.metasDesde ? 'As metas começam em ' + nomeM(r.metasDesde) + '; aqui é só uma prévia com os gastos deste mês. ' : '') +
+      'Valores do casal e de cada um, sem anuais e extraordinários.'));
   }
-  if (r.foraAnual || r.foraExtra || r.provisao) {
-    h += cartao('Gastos anuais e extraordinários', '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
-      (r.foraAnual ? linha('Anuais pagos no mês', brl_(r.foraAnual)) : '') + (r.foraExtra ? linha('Extraordinários no mês', brl_(r.foraExtra)) : '') +
-      (r.provisao ? linha('Guardar por mês para os anuais', brl_(r.provisao)) : '') +
-      (r.proxAnuais || []).map(function (a) { return linha('Vence em ' + MESES_[a.mes - 1] + ': ' + esc_(a.nome), brl_(a.valor)); }).join('') + '</table>');
-  }
-  h += cartao('Maiores gastos', '<table style="width:100%;border-collapse:collapse;font-size:14px">' + r.categorias.map(function (c) {
+
+  // Onde foi o dinheiro.
+  h += cartao('Onde foi o dinheiro', tabela(r.categorias.map(function (c) {
     var d = c.media ? (c.valor - c.media) / c.media : null;
-    var tag = d === null ? '' : ' <span style="font-size:12px;color:' + (d > 0.1 ? '#aa0808' : d < -0.1 ? '#256f3a' : '#556b82') + '">' + (d > 0 ? '+' : '') + Math.round(d * 100) + '% vs média</span>';
-    return linha(esc_(c.nome) + tag, brl_(c.valor));
-  }).join('') + '</table>');
-  var prox = MESES_[Number(r.prox.slice(5, 7)) - 1];
-  h += cartao('Contas de ' + prox, '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
+    var sub = c.media ? 'média ' + brl_(c.media) + (d > 0.1 ? ' · <span style="color:' + VERM + '">' + Math.round(d * 100) + '% acima</span>' : d < -0.1 ? ' · <span style="color:' + VERDE + '">' + Math.round(-d * 100) + '% abaixo</span>' : ' · na média') : 'sem gasto nos meses anteriores';
+    return linha(esc_(c.nome), brl_(c.valor), '', sub);
+  }).join('')) + nota('As 6 maiores categorias do mês (casal, dia a dia). Média = gasto mensal médio de ' + nomeM(r.mediaDe) + ' a ' + nomeM(r.mediaAte) + '.'));
+
+  // Próximo mês.
+  var prox = nomeM(r.prox);
+  var totalSai = r.faturas.reduce(function (s, f) { return s + f.valor; }, 0) + r.previsto.reduce(function (s, p) { return s + p.valor; }, 0);
+  h += cartao('Contas de ' + prox, tabela(
     r.faturas.map(function (f) { return linha('Fatura ' + esc_(f.nome.replace(/ Cart[aã]o$/i, '')) + (f.dia ? ' · dia ' + f.dia : ''), brl_(f.valor)); }).join('') +
     r.previsto.map(function (p) { return linha(esc_(p.nome) + (p.dia ? ' · dia ' + p.dia : ''), brl_(p.valor)); }).join('') +
-    linha('Receitas previstas', brl_(r.receitasPrevistas), 'color:#256f3a') + '</table>' +
-    '<div style="font-size:12px;color:#556b82;margin-top:6px">Faturas pelo último saldo conferido; gastos novos no cartão ainda não entram.</div>');
-  h += cartao('Patrimônio', '<div style="font-size:22px;font-weight:700">' + brl_(r.patrimonio) + '</div><div style="font-size:12px;color:#556b82">investimentos, contas e FGTS, menos faturas (saldos conferidos)</div>');
-  if (r.insights.length) h += cartao('Insights', r.insights.map(function (i) { return '<div style="margin:8px 0"><div style="font-weight:600;font-size:14px">' + esc_(i['Titulo']) + '</div><div style="font-size:13px;color:#556b82">' + esc_(i['Texto']) + '</div></div>'; }).join(''));
-  h += cartao('Extratos do mês', '<div style="font-size:14px">Exportem extratos e faturas e coloquem na pasta <a href="' + pasta + '">01 - Entrada</a>. Depois é só pedir ao Claude: "processa a Entrada".</div>' +
-    Object.keys(r.titulares).sort().map(function (t) { return '<div style="font-size:13px;margin-top:8px"><b>' + esc_(t) + ':</b> ' + r.titulares[t].map(esc_).join(', ') + '</div>'; }).join(''));
-  h += '<div style="text-align:center;margin:16px 0"><a href="' + APP_URL_ + '#/analise" style="background:#0064d9;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">Abrir a Análise no app</a></div>';
-  h += '<div style="font-size:11px;color:#8396a8;text-align:center">E-mail automático do Minhas Despesas. Para mudar quem recebe, edite Parametros › E-mails do lembrete de extratos.</div></div>';
+    '<tr><td colspan="2" style="border-top:1px solid #d5dbe1;padding:0"></td></tr>' +
+    linha('<b>Total a pagar</b>', brl_(totalSai)) +
+    linha('Entradas previstas', brl_(r.receitasPrevistas), 'color:' + VERDE)) +
+    nota('Faturas pelo último saldo conferido; compras novas no cartão ainda não entram.'));
+
+  h += cartao('Patrimônio', '<div style="font-size:22px;font-weight:700">' + brl_(r.patrimonio) + '</div>' + nota('Investimentos, contas e FGTS, menos faturas (saldos conferidos).'));
+  if (r.insights.length) h += cartao('Para pensar', r.insights.slice(0, 2).map(function (i) { return '<div style="margin:8px 0"><div style="font-weight:600;font-size:14px">' + esc_(i['Titulo']) + '</div><div class="m" style="font-size:13px;line-height:1.45;color:' + CINZA + '">' + esc_(i['Texto']) + '</div></div>'; }).join(''));
+  h += cartao('Extratos do mês', '<div style="font-size:14px;line-height:1.45">Exportem extratos e faturas e coloquem na pasta <a href="' + pasta + '">01 - Entrada</a>. Depois é só pedir ao Claude: "processa a Entrada".</div>' +
+    Object.keys(r.titulares).sort().map(function (t) { return '<div class="m" style="font-size:13px;margin-top:8px;color:' + CINZA + '"><b>' + esc_(t) + ':</b> ' + r.titulares[t].map(esc_).join(', ') + '</div>'; }).join(''));
+  h += '<div style="text-align:center;margin:16px 0"><a href="' + APP_URL_ + '" style="background:#0064d9;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">Abrir o app</a></div>';
+  h += '<div class="m" style="font-size:11px;color:#8396a8;text-align:center">E-mail automático do Minhas Despesas. Para mudar quem recebe, edite Parametros › E-mails do lembrete de extratos.</div></div></body></html>';
   return h;
 }
 
 function textoResumo_(r, nomeMes, parcial, pasta) {
+  var fora = (r.foraAnual || 0) + (r.foraExtra || 0);
   return 'Resumo de ' + nomeMes + (parcial ? ' (até hoje)' : '') + '\n\n' +
-    'Receitas: ' + brl_(r.receitas) + '\nDespesas: ' + brl_(r.despesas) + '\nSaldo: ' + brl_(r.saldo) + '\nTaxa de poupança: ' + pct_(r.poupanca) + '\n' +
-    'Aporte (sem rendimentos): ' + brl_(r.aporte) + (r.meta ? ' · meta ' + brl_(r.meta) : '') + '\n' +
-    (r.metas && r.metas.length ? 'Metas: ' + r.metas.map(function (m) { return m.nome + ' ' + brl_(m.gasto) + (m.valor ? '/' + brl_(m.valor) : ''); }).join('; ') + '\n' : '') +
-    (r.foraAnual || r.foraExtra ? 'Fora da rotina: anuais ' + brl_(r.foraAnual) + ', extraordinários ' + brl_(r.foraExtra) + '\n' : '') +
+    'Renda do trabalho: ' + brl_(r.receitas - r.rendimentos) + '\n' +
+    'Gastos do dia a dia: ' + brl_(r.despesas - fora) + '\n' +
+    (fora ? 'Anuais e extraordinários: ' + brl_(fora) + '\n' : '') +
+    'Sobrou: ' + brl_(r.aporte) + (r.meta ? ' (meta ' + brl_(r.meta) + ')' : '') + '\n' +
+    (r.metas && r.metas.length ? (r.metasSimulacao ? 'Metas (prévia): ' : 'Metas: ') + r.metas.map(function (m) { return m.nome + ' ' + brl_(m.gasto) + (m.valor ? '/' + brl_(m.valor) : ''); }).join('; ') + '\n' : '') +
     'Patrimônio: ' + brl_(r.patrimonio) + '\n\n' +
     'Extratos do mês: coloquem na pasta 01 - Entrada (' + pasta + ') e peçam ao Claude "processa a Entrada".\n\n' + APP_URL_;
 }
