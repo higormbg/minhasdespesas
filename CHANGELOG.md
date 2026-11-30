@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.9.32 · 29/11/2026
+
+- **Novo lançamento:** abre sempre em Despesa, com a conta Carteira (dinheiro) já marcada.
+- **Novo lançamento:** ao digitar, sugere descrições já usadas; escolhendo uma, categoria e uso vêm da última vez.
+- **Correção:** a data de "hoje" usava o horário UTC e, depois das 21h, já mostrava o dia seguinte (no formulário, no ritmo das metas e no A pagar). Agora usa o fuso do aparelho e se atualiza se o app ficar aberto de um dia para o outro.
+- **Correção:** no iPhone, o campo de data passava da borda do cartão.
+
 ## 1.9.31 · 30/11/2026 (API 1.9.20)
 
 Revisão de redundâncias e desempenho, sem mudar telas nem números (as 22 telas, nas duas visões de datas, conferidas iguais à 1.9.30). Backup antes: branch `backup/1.9.30`.

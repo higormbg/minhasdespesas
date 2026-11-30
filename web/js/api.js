@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.9.31';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.9.31';
+import { CONFIG } from './config.js?v=1.9.32';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.9.32';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -180,7 +180,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.31'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.9.32'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -619,8 +619,21 @@ export const api = {
     const desde = ref ? isoMinusDays(ref, 90) : '';
     d.tx.forEach((t) => { if (t.d > desde) uso[t.c] = (uso[t.c] || 0) + 1; });
     cats = [...cats].sort((a, b) => (uso[b.nome] || 0) - (uso[a.nome] || 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
-    const contas = rankAccounts(d).filter((a) => !['Investimento', 'Conta de investimento', 'FGTS'].includes(a.tipo)).map((a) => a.nome);
-    return { categorias: cats, contas };
+    const ativas = rankAccounts(d).filter((a) => !['Investimento', 'Conta de investimento', 'FGTS'].includes(a.tipo));
+    const contas = ativas.map((a) => a.nome);
+    // Lançamento à mão costuma ser dinheiro: a Carteira vem marcada.
+    const padrao = (ativas.find((a) => a.tipo === 'Dinheiro') || ativas[0] || {}).nome || '';
+    // Descrições já usadas (último ano): ao escolher uma, categoria e uso vêm do lançamento mais recente.
+    const desde1a = ref ? isoMinusDays(ref, 365) : '';
+    const sugestoes = { Despesa: new Map(), Receita: new Map() };
+    [...d.tx].sort((a, b) => (a.d < b.d ? 1 : -1)).forEach((t) => {
+      const m = sugestoes[t.t];
+      if (!m || t.d <= desde1a || !t.s) return;
+      const k = t.s.trim();
+      const s = m.get(k);
+      if (s) s.n += 1; else m.set(k, { c: t.c, u: t.u, n: 1 });
+    });
+    return { categorias: cats, contas, padrao, sugestoes };
   },
 
   /** Contas a pagar: vencidas não pagas (até 15 dias) e as dos próximos `dias` dias. */

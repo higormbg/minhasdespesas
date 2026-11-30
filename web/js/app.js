@@ -1,24 +1,31 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.9.31';
-import { api, txDoMes } from './api.js?v=1.9.31';
-import { lock } from './lock.js?v=1.9.31';
+import { CONFIG } from './config.js?v=1.9.32';
+import { api, txDoMes } from './api.js?v=1.9.32';
+import { lock } from './lock.js?v=1.9.32';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.9.31';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.31';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.31';
+} from './ui.js?v=1.9.32';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.9.32';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.9.32';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
 const prefGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem storage */ } };
+// Data de hoje no fuso do aparelho (toISOString é UTC: depois das 21h já virava o dia seguinte).
+function hojeLocal() {
+  if (CONFIG.MODE === 'demo') return '2026-11-27';
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+}
+
 const state = {
   months: [],
   month: null,
   uso: 'Todos',
-  today: CONFIG.MODE === 'demo' ? '2026-11-27' : new Date().toISOString().slice(0, 10),
+  today: hojeLocal(),
   hidden: prefGet(PRIVACY_KEY) === '1',
   lancOrdem: prefGet('md_ordem_lanc') || 'recentes',
   catOrdem: prefGet('md_ordem_cat') || 'valor',
@@ -1149,21 +1156,26 @@ function parseValor(txt) {
 }
 
 const novo = { tipo: 'Despesa', uso: 'Comum' };
+let novoSug = new Map();
 
 async function viewNovo() {
   renderTopbar({ title: 'Novo lançamento', back: 'history' });
-  const { categorias, contas } = await api.formOptions();
+  const { categorias, contas, padrao, sugestoes } = await api.formOptions();
   const cats = categorias.filter((c) => c.tipo === novo.tipo);
+  // Descrições mais usadas do tipo escolhido (no máximo 300), para o teclado sugerir.
+  novoSug = sugestoes[novo.tipo] || new Map();
+  const sug = [...novoSug].sort((a, b) => b[1].n - a[1].n).slice(0, 300);
   const segBtns = (name, opts, cur) => `<div class="seg seg-btn" role="radiogroup">${opts.map((o) => `<button type="button" role="radio" aria-checked="${o === cur}" class="${o === cur ? 'is-active' : ''}" data-action="novo-${name}" data-value="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   mount(`<form class="card form" data-form="novo" novalidate>
     ${segBtns('tipo', ['Despesa', 'Receita'], novo.tipo)}
     <label class="field field-valor"><span>Valor</span>
       <div class="money-input"><em>R$</em><input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" required></div></label>
-    <label class="field"><span>Descrição</span><input name="descricao" maxlength="120" autocomplete="off" placeholder="Ex.: Feira do sábado" required></label>
+    <label class="field"><span>Descrição</span><input name="descricao" maxlength="120" autocomplete="off" placeholder="Ex.: Feira do sábado" list="novo-sug" data-action="novo-desc" required></label>
+    <datalist id="novo-sug">${sug.map(([k]) => `<option value="${esc(k)}"></option>`).join('')}</datalist>
     <label class="field"><span>Categoria</span><select name="categoria" required>
       ${cats.map((c) => `<option>${esc(c.nome)}</option>`).join('')}</select></label>
     <label class="field"><span>Conta</span><select name="conta" required>
-      ${contas.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
+      ${contas.map((c) => `<option ${c === padrao ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
     <div class="field"><span>Uso</span>${segBtns('uso', USOS.filter((u) => u !== 'Todos'), novo.uso)}</div>
     <label class="field"><span>Data</span><input type="date" name="data" value="${esc(state.today)}" required></label>
     <label class="field"><span>Observação <em>(opcional)</em></span><input name="observacao" maxlength="200" autocomplete="off"></label>
@@ -1563,6 +1575,20 @@ document.addEventListener('submit', async (ev) => {
   }
 });
 
+// Novo lançamento: descrição já usada antes traz a categoria e o uso da última vez.
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  if (!el.dataset || el.dataset.action !== 'novo-desc') return;
+  const s = novoSug.get(el.value.trim());
+  if (!s) return;
+  const f = el.form;
+  if ([...f.elements.categoria.options].some((o) => o.value === s.c)) f.elements.categoria.value = s.c;
+  if (s.u && s.u !== novo.uso) {
+    const b = f.querySelector(`[data-action="novo-uso"][data-value="${CSS.escape(s.u)}"]`);
+    if (b) { novo.uso = s.u; b.parentElement.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('is-active', on); x.setAttribute('aria-checked', String(on)); }); }
+  }
+});
+
 // Filtros em listas (select): categoria/conta mudam a URL; ordenação fica guardada no aparelho.
 document.addEventListener('change', async (ev) => {
   const el = ev.target;
@@ -1605,6 +1631,7 @@ async function route({ keepScroll = false } = {}) {
   if (lock.isLocked()) return viewLock();
   document.body.classList.remove('is-login');
   const { route: r, param } = parseRoute();
+  state.today = hojeLocal();
   renderTabbar(r);
   if (!api.isLoaded()) mount(skeleton());
   try {
@@ -1614,7 +1641,7 @@ async function route({ keepScroll = false } = {}) {
     else if (r === 'investimentos') await viewInvestimentos(param);
     else if (r === 'previsto') await viewPrevisto();
     else if (r === 'analise') await viewAnalise();
-    else if (r === 'novo') await viewNovo();
+    else if (r === 'novo') { novo.tipo = 'Despesa'; novo.uso = 'Comum'; await viewNovo(); }
     else if (r === 'mais') await viewMais(param);
     else await viewHome();
     if (!keepScroll) window.scrollTo(0, 0);
