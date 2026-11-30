@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.10.1';
-import { api, txDoMes } from './api.js?v=1.10.1';
-import { lock } from './lock.js?v=1.10.1';
+import { CONFIG } from './config.js?v=1.10.2';
+import { api, txDoMes } from './api.js?v=1.10.2';
+import { lock } from './lock.js?v=1.10.2';
 import {
-  esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
+  esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.10.1';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.10.1';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.10.1';
+} from './ui.js?v=1.10.2';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.10.2';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.10.2';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -203,7 +203,7 @@ function aPagarCard(list) {
     const valor = b.valor != null ? fmtMoney(b.valor) : '<span class="muted">ver fatura</span>';
     return `<li class="bill ${b.pago ? 'is-paid' : ''}">
       <span class="prev-dia ${q.cls && !b.pago ? `is-${q.cls}` : ''}"><strong>${dia}</strong><em>${WEEKDAYS[new Date(`${b.data}T12:00:00Z`).getUTCDay()]}</em></span>
-      <div><strong>${esc(b.descricao)}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' ? 'extrato' : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span></div>
+      <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' ? 'extrato' : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span></div>
       <div class="bill-right"><span class="row-value">${valor}</span>
         ${b.realizado ? '' : b.pago
     ? `<button class="link-btn" data-action="despagar" data-key="${esc(b.key)}">Desfazer</button>`
@@ -402,7 +402,7 @@ function aporteCard(a, month, prevMes) {
 
 function insightItem(i) {
   const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão' }[i.tipo] || 'Insight';
-  return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${esc(maskText(i.texto))}</p></div></li>`;
+  return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(i.texto))}</p></div></li>`;
 }
 
 function accountItem(a, { compact = false } = {}) {
@@ -914,12 +914,12 @@ function txItem(t, { showDate = false } = {}) {
   const meta = [showDate ? fmtDate(t.d) : null, t.dc ? `compra ${fmtDate(t.dc).slice(0, 5)}` : null, t.c, t.a, t.u,
     t.x === 'E' ? 'extraordinário' : t.x === 'A' ? 'anual' : null].filter(Boolean).map(esc).join(' · ');
   if (!rec && t.v > 0) {
-    return `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${meta} · abate o gasto</span></div>
+    return `<li class="row"><div><strong>${esc(maskDesc(t.s, 'Reembolso'))}</strong><span class="sub">${meta} · abate o gasto</span></div>
       <span class="row-value pos">−${fmtMoney(t.v)}</span></li>`;
   }
   // Receita negativa (ex.: variação cambial para baixo) aparece com "−", sem o "+".
   const pos = rec && t.v >= 0;
-  return `<li class="row"><div><strong>${esc(t.s)}</strong><span class="sub">${meta}</span></div>
+  return `<li class="row"><div><strong>${esc(maskDesc(t.s, t.c || 'Lançamento'))}</strong><span class="sub">${meta}</span></div>
     <span class="row-value ${pos ? 'pos' : ''}">${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}</span></li>`;
 }
 
@@ -933,8 +933,8 @@ function porSubCard(cat, lista) {
     return a === b ? a : `${a} a ${b}`;
   };
   const itens = lista.map((g) => {
-    const linhas = g.itens.slice().reverse().map((t) => `<li class="row"><div><strong>${esc(t.descricao)}</strong><span class="sub">${fmtDate(t.data)} · ${esc(t.contaNome)}</span></div><span class="row-value ${t.valor > 0 ? 'pos' : ''}">${t.valor > 0 ? '−' : ''}${fmtMoney(Math.abs(t.valor))}</span></li>`).join('');
-    const pend = g.pendentes.map((p) => `<li class="row"><div><strong>${esc(p.descricao)}</strong><span class="sub">previsto · ${esc(fmtMonthShort(p.mes))} · ${esc(p.contaNome || '')}</span></div><span class="row-value muted">${fmtMoney(-p.valor)}</span></li>`).join('');
+    const linhas = g.itens.slice().reverse().map((t) => `<li class="row"><div><strong>${esc(maskDesc(t.descricao))}</strong><span class="sub">${fmtDate(t.data)} · ${esc(t.contaNome)}</span></div><span class="row-value ${t.valor > 0 ? 'pos' : ''}">${t.valor > 0 ? '−' : ''}${fmtMoney(Math.abs(t.valor))}</span></li>`).join('');
+    const pend = g.pendentes.map((p) => `<li class="row"><div><strong>${esc(maskDesc(p.descricao, 'Previsto'))}</strong><span class="sub">previsto · ${esc(fmtMonthShort(p.mes))} · ${esc(p.contaNome || '')}</span></div><span class="row-value muted">${fmtMoney(-p.valor)}</span></li>`).join('');
     const sub = [`pago ${fmtMoney(g.pago)}`, g.falta ? `falta ${fmtMoney(g.falta)}` : null, periodo(g)].filter(Boolean).join(' · ');
     return `<details class="more sub-grupo"><summary><span><strong>${esc(g.nome)}</strong><span class="sub">${sub}</span></span><span class="row-value">${fmtMoney(g.pago + g.falta)}</span></summary>
       <ul class="list">${pend}${linhas}</ul></details>`;
@@ -958,7 +958,7 @@ async function viewCategoria(cat) {
     ${porSubCard(cat, d.porSub)}
     ${porConta.length ? card('Por conta ou cartão', `<ul class="list">${porConta.map(([n, v]) => `<li><a class="row row-link" href="${lancHref({ cat, tipo: 'Despesa', conta: n })}"><span>${esc(n)}</span><span class="row-value">${fmtMoney(v)}</span></a></li>`).join('')}</ul>`) : ''}
     ${card(`Lançamentos · ${fmtMonth(state.month)}`, d.lancamentos.length
-      ? `<ul class="list">${d.lancamentos.map((t) => `<li class="row"><div><strong>${esc(t.descricao)}</strong><span class="sub">${fmtDate(t.data)} · ${esc(t.contaNome)} · ${esc(t.uso)}</span></div><span class="row-value">${fmtMoney(-t.valor)}</span></li>`).join('')}</ul>`
+      ? `<ul class="list">${d.lancamentos.map((t) => `<li class="row"><div><strong>${esc(maskDesc(t.descricao))}</strong><span class="sub">${fmtDate(t.data)} · ${esc(t.contaNome)} · ${esc(t.uso)}</span></div><span class="row-value">${fmtMoney(-t.valor)}</span></li>`).join('')}</ul>`
       : '<p class="muted">Nenhum lançamento neste mês.</p>')}`);
 }
 
@@ -1174,7 +1174,7 @@ async function viewNovo() {
   const cats = categorias.filter((c) => c.tipo === novo.tipo);
   // Descrições mais usadas do tipo escolhido (no máximo 300), para o teclado sugerir.
   novoSug = sugestoes[novo.tipo] || new Map();
-  const sug = [...novoSug].sort((a, b) => b[1].n - a[1].n).slice(0, 300);
+  const sug = isHidden() ? [] : [...novoSug].sort((a, b) => b[1].n - a[1].n).slice(0, 300);
   const segBtns = (name, opts, cur) => `<div class="seg seg-btn" role="radiogroup">${opts.map((o) => `<button type="button" role="radio" aria-checked="${o === cur}" class="${o === cur ? 'is-active' : ''}" data-action="novo-${name}" data-value="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   mount(`<form class="card form" data-form="novo" novalidate>
     ${segBtns('tipo', ['Despesa', 'Receita'], novo.tipo)}
@@ -1228,7 +1228,7 @@ function previstoItens(d) {
     }
     const sub = [i.conta, i.compraEm ? `compra ${i.compraEm.slice(8, 10)}/${i.compraEm.slice(5, 7)} · vence na fatura` : null, i.quando?.antecipado ? `antecipado: dia ${i.dia} cai no fim de semana` : null,
       i.status && i.status !== 'Previsto' ? i.status : null].filter(Boolean).map(esc).join(' · ');
-    return `<li class="row prev-row">${quando}<div><strong>${esc(i.descricao)}</strong>${sub ? `<span class="sub">${sub}</span>` : ''}</div><span class="row-value ${i.valor > 0 ? 'pos' : ''}">${fmtMoney(i.valor)}</span></li>`;
+    return `<li class="row prev-row">${quando}<div><strong>${esc(i.fatura ? i.descricao : maskDesc(i.descricao, i.categoria || (i.valor > 0 ? 'Receita prevista' : 'Despesa prevista')))}</strong>${sub ? `<span class="sub">${sub}</span>` : ''}</div><span class="row-value ${i.valor > 0 ? 'pos' : ''}">${fmtMoney(i.valor)}</span></li>`;
   });
 }
 
@@ -1242,7 +1242,7 @@ function fechamentoCard(real, prev) {
       <tr><td>Receitas</td><td>${fmtNum(real.receitas)}</td><td class="in">${prev.rec ? '+' + fmtNum(prev.rec) : '—'}</td><td class="in"><strong>${fmtNum(rec)}</strong></td></tr>
       <tr><td>Despesas</td><td>${fmtNum(real.despesas)}</td><td class="out">${prev.desp ? '+' + fmtNum(prev.desp) : '—'}</td><td class="out"><strong>${fmtNum(desp)}</strong></td></tr>
     </tbody><tfoot><tr><td>Saldo</td><td class="${real.saldo >= 0 ? 'in' : 'out'}">${fmtNum(real.saldo)}</td><td></td><td class="${saldo >= 0 ? 'in' : 'out'}"><strong>${fmtNum(saldo)}</strong></td></tr></tfoot></table>
-    <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${prev.pendentes.filter((i) => i.valor > 0).map((i) => esc(i.descricao)).join(', ') || 'nenhuma receita'}). ${api.visao() === 'compra' ? 'Compras no cartão contam no dia da compra.' : 'Compras no cartão contam no mês em que a fatura vence; as já feitas aparecem como "Fatura" nos meses seguintes.'}</p>`);
+    <p class="fine">Em R$. "Falta" é o Previsto até o fim do mês (${(() => { const rs = prev.pendentes.filter((i) => i.valor > 0); if (!rs.length) return 'nenhuma receita'; return isHidden() ? `${rs.length} ${rs.length === 1 ? 'receita prevista' : 'receitas previstas'}` : rs.map((i) => esc(i.descricao)).join(', '); })()}). ${api.visao() === 'compra' ? 'Compras no cartão contam no dia da compra.' : 'Compras no cartão contam no mês em que a fatura vence; as já feitas aparecem como "Fatura" nos meses seguintes.'}</p>`);
 }
 
 /** Saldo de cada mês e acumulado, a partir do fechamento previsto do mês atual. */
@@ -1371,7 +1371,7 @@ async function viewMais(section) {
     const rs = await api.reimbursements();
     const aberto = rs.filter((r) => r.status !== 'Quitado' && r.status !== 'Encerrado').reduce((s, r) => s + (r.combinado - r.recebido), 0);
     if (!rs.length) return mount(card('', '<p class="muted">Nenhum reembolso em aberto.</p>'));
-    return mount(`<p class="lead">A receber: <strong>${fmtMoney(aberto)}</strong></p>` + card('', `<ul class="list">${rs.map((r) => `<li class="row"><div><strong>${esc(r.descricao)}</strong><span class="sub">${esc(r.quemDeve)} · recebido ${fmtMoney(r.recebido)} de ${fmtMoney(r.combinado)}${r.dias != null ? ` · há ${r.dias} dias` : ''}</span></div>${badge(r.status, r.status === 'Quitado' ? 'ok' : r.status === 'Parcial' ? 'warn' : 'bad')}</li>`).join('')}</ul>`));
+    return mount(`<p class="lead">A receber: <strong>${fmtMoney(aberto)}</strong></p>` + card('', `<ul class="list">${rs.map((r) => `<li class="row"><div><strong>${esc(maskDesc(r.descricao, 'Reembolso'))}</strong><span class="sub">${esc(maskDesc(r.quemDeve, 'Pessoa'))} · recebido ${fmtMoney(r.recebido)} de ${fmtMoney(r.combinado)}${r.dias != null ? ` · há ${r.dias} dias` : ''}</span></div>${badge(r.status, r.status === 'Quitado' ? 'ok' : r.status === 'Parcial' ? 'warn' : 'bad')}</li>`).join('')}</ul>`));
   }
   renderTopbar({ title: 'Mais' });
   mount(`
@@ -1459,7 +1459,7 @@ document.addEventListener('click', async (ev) => {
     el.disabled = true;
     try {
       await api.markPaid(b, action === 'pagar');
-      toast(action === 'pagar' ? `${b.descricao}: marcado como pago.` : 'Desfeito.');
+      toast(action === 'pagar' ? `${b.fatura ? b.descricao : maskDesc(b.descricao, 'Conta')}: marcado como pago.` : 'Desfeito.');
     } catch (e) {
       toast(e.message || 'Não foi possível salvar.');
       api.reload().catch(() => {});

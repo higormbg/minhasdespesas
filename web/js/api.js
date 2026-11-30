@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.10.1';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.10.1';
+import { CONFIG } from './config.js?v=1.10.2';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.10.2';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -180,7 +180,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.10.1'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.10.2'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -515,7 +515,7 @@ function bills(d, today, dias) {
   // Despesas previstas fora do cartão (aluguel, energia, boletos…). As do cartão saem na fatura.
   (d.forecast || []).filter((f) => meses.includes(f.mes)).forEach((f) => f.itens.forEach((i) => {
     if (i.tipo !== 'Despesa' || !i.dia || !i.id || tipoConta[i.conta] === 'Cartão de crédito') return;
-    out.push({ key: `${f.mes}|${i.id}`, data: dateIn(f.mes, i.dia), descricao: i.descricao, conta: i.conta, valor: -i.valor, realizado: i.status && i.status !== 'Previsto' });
+    out.push({ key: `${f.mes}|${i.id}`, data: dateIn(f.mes, i.dia), descricao: i.descricao, categoria: i.categoria, conta: i.conta, valor: -i.valor, realizado: i.status && i.status !== 'Previsto' });
   }));
   // Faturas de cartão, pelo dia de vencimento cadastrado na conta.
   (d.accounts || []).filter((a) => a.tipo === 'Cartão de crédito' && a.diaVencimento).forEach((a) => {

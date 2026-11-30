@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.10.1';
+import { CONFIG } from './config.js?v=1.10.2';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -46,6 +46,11 @@ export const fmtPct = (v) => (v == null ? '—' : hidden ? '••%' : pct.forma
 /** Percentual de referência (CDI, meta de 20%, IBGE, retorno esperado): sempre visível. */
 export const fmtPctRef = (v) => (v == null ? '—' : pct.format(v));
 export const isHidden = () => hidden;
+/**
+ * Descrição (lançamento, conta prevista, reembolso): no modo privado vira um rótulo genérico,
+ * para não mostrar nomes de pessoas, lojas nem o motivo do gasto.
+ */
+export const maskDesc = (texto, generico = 'Lançamento') => (hidden ? generico : String(texto ?? ''));
 export const fmtMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_FULL[m - 1]} ${y}`; };
 export const fmtMonthShort = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_PT[m - 1]}/${String(y).slice(2)}`; };
 export const fmtDate = (iso) => { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
