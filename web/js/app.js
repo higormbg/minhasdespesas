@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.10.2';
-import { api, txDoMes } from './api.js?v=1.10.2';
-import { lock } from './lock.js?v=1.10.2';
+import { CONFIG } from './config.js?v=1.11.0';
+import { api, txDoMes } from './api.js?v=1.11.0';
+import { lock } from './lock.js?v=1.11.0';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.10.2';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.10.2';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.10.2';
+} from './ui.js?v=1.11.0';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.11.0';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.11.0';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -217,6 +217,52 @@ function aPagarCard(list) {
   </section>`;
 }
 
+/* ---------- Lembretes (seguros, impostos, assinaturas anuais, renovações de acesso) ---------- */
+const lembretesById = new Map();
+const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const repeteTxt = (n) => (!n ? 'uma vez' : n === 12 ? 'todo ano' : n === 1 ? 'todo mês' : `a cada ${n} meses`);
+
+function lembreteQuando(l) {
+  if (l.dias < 0) return { txt: `venceu há ${-l.dias} ${l.dias === -1 ? 'dia' : 'dias'}`, cls: 'bad' };
+  if (l.dias === 0) return { txt: 'vence hoje', cls: 'bad' };
+  if (l.dias <= 7) return { txt: `vence em ${l.dias} ${l.dias === 1 ? 'dia' : 'dias'}`, cls: 'warn' };
+  if (l.vence.slice(0, 7) === state.today.slice(0, 7)) return { txt: 'vence este mês', cls: 'warn' };
+  return { txt: l.dias <= 62 ? `vence em ${l.dias} dias` : `vence ${fmtMonthShort(l.vence.slice(0, 7))}`, cls: '' };
+}
+
+function lembreteLinha(l, { completo = false } = {}) {
+  const feito = l.feitoRecente && !l.pendente;
+  const data = feito && l.anterior ? l.anterior : l.vence;
+  const q = lembreteQuando(l);
+  const nome = maskDesc(l.item, l.tipo || 'Lembrete');
+  const sub = feito
+    ? `feito em ${fmtDate(l.feitoEm).slice(0, 5)}${l.feitoPor ? ` (${esc(l.feitoPor)})` : ''}${l.repete ? ` · próximo ${esc(fmtMonthShort(l.vence.slice(0, 7)))}` : ''}`
+    : `${isHidden() ? '' : `${esc(l.tipo || 'Lembrete')} · `}<span class="bill-when ${l.pendente ? q.cls : ''}">${q.txt}</span>${completo ? ` · ${repeteTxt(l.repete)}` : ''}`;
+  const como = l.como && !isHidden() && (completo || l.pendente) ? `<span class="fine lemb-como${completo ? '' : ' is-clamp'}">${esc(l.como)}</span>` : '';
+  const botao = feito
+    ? `<button class="link-btn" data-action="lemb-desfazer" data-id="${esc(l.id)}">Desfazer</button>`
+    : (l.pendente || completo) && !(!l.repete && l.feitoEm)
+      ? `<button class="btn-pay" data-action="lemb-feito" data-id="${esc(l.id)}" aria-label="Já fiz: ${esc(nome)}">${icon('check', 'ico ico-sm')}Já fiz</button>` : '';
+  return `<li class="bill lemb${completo ? ' is-full' : ''} ${feito ? 'is-paid' : ''}">
+    <span class="prev-dia ${l.pendente && q.cls ? `is-${q.cls}` : ''}"><strong>${data.slice(8, 10)}</strong><em>${MESES_ABREV[Number(data.slice(5, 7)) - 1]}</em></span>
+    <div><strong>${esc(nome)}</strong><span class="sub">${sub}</span>${como}</div>
+    <div class="bill-right">${l.valor != null ? `<span class="row-value">${fmtMoney(l.valor)}</span>` : ''}${botao}</div></li>`;
+}
+
+/** Início: o que vence neste mês, o que já venceu e o que está dentro do aviso, com "Já fiz". */
+function lembretesCard(list) {
+  list.forEach((l) => lembretesById.set(l.id, l));
+  const abertos = list.filter((l) => l.pendente);
+  const feitos = list.filter((l) => l.feitoRecente && !l.pendente);
+  if (!abertos.length && !feitos.length) return '';
+  const atrasados = abertos.filter((l) => l.dias < 0).length;
+  const titulo = abertos.length ? `Lembretes · ${abertos.length}${atrasados ? ` · ${atrasados} vencido${atrasados > 1 ? 's' : ''}` : ''}` : 'Lembretes · em dia';
+  return `<section class="card bills ${atrasados ? 'has-late' : ''}"><header class="card-head"><h2>${esc(titulo)}</h2><a class="link" href="#/mais/lembretes">Todos</a></header>
+    ${abertos.length ? `<ul class="list">${abertos.map((l) => lembreteLinha(l)).join('')}</ul>` : '<p class="muted">Nada vencendo agora.</p>'}
+    ${feitos.length ? `<details class="more"><summary><span>Feitos · ${feitos.length}</span></summary><ul class="list">${feitos.map((l) => lembreteLinha(l)).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
 function patrimonioCard(p) {
   return `<a class="card networth" href="#/investimentos">
     <span class="networth-label">Patrimônio</span>
@@ -338,8 +384,8 @@ function metasCard(r, month, { compacto = false } = {}) {
 
 async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, , , insights, accounts, invest, contas, forecast, metas, aporte] = await Promise.all([
-    api.summary(state.month, state.uso), null, null,
+  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte] = await Promise.all([
+    api.summary(state.month, state.uso), api.lembretes(state.today), null,
     api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
     api.metas(state.month), api.aporte(state.month),
   ]);
@@ -365,6 +411,7 @@ async function viewHome() {
   const ins = insights.slice(0, 2).map(insightItem).join('');
   mount(`
     ${aPagarCard(contas)}
+    ${lembretesCard(lembs)}
     ${kpis}
     ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
@@ -1366,6 +1413,19 @@ async function viewMais(section) {
       + (outras.length ? card('Pouco movimento', lista(outras)) : '')
       + '<p class="fine">A ordem segue o movimento dos últimos 90 dias e se ajusta sozinha. Em dia: até 7 dias · Atenção: 8 a 30 · Desatualizado: mais de 30.</p>');
   }
+  if (section === 'lembretes') {
+    renderTopbar({ title: 'Lembretes', back: '#/mais' });
+    const ls = await api.lembretes(state.today);
+    ls.forEach((l) => lembretesById.set(l.id, l));
+    const agora = ls.filter((l) => l.pendente || (l.feitoRecente && !l.pendente));
+    const depois = ls.filter((l) => !agora.includes(l) && !(!l.repete && l.feitoEm));
+    const lista = (xs) => `<ul class="list">${xs.map((l) => lembreteLinha(l, { completo: true })).join('')}</ul>`;
+    return mount(
+      (agora.length ? card('Agora', lista(agora)) : '')
+      + (depois.length ? card('Próximos', lista(depois)) : '')
+      + (!ls.length ? card('', '<p class="muted">Nenhum lembrete cadastrado.</p>') : '')
+      + '<p class="fine">Aparecem no Início no mês em que vencem (ou antes, pelo aviso de cada um). "Já fiz" pula a data para o próximo ciclo; dá para desfazer. Renovou antes? Pode marcar aqui mesmo. Para incluir ou mudar, edite a aba Lembretes da planilha (ou me peça). O vencimento do Open Finance entra sozinho.</p>');
+  }
   if (section === 'reembolsos') {
     renderTopbar({ title: 'Reembolsos', back: '#/mais' });
     const rs = await api.reimbursements();
@@ -1376,6 +1436,7 @@ async function viewMais(section) {
   renderTopbar({ title: 'Mais' });
   mount(`
     ${card('', `<ul class="menu">
+      <li><a href="#/mais/lembretes">Lembretes e vencimentos</a></li>
       <li><a href="#/mais/reembolsos">Reembolsos a receber</a></li>
       <li><a href="#/mais/contas">Contas e atualização</a></li>
       <li><a href="#/mais/insights">Todos os insights</a></li>
@@ -1460,6 +1521,19 @@ document.addEventListener('click', async (ev) => {
     try {
       await api.markPaid(b, action === 'pagar');
       toast(action === 'pagar' ? `${b.fatura ? b.descricao : maskDesc(b.descricao, 'Conta')}: marcado como pago.` : 'Desfeito.');
+    } catch (e) {
+      toast(e.message || 'Não foi possível salvar.');
+      api.reload().catch(() => {});
+    }
+    return;
+  }
+  if (action === 'lemb-feito' || action === 'lemb-desfazer') {
+    const l = lembretesById.get(el.dataset.id);
+    if (!l) return;
+    el.disabled = true;
+    try {
+      await api.markLembrete(l, action === 'lemb-feito', state.today);
+      toast(action === 'lemb-feito' ? `${maskDesc(l.item, l.tipo || 'Lembrete')}: feito.${l.repete ? ` Próximo em ${fmtMonthShort(shiftMonth(l.vence.slice(0, 7), l.repete))}.` : ''}` : 'Desfeito.');
     } catch (e) {
       toast(e.message || 'Não foi possível salvar.');
       api.reload().catch(() => {});

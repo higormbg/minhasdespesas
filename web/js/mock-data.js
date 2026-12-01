@@ -127,3 +127,10 @@ export const INSIGHTS = [
   { tipo: 'reembolso', titulo: 'R$ 630 a receber', texto: 'R$ 150 da empresa (parcial, há 19 dias) e R$ 480 dos ingressos (há 34 dias).', valor: 630 },
   { tipo: 'vazamento', titulo: 'Assinatura sem uso aparente', texto: 'O app de academia é cobrado todo mês há 6 meses. Se não estiver em uso, a economia é de R$ 89,90 por mês.', valor: 89.9 },
 ];
+
+export const LEMBRETES = [
+  { id: 'L01', item: 'IPVA da moto', tipo: 'Imposto', vence: '2026-12-20', repete: 12, avisar: 30, valor: 980, como: 'Pagar no site da Secretaria da Fazenda, com desconto à vista.', feitoEm: null, feitoPor: '', anterior: null },
+  { id: 'L02', item: 'Assinatura anual de streaming', tipo: 'Assinatura', vence: '2026-11-25', repete: 12, avisar: 15, valor: 190, como: 'Confirmar se ainda vale renovar.', feitoEm: null, feitoPor: '', anterior: null },
+  { id: 'L03', item: 'Seguro do carro', tipo: 'Seguro', vence: '2027-08-19', repete: 12, avisar: 30, valor: 2400, como: 'Cotar antes de renovar.', feitoEm: null, feitoPor: '', anterior: null },
+  { id: 'L04', item: 'Trocar a chave de segurança do app', tipo: 'Sistema', vence: '2027-11-27', repete: 12, avisar: 30, valor: null, como: 'Gerar a chave nova no projeto da API.', feitoEm: null, feitoPor: '', anterior: null },
+];

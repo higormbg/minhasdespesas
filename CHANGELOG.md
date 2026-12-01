@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.11.0 · 01/12/2026
+
+- **Lembretes de vencimento:** card no Início com o que vence no mês (ou dentro do aviso de cada item) e o que já venceu, com **Já fiz** e **Desfazer**. Ao marcar, a data pula para o próximo ciclo (todo ano, a cada 6 meses…). Lista completa em **Mais › Lembretes e vencimentos**, onde dá para marcar uma renovação antecipada. Os itens ficam na aba Lembretes da planilha.
+- O vencimento da autorização do Open Finance entra sozinho nos lembretes.
+- API 1.9.21: lembretes no snapshot e ação `lembrete.feito` (confere a data vista no app para não pular duas vezes).
+
 ## API · Open Finance (piloto) · 30/11/2026
 
 - **Importação só leitura pelo Meu Pluggy:** função `importarOpenFinance` na API, rodando só por gatilho diário (não é ação do app nem da web). Grava as transações na aba Importados (área de espera) com o mínimo: data, descrição, valor, parcela e a conta do app; sem CPF, agência ou número de conta. A rotina do Claude categoriza, confere duplicidade e lança. Credenciais só nas Propriedades do script. Inerte até ser configurada.

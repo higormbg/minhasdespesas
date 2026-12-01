@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.10.2';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.10.2';
+import { CONFIG } from './config.js?v=1.11.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.11.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -110,6 +110,7 @@ function demoDataset(mock) {
     forecast: mock.FORECAST,
     reimbursements: mock.REIMBURSEMENTS,
     insights: mock.INSIGHTS,
+    lembretes: mock.LEMBRETES || [],
   };
 }
 
@@ -180,7 +181,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.10.2'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.11.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -536,6 +537,29 @@ function bills(d, today, dias) {
     .sort((a, b) => a.data.localeCompare(b.data) || (b.valor || 0) - (a.valor || 0));
 }
 
+// ---------- Lembretes (seguros, impostos, assinaturas anuais, renovações) ----------
+
+function somaMeses(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const alvo = shiftMonth(`${y}-${pad2(m)}`, n);
+  return `${alvo}-${pad2(Math.min(d, diasNoMes(alvo)))}`;
+}
+
+/**
+ * Situação de cada lembrete em relação a hoje. Pendente: vence neste mês (ou já venceu) ou está
+ * dentro do aviso. Feito há pouco (até 40 dias): aparece riscado, com "Desfazer".
+ */
+function lembretes(d, today) {
+  const mes = today.slice(0, 7);
+  return (d.lembretes || []).filter((l) => l.vence).map((l) => {
+    const dias = Math.round((Date.parse(l.vence) - Date.parse(today)) / 86400000);
+    const feitoUnico = !l.repete && Boolean(l.feitoEm);
+    const pendente = !feitoUnico && (l.vence.slice(0, 7) <= mes || dias <= (l.avisar ?? 30));
+    const feitoRecente = Boolean(l.feitoEm) && Math.round((Date.parse(today) - Date.parse(l.feitoEm)) / 86400000) <= 40;
+    return { ...l, dias, pendente, feitoRecente };
+  }).sort((a, b) => a.vence.localeCompare(b.vence));
+}
+
 // ---------- API pública do módulo ----------
 
 export const api = {
@@ -650,6 +674,35 @@ export const api = {
     if (DEMO) return { ok: true };
     try {
       return await request('pay.mark', { chave: bill.key, pago, descricao: bill.descricao, valor: bill.valor, vencimento: bill.data });
+    } finally {
+      refresh(null);
+    }
+  },
+
+  /** Lembretes com a situação em relação a hoje. */
+  async lembretes(today) { return lembretes(await load(), today); },
+
+  /** "Já fiz" / "Desfazer": a data pula para o próximo ciclo na hora e a planilha confirma. */
+  async markLembrete(l, feito = true, today = new Date().toISOString().slice(0, 10)) {
+    const d = await load();
+    const x = (d.lembretes || []).find((y) => y.id === l.id);
+    if (!x) return { ok: false };
+    const visto = x.vence;
+    if (feito) {
+      x.anterior = x.vence;
+      if (x.repete) x.vence = somaMeses(x.vence, x.repete);
+      x.feitoEm = today;
+      x.feitoPor = 'você';
+    } else {
+      x.vence = x.anterior || x.vence;
+      x.anterior = null;
+      x.feitoEm = null;
+      x.feitoPor = '';
+    }
+    emit('data');
+    if (DEMO) return { ok: true };
+    try {
+      return await request('lembrete.feito', { id: x.id, vence: visto, feito });
     } finally {
       refresh(null);
     }
