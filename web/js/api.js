@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.11.0';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.11.0';
+import { CONFIG } from './config.js?v=1.11.1';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.11.1';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -181,7 +181,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.11.0'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.11.1'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -594,7 +594,16 @@ export const api = {
     return dataset;
   },
 
-  async months() { const d = await atual(); return { months: d.months, current: d.current }; },
+  /**
+   * Meses com dados e o mês atual. O mês de hoje (no fuso do aparelho) entra sempre, mesmo sem
+   * lançamento ainda: no dia 1 o app já abre no mês novo.
+   */
+  async months(mesHoje) {
+    const d = await atual();
+    if (DEMO || !mesHoje) return { months: d.months, current: d.current };
+    const months = d.months.includes(mesHoje) ? d.months : [...d.months, mesHoje].sort();
+    return { months, current: mesHoje };
+  },
   async summary(month, uso) { return summary(await atual(), month, uso); },
   async categories(month, uso, tipo) { return categories(await atual(), month, uso, tipo); },
   async usoSplit(month) { return usoSplit(await atual(), month); },

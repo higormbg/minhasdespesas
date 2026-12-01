@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.11.0';
+import { CONFIG } from './config.js?v=1.11.1';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -29,10 +29,12 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 let hidden = false;
 export const setHidden = (v) => { hidden = Boolean(v); };
 const MASK = 'R$ •••••';
-export const fmtMoney = (v) => (v == null ? '—' : hidden ? MASK : money.format(v));
+// Menos de meio centavo vira zero (evita "-R$ 0,00" em mês ainda sem lançamentos).
+const semZeroNegativo = (v) => (Math.abs(v) < 0.005 ? 0 : v);
+export const fmtMoney = (v) => (v == null ? '—' : hidden ? MASK : money.format(semZeroNegativo(v)));
 const plain = new Intl.NumberFormat(CONFIG.LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Número sem "R$" (tabelas estreitas, com a moeda no cabeçalho). */
-export const fmtNum = (v) => (v == null ? '—' : hidden ? '•••' : plain.format(v));
+export const fmtNum = (v) => (v == null ? '—' : hidden ? '•••' : plain.format(semZeroNegativo(v)));
 const inteiro = new Intl.NumberFormat(CONFIG.LOCALE, { maximumFractionDigits: 0 });
 /** Número inteiro sem "R$" (tabelas com várias colunas). */
 export const fmtInt = (v) => (v == null ? '—' : hidden ? '•••' : inteiro.format(v));
