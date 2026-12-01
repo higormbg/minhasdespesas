@@ -56,14 +56,18 @@ function pluggyGet_(caminho, chave) {
   return JSON.parse(res.getContentText());
 }
 
-/** Todas as páginas de transações de uma conta no período. */
+/**
+ * Todas as transações de uma conta no período. Usa GET /v2/transactions (paginação por cursor);
+ * o /transactions por página foi desativado pela Pluggy (HTTP 410). O "next" vem pronto
+ * ("?accountId=...&after=...") e não deve ser montado nem alterado.
+ */
 function pluggyTransacoes_(contaId, de, ate, chave) {
-  var out = [], pagina = 1, total = 1;
-  while (pagina <= total && pagina <= 50) {
-    var r = pluggyGet_('/transactions?accountId=' + encodeURIComponent(contaId) + '&from=' + de + '&to=' + ate + '&pageSize=500&page=' + pagina, chave);
+  var out = [];
+  var consulta = '?accountId=' + encodeURIComponent(contaId) + '&dateFrom=' + de + '&dateTo=' + ate;
+  for (var paginas = 0; consulta && paginas < 50; paginas++) {
+    var r = pluggyGet_('/v2/transactions' + consulta, chave);
     out = out.concat(r.results || []);
-    total = r.totalPages || 1;
-    pagina += 1;
+    consulta = r.next || null;
   }
   return out;
 }
