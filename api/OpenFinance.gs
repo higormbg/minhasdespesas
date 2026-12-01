@@ -92,6 +92,19 @@ function mapaContasOpenFinance_() {
   return mapa;
 }
 
+/**
+ * Descrição sem dados bancários: TED/Pix às vezes trazem agência, conta ou CPF/CNPJ no texto.
+ * Troca esses números por "•••" (a descrição continua servindo para categorizar).
+ */
+function descricaoSegura_(txt) {
+  return String(txt || '')
+    .replace(/\b(AGE?|AG[ÊE]NCIA|AG|CTA|CONTA|C\/C|CC)\b\.?:?\s*[\d][\d.\-\s]*\d/gi, '$1 •••')
+    .replace(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '•••')
+    .replace(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '•••')
+    .replace(/\d{6,}/g, '•••')
+    .replace(/\s{2,}/g, ' ').trim().slice(0, 200);
+}
+
 function isoDia_(d) { return Utilities.formatDate(d, TZ, 'yyyy-MM-dd'); }
 
 /** Valor com o sinal do app: saída negativa, entrada positiva (vale para conta e cartão). */
@@ -119,7 +132,10 @@ function importarOpenFinance() {
     var props = PropertiesService.getScriptProperties();
     var desde = String(props.getProperty('PLUGGY_DESDE') || '').trim();
     var inicio = new Date(hoje.getTime() - IMP_RELER_DIAS * 86400000);
-    var de = ultima > 1 || !/^\d{4}-\d{2}-\d{2}$/.test(desde) ? isoDia_(inicio) : desde;
+    // PLUGGY_DESDE vale uma vez por valor: trocar a data faz uma nova busca desde ela (sem duplicar,
+    // pelo ID); depois volta a reler só os últimos dias.
+    var usarDesde = /^\d{4}-\d{2}-\d{2}$/.test(desde) && desde !== String(props.getProperty('PLUGGY_DESDE_FEITO') || '');
+    var de = usarDesde ? desde : isoDia_(inicio);
     var ate = isoDia_(hoje);
     var novos = [], atualizados = 0, semConta = {};
 
@@ -150,7 +166,7 @@ function importarOpenFinance() {
             }
             var m = t.creditCardMetadata || {};
             novos.push([
-              t.id, new Date(t.date), String(t.description || '').slice(0, 200), valorOpenFinance_(t), nome, situacaoBanco,
+              t.id, new Date(t.date), descricaoSegura_(t.description), valorOpenFinance_(t), nome, situacaoBanco,
               m.totalInstallments > 1 ? m.installmentNumber + '/' + m.totalInstallments : '',
               m.purchaseDate ? new Date(m.purchaseDate) : '', hoje, 'Novo', '', '',
             ]);
@@ -166,6 +182,7 @@ function importarOpenFinance() {
       sh.getRange(2, 8, sh.getLastRow() - 1, 2).setNumberFormat('dd/MM/yyyy');
       sh.getRange(2, 4, sh.getLastRow() - 1, 1).setNumberFormat('#,##0.00');
     }
+    if (usarDesde) props.setProperty('PLUGGY_DESDE_FEITO', desde);
     var faltam = Object.keys(semConta).length;
     resumo = novos.length + ' novas, ' + atualizados + ' atualizadas (' + de + ' a ' + ate + ')' +
       (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas' : '');
