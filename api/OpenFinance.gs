@@ -192,7 +192,9 @@ function importarOpenFinance() {
             novos.push([
               t.id, new Date(t.date), descricaoSegura_(t.description, a.owner || c.nome), valorOpenFinance_(t), nome, situacaoBanco,
               m.totalInstallments > 1 ? m.installmentNumber + '/' + m.totalInstallments : '',
-              m.purchaseDate ? new Date(m.purchaseDate) : '', hoje, 'Novo', '', '',
+              m.purchaseDate ? new Date(m.purchaseDate) : '', hoje, 'Novo', '',
+              // Cartão adicional: o final do cartão diz quem comprou (só os 4 últimos dígitos).
+              m.cardNumber ? 'Cartão final ' + String(m.cardNumber).replace(/\D/g, '').slice(-4) : '',
             ]);
             existentes[t.id] = { linha: 0, situacao: situacaoBanco };
           });
