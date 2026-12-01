@@ -122,6 +122,16 @@ function importarOpenFinance() {
     cfgs.forEach(function (c) {
       var chave = pluggyChave_(c);
       c.items.forEach(function (itemId) {
+        // Vencimento da autorização vira lembrete no app (aba Lembretes), com "Já fiz".
+        try {
+          var item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
+          var banco = (item.connector && item.connector.name) || 'banco';
+          if (item.consentExpiresAt) {
+            lembreteAutomatico_('OF-' + itemId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8), 'Renovar Open Finance · ' + banco + ' (' + c.pessoa.charAt(0) + c.pessoa.slice(1).toLowerCase() + ')',
+              'Sistema', new Date(item.consentExpiresAt),
+              'No Meu Pluggy, renovar a autorização. Se o banco ganhar um itemId novo, trocar em PLUGGY_' + c.pessoa + '_ITEMS.');
+          }
+        } catch (e) { console.warn('Open Finance: vencimento da autorização não lido: ' + e.message); }
         var contas = pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || [];
         contas.forEach(function (a) {
           var nome = mapa[a.id];

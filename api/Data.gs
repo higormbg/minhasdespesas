@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.20'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.21'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -19,7 +19,7 @@ function sheet_(name) {
   return sh;
 }
 
-/** Abas opcionais (Metas, Anuais, Insights): sem a aba, a lista vem vazia. */
+/** Abas opcionais (Metas, Anuais, Lembretes, Insights): sem a aba, a lista vem vazia. */
 function temAba_(name) { return Boolean(ss_().getSheetByName(name)); }
 
 /** Lê uma aba como lista de objetos, usando a primeira linha como cabeçalho. Cache por requisição. */
@@ -404,6 +404,7 @@ function buildSnapshot_() {
     perfil: handlePerfil_(),
     metas: handleMetas_(),
     anuais: handleAnuais_(),
+    lembretes: handleLembretes_(),
     aportes: handleAportes_(),
   };
 }
