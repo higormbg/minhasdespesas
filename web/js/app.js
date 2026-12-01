@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.11.0';
-import { api, txDoMes } from './api.js?v=1.11.0';
-import { lock } from './lock.js?v=1.11.0';
+import { CONFIG } from './config.js?v=1.11.1';
+import { api, txDoMes } from './api.js?v=1.11.1';
+import { lock } from './lock.js?v=1.11.1';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.11.0';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.11.0';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.11.0';
+} from './ui.js?v=1.11.1';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.11.1';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.11.1';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -1543,7 +1543,7 @@ document.addEventListener('click', async (ev) => {
   if (action === 'visao') {
     if (api.visao() === el.dataset.value) return;
     api.setVisao(el.dataset.value);
-    const { months, current } = await api.months();
+    const { months, current } = await api.months(hojeLocal().slice(0, 7));
     state.months = months;
     if (!months.includes(state.month)) state.month = current;
     toast(el.dataset.value === 'compra' ? 'Cartão pela data da compra.' : 'Cartão pela data de pagamento da fatura.');
@@ -1622,7 +1622,7 @@ api.onChange(async (type) => {
     return;
   }
   if (type !== 'data' || !api.isAuthenticated()) return;
-  const { months, current } = await api.months();
+  const { months, current } = await api.months(hojeLocal().slice(0, 7));
   const estavaNoAtual = state.month === current || state.month === state.months[state.months.length - 1];
   state.months = months;
   if (!months.includes(state.month) || estavaNoAtual) state.month = current;
@@ -1717,6 +1717,13 @@ async function route({ keepScroll = false } = {}) {
   document.body.classList.remove('is-login');
   const { route: r, param } = parseRoute();
   state.today = hojeLocal();
+  // Virou o mês com o app aberto (ou voltando do segundo plano): quem estava no mês atual vai para o novo.
+  const mesHoje = state.today.slice(0, 7);
+  if (state.mesHoje && mesHoje !== state.mesHoje && state.months.length) {
+    if (!state.months.includes(mesHoje)) state.months = [...state.months, mesHoje].sort();
+    if (state.month === state.mesHoje) state.month = mesHoje;
+  }
+  state.mesHoje = mesHoje;
   // O layout do computador muda por tela (colunas, largura); no celular nada muda.
   $view.dataset.r = r || 'inicio';
   $view.dataset.s = String(param || '').split('/')[0];
@@ -1774,7 +1781,7 @@ async function start() {
     renderTabbar(parseRoute().route);
     mount(skeleton());
   }
-  const { months, current } = await api.months();
+  const { months, current } = await api.months(hojeLocal().slice(0, 7));
   state.months = months;
   state.month = state.month || current;
   if (!location.hash) history.replaceState(null, '', '#/inicio');
@@ -1923,7 +1930,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 document.addEventListener('visibilitychange', () => {
   const hidden = document.visibilityState === 'hidden';
   document.body.classList.toggle('is-shielded', hidden && lock.enabled());
-  if (lock.onVisibility(hidden) && api.isAuthenticated()) start();
+  if (lock.onVisibility(hidden) && api.isAuthenticated()) { start(); return; }
+  // Voltou ao app em outro mês (aberto desde o dia 30, por exemplo): redesenha no mês novo.
+  if (!hidden && api.isAuthenticated() && api.isLoaded() && !lock.isLocked() && state.mesHoje && hojeLocal().slice(0, 7) !== state.mesHoje) route({ keepScroll: true });
 });
 
 // Puxar para baixo para atualizar (no topo da tela).

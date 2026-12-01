@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.11.1 · 01/12/2026
+
+- **Virada do mês:** o app abre sempre no mês de hoje (no fuso do aparelho), mesmo antes de entrar o primeiro lançamento do mês. Antes ficava no último mês com lançamentos. Se o app estava aberto e passou da meia-noite do dia 1, ao voltar para ele a tela vai para o mês novo. Os meses anteriores continuam nas setas.
+- Mês sem lançamentos mostra "R$ 0,00" (antes podia aparecer "-R$ 0,00").
+
 ## 1.11.0 · 01/12/2026
 
 - **Lembretes de vencimento:** card no Início com o que vence no mês (ou dentro do aviso de cada item) e o que já venceu, com **Já fiz** e **Desfazer**. Ao marcar, a data pula para o próximo ciclo (todo ano, a cada 6 meses…). Lista completa em **Mais › Lembretes e vencimentos**, onde dá para marcar uma renovação antecipada. Os itens ficam na aba Lembretes da planilha.
