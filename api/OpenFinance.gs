@@ -14,6 +14,8 @@
  *   PLUGGY_<PESSOA>_CLIENT_ID   Client ID da aplicação no dashboard.pluggy.ai
  *   PLUGGY_<PESSOA>_SECRET      Client Secret (aparece uma vez só no dashboard)
  *   PLUGGY_<PESSOA>_ITEMS       itemId de cada banco (página Demo › Itens conectados), por vírgula
+ *   PLUGGY_<PESSOA>_NOME        (opcional) nome completo, só se a Pluggy não mandar o titular da conta;
+ *                               ele vira "titular" nas descrições de Pix e TED
  *   PLUGGY_DESDE                (opcional) primeira data a buscar, AAAA-MM-DD; depois relê só os
  *                               últimos dias
  *
@@ -35,6 +37,7 @@ function pluggyConfig_() {
       pessoa: pessoa,
       clientId: String(p.getProperty('PLUGGY_' + pessoa + '_CLIENT_ID') || '').trim(),
       secret: String(p.getProperty('PLUGGY_' + pessoa + '_SECRET') || '').trim(),
+      nome: String(p.getProperty('PLUGGY_' + pessoa + '_NOME') || '').trim(),
       items: String(p.getProperty('PLUGGY_' + pessoa + '_ITEMS') || '').split(',').map(function (s) { return s.trim(); }).filter(String),
     };
   }).filter(function (c) { return c.clientId && c.secret && c.items.length; });
@@ -92,12 +95,33 @@ function mapaContasOpenFinance_() {
   return mapa;
 }
 
+/** Tira acentos e caixa, para comparar nomes. */
+function semAcento_(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+/**
+ * Nome do titular da conta (vem da Pluggy a cada busca, nunca é guardado) vira "titular" na
+ * descrição: "Pix recebido de <nome completo>" → "Pix recebido de titular". Basta o primeiro e o
+ * último nome baterem (o banco às vezes grafa o meio diferente).
+ */
+function semTitular_(txt, titular) {
+  var partes = semAcento_(titular).split(/\s+/).filter(function (w) { return w.length > 1; });
+  if (partes.length < 2) return txt;
+  var base = semAcento_(txt);
+  var ini = base.search(new RegExp('\\b' + partes[0] + '\\b'));
+  if (ini < 0) return txt;
+  var fimRe = new RegExp('\\b' + partes[partes.length - 1] + '\\b', 'g');
+  fimRe.lastIndex = ini;
+  var m = fimRe.exec(base);
+  if (!m || m.index - ini > 60) return txt;
+  return txt.slice(0, ini) + 'titular' + txt.slice(m.index + m[0].length);
+}
+
 /**
  * Descrição sem dados bancários: TED/Pix às vezes trazem agência, conta ou CPF/CNPJ no texto.
  * Troca esses números por "•••" (a descrição continua servindo para categorizar).
  */
-function descricaoSegura_(txt) {
-  return String(txt || '')
+function descricaoSegura_(txt, titular) {
+  return semTitular_(String(txt || ''), titular)
     .replace(/\b(AGE?|AG[ÊE]NCIA|AG|CTA|CONTA|C\/C|CC)\b\.?:?\s*[\d][\d.\-\s]*\d/gi, '$1 •••')
     .replace(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '•••')
     .replace(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '•••')
@@ -166,7 +190,7 @@ function importarOpenFinance() {
             }
             var m = t.creditCardMetadata || {};
             novos.push([
-              t.id, new Date(t.date), descricaoSegura_(t.description), valorOpenFinance_(t), nome, situacaoBanco,
+              t.id, new Date(t.date), descricaoSegura_(t.description, a.owner || c.nome), valorOpenFinance_(t), nome, situacaoBanco,
               m.totalInstallments > 1 ? m.installmentNumber + '/' + m.totalInstallments : '',
               m.purchaseDate ? new Date(m.purchaseDate) : '', hoje, 'Novo', '', '',
             ]);
