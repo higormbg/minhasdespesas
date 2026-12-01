@@ -125,7 +125,7 @@ function importarOpenFinance() {
         // Vencimento da autorização vira lembrete no app (aba Lembretes), com "Já fiz".
         try {
           var item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
-          var banco = (item.connector && item.connector.name) || 'banco';
+          var banco = String((item.connector && item.connector.name) || 'banco').replace(/^MeuPluggy$/i, 'Meu Pluggy');
           if (item.consentExpiresAt) {
             lembreteAutomatico_('OF-' + itemId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8), 'Renovar Open Finance · ' + banco + ' (' + c.pessoa.charAt(0) + c.pessoa.slice(1).toLowerCase() + ')',
               'Sistema', new Date(item.consentExpiresAt),
