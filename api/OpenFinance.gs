@@ -199,17 +199,20 @@ function importarOpenFinance() {
     cfgs.forEach(function (c) {
       var chave = pluggyChave_(c);
       c.items.forEach(function (itemId) {
-        // Vencimento da autorização vira lembrete no app (aba Lembretes), com "Já fiz".
+        var contas = pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || [];
+        // Vencimento da autorização vira lembrete no app (aba Lembretes), com "Já fiz". O Meu Pluggy
+        // cria um item por banco, todos com o conector "MeuPluggy": o nome do banco vem das contas.
         try {
           var item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
-          var banco = String((item.connector && item.connector.name) || 'banco').replace(/^MeuPluggy$/i, 'Meu Pluggy');
+          var conta0 = contas.filter(function (a) { return a.type === 'BANK'; })[0] || contas[0] || {};
+          var banco = String(conta0.marketingName || conta0.name || (item.connector && item.connector.name) || 'banco')
+            .replace(/\s*\(.*\)\s*$/, '').replace(/^MeuPluggy$/i, 'Meu Pluggy');
           if (item.consentExpiresAt) {
             lembreteAutomatico_('OF-' + itemId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8), 'Renovar Open Finance · ' + banco + ' (' + c.pessoa.charAt(0) + c.pessoa.slice(1).toLowerCase() + ')',
               'Sistema', new Date(item.consentExpiresAt),
-              'No Meu Pluggy, renovar a autorização. Se o banco ganhar um itemId novo, trocar em PLUGGY_' + c.pessoa + '_ITEMS.');
+              'No dashboard da Pluggy: Demo › Conectar conta › MeuPluggy, autorizando de novo este banco. Se ganhar um itemId novo, trocar em PLUGGY_' + c.pessoa + '_ITEMS.');
           }
         } catch (e) { console.warn('Open Finance: vencimento da autorização não lido: ' + e.message); }
-        var contas = pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || [];
         var contasDoItem = [];
         contas.forEach(function (a) {
           var nome = mapa[a.id];

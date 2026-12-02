@@ -100,6 +100,7 @@ function lembreteAutomatico_(id, titulo, tipo, vence, como) {
     sh.getRange(last + 1, 4).setNumberFormat('dd/MM/yyyy');
     return;
   }
+  if (String(sh.getRange(idx + 2, 2).getValue()) !== titulo) sh.getRange(idx + 2, 2).setValue(titulo);
   var atual = sh.getRange(idx + 2, 4).getValue();
   if (atual instanceof Date && iso_(atual) === iso_(dia)) return;
   sh.getRange(idx + 2, 4).setValue(dia);
