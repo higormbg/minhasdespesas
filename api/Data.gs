@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.29'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.30'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -72,6 +72,7 @@ function handleAccounts_() {
       conferido: conferido !== null,
       saldoEm: iso_(r['Saldo em']), ultimaCarga: iso_(r['Ultima carga']),
       diaVencimento: numOrNull_(r['Dia vencimento']), diaFechamento: numOrNull_(r['Dia fechamento']),
+      openFinance: str_(r['ID Open Finance']) !== '',
     };
   });
 }
@@ -397,7 +398,7 @@ function buildSnapshot_() {
   return {
     version: dataVersion_() + '-' + API_CODE_VERSION, geradoEm: new Date().toISOString(),
     months: m.months, current: m.current, tx: compactTx_(tx),
-    accounts: handleAccounts_(), investments: handleInvestments_(), forecast: handleForecast_(),
+    accounts: handleAccounts_(), openFinance: infoOpenFinance_(), investments: handleInvestments_(), forecast: handleForecast_(),
     reimbursements: handleReimbursements_(), insights: handleInsights_(),
     categorias: handleCategoriesList_(),
     pagamentos: handlePaymentsList_(),

@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.12.0';
-import { api, txDoMes } from './api.js?v=1.12.0';
-import { lock } from './lock.js?v=1.12.0';
+import { CONFIG } from './config.js?v=1.12.1';
+import { api, txDoMes } from './api.js?v=1.12.1';
+import { lock } from './lock.js?v=1.12.1';
 import {
-  esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
+  esc, pad2, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.12.0';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.12.0';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.12.0';
+} from './ui.js?v=1.12.1';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.12.1';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.12.1';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -290,8 +290,15 @@ function grupoSaldos(g, accounts, { tudo = false } = {}) {
 }
 
 /** Início: saldo de cada conta, cartão e benefício, sem precisar ir em Mais. */
+function linhaOpenFinance(accounts) {
+  const n = accounts.filter((a) => a.openFinance).length;
+  if (!n || !OF_INFO || !OF_INFO.sinc) return '';
+  const banco = OF_INFO.banco ? ` · dados do banco de ${quandoSinc(OF_INFO.banco)}` : '';
+  return `<p class="fine of-linha"><span class="tag-of">sinc</span> Open Finance em ${n} ${n > 1 ? 'contas' : 'conta'} · última sincronização ${quandoSinc(OF_INFO.sinc)}${banco}</p>`;
+}
+
 function saldosCard(accounts) {
-  const corpo = GRUPOS_SALDO.map((g) => grupoSaldos(g, accounts)).join('');
+  const corpo = GRUPOS_SALDO.map((g) => grupoSaldos(g, accounts)).join('') + linhaOpenFinance(accounts);
   return corpo ? card('Saldos', corpo, '<a class="link" href="#/mais/contas">Detalhes</a>') : '';
 }
 
@@ -417,7 +424,7 @@ function metasCard(r, month, { compacto = false } = {}) {
 async function viewHome() {
   renderTopbar({ monthPicker: true });
   const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte] = await Promise.all([
-    api.summary(state.month, state.uso), api.lembretes(state.today), null,
+    api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then((x) => { OF_INFO = x; }),
     api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
     api.metas(state.month), api.aporte(state.month),
   ]);
@@ -485,18 +492,32 @@ function insightItem(i) {
   return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(i.texto))}</p></div></li>`;
 }
 
+/** "hoje 12:25", "ontem 18:25" ou "30/11 18:25", no fuso do aparelho. */
+function quandoSinc(isoTs) {
+  if (!isoTs) return '';
+  const d = new Date(isoTs);
+  if (Number.isNaN(d.getTime())) return '';
+  const dia = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const hora = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const dif = Math.round((Date.parse(state.today) - Date.parse(dia)) / 86400000);
+  return `${dif === 0 ? 'hoje' : dif === 1 ? 'ontem' : fmtDate(dia).slice(0, 5)} ${hora}`;
+}
+let OF_INFO = null; // preenchido ao montar Início e Contas
+
 function accountItem(a, { compact = false } = {}) {
   const f = freshness(a.saldoEm, state.today);
   const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${fmtNum(a.saldoMoeda)})</span>` : '';
+  const sinc = a.openFinance && OF_INFO && OF_INFO.sinc ? quandoSinc(OF_INFO.sinc) : '';
+  const tagOf = a.openFinance ? '<span class="tag-of" title="Atualizada sozinha pelo Open Finance">sinc</span>' : '';
   if (compact) {
-    const quando = a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
-    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}</strong><span class="stamp ${f.cls}">${esc(f.label)}${quando}</span></div>
+    const quando = sinc ? ` · sinc. ${sinc}` : a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
+    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}${tagOf}</strong><span class="stamp ${f.cls}">${esc(f.label)}${quando}</span></div>
       <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
   }
   const dm = (iso) => fmtDate(iso).slice(0, 5);
   const stamp = a.saldoEm ? `${esc(f.label)} · extrato ${dm(a.saldoEm)} · carga ${dm(a.ultimaCarga)}` : `${esc(f.label)} · carga ${dm(a.ultimaCarga)}`;
   return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}
-    <div><strong>${esc(a.nome)}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}</span>
+    <div><strong>${esc(a.nome)}${tagOf}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}${sinc ? ` · Open Finance, sinc. ${sinc}` : ''}</span>
       <span class="stamp ${f.cls}">${stamp}</span></div>
     <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
 }
@@ -1437,13 +1458,14 @@ async function viewMais(section) {
   }
   if (section === 'contas') {
     renderTopbar({ title: 'Contas', back: '#/mais' });
-    const accs = await api.accounts();
+    const [accs] = await Promise.all([api.accounts(), api.openFinance().then((x) => { OF_INFO = x; })]);
     return mount(
       [...GRUPOS_SALDO, GRUPO_INVEST].map((g) => {
         const html = grupoSaldos(g, accs, { tudo: true });
         return html ? card('', html) : '';
       }).join('')
-      + '<p class="fine">Em cada grupo, as mais movimentadas nos últimos 90 dias vêm primeiro; a ordem se ajusta sozinha. Em dia: até 7 dias · Atenção: 8 a 30 · Desatualizado: mais de 30.</p>');
+      + linhaOpenFinance(accs).replace('fine of-linha', 'fine of-linha is-page')
+      + '<p class="fine">Contas com a etiqueta <b>sinc</b> são atualizadas sozinhas pelo Open Finance (6h, 12h e 18h); as outras, pelos extratos e prints. Em cada grupo, as mais movimentadas nos últimos 90 dias vêm primeiro; a ordem se ajusta sozinha. Em dia: até 7 dias · Atenção: 8 a 30 · Desatualizado: mais de 30.</p>');
   }
   if (section === 'lembretes') {
     renderTopbar({ title: 'Lembretes', back: '#/mais' });

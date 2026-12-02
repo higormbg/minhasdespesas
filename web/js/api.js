@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.12.0';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.12.0';
+import { CONFIG } from './config.js?v=1.12.1';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.12.1';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -181,7 +181,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.12.0'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.12.1'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -609,6 +609,8 @@ export const api = {
   async usoSplit(month) { return usoSplit(await atual(), month); },
   async categoryDetail(cat, month, uso) { return categoryDetail(await atual(), cat, month, uso); },
   async accounts() { return rankAccounts(await load()); },
+  /** Open Finance: hora da última importação e de quando o Meu Pluggy atualizou os bancos. */
+  async openFinance() { return (await load()).openFinance || null; },
   async transactions(filters) { return transactions(await atual(), filters); },
   async daily(month, uso, today) { return daily(await atual(), month, uso, today); },
   async investments() { return (await load()).investments; },
