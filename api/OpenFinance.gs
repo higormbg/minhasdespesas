@@ -75,6 +75,39 @@ function pluggyTransacoes_(contaId, de, ate, chave) {
   return out;
 }
 
+var ABA_POSICOES = 'Posicoes OF';
+var POS_CABECALHO = ['Atualizado em', 'Registro', 'Conta', 'Nome', 'Tipo', 'Emissor', 'Taxa', 'Vencimento',
+  'Valor aplicado', 'Saldo bruto', 'Saldo liquido', 'Situacao', 'ID'];
+
+function numOuVazio_(v) { return typeof v === 'number' && isFinite(v) ? Math.round(v * 100) / 100 : ''; }
+
+/** Investimentos de um item (paginação por página; a Pluggy ainda não tem versão por cursor). */
+function pluggyInvestimentos_(itemId, chave) {
+  var out = [], pagina = 1, total = 1;
+  while (pagina <= total && pagina <= 20) {
+    var r = pluggyGet_('/investments?itemId=' + encodeURIComponent(itemId) + '&pageSize=500&page=' + pagina, chave);
+    out = out.concat(r.results || []);
+    total = r.totalPages || 1;
+    pagina += 1;
+  }
+  return out;
+}
+
+/**
+ * Foto do dia: saldos das contas e posição dos investimentos (aba Posicoes OF, reescrita a cada
+ * importação). A rotina do Claude confere com as abas Contas e Investimentos.
+ */
+function gravarPosicoes_(linhas) {
+  var sh = ss_().getSheetByName(ABA_POSICOES) || ss_().insertSheet(ABA_POSICOES);
+  sh.clearContents();
+  sh.getRange(1, 1, 1, POS_CABECALHO.length).setValues([POS_CABECALHO]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  sh.getRange(2, 1, linhas.length, POS_CABECALHO.length).setValues(linhas);
+  sh.getRange(2, 1, linhas.length, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  sh.getRange(2, 8, linhas.length, 1).setNumberFormat('dd/MM/yyyy');
+  sh.getRange(2, 9, linhas.length, 3).setNumberFormat('#,##0.00');
+}
+
 function abaImportados_() {
   var sh = ss_().getSheetByName(ABA_IMPORTADOS);
   if (!sh) {
@@ -161,7 +194,7 @@ function importarOpenFinance() {
     var usarDesde = /^\d{4}-\d{2}-\d{2}$/.test(desde) && desde !== String(props.getProperty('PLUGGY_DESDE_FEITO') || '');
     var de = usarDesde ? desde : isoDia_(inicio);
     var ate = isoDia_(hoje);
-    var novos = [], atualizados = 0, semConta = {};
+    var novos = [], atualizados = 0, semConta = {}, posicoes = [];
 
     cfgs.forEach(function (c) {
       var chave = pluggyChave_(c);
@@ -177,8 +210,14 @@ function importarOpenFinance() {
           }
         } catch (e) { console.warn('Open Finance: vencimento da autorização não lido: ' + e.message); }
         var contas = pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || [];
+        var contaDoItem = '';
         contas.forEach(function (a) {
           var nome = mapa[a.id];
+          if (nome && a.type === 'BANK' && !contaDoItem) contaDoItem = nome;
+          if (nome && typeof a.balance === 'number') {
+            posicoes.push([hoje, a.type === 'CREDIT' ? 'Cartão' : 'Conta', nome, a.marketingName || a.name || '', a.subtype || a.type || '', '', '', '',
+              '', a.type === 'CREDIT' ? -Math.abs(a.balance) : a.balance, '', '', a.id]);
+          }
           if (!nome) { semConta[a.id] = (a.marketingName || a.name || 'conta') + ' (' + (a.subtype || a.type || '') + ')'; nome = '? ' + semConta[a.id]; }
           pluggyTransacoes_(a.id, de, ate, chave).forEach(function (t) {
             var situacaoBanco = t.status || 'POSTED';
@@ -199,8 +238,22 @@ function importarOpenFinance() {
             existentes[t.id] = { linha: 0, situacao: situacaoBanco };
           });
         });
+        // Posição dos investimentos do banco (saldo bruto, aplicado, vencimento, taxa). Falha aqui não
+        // impede a importação das transações.
+        try {
+          pluggyInvestimentos_(itemId, chave).forEach(function (v) {
+            if (v.status === 'TOTAL_WITHDRAWAL') return;
+            var taxa = v.fixedAnnualRate != null ? (v.rateType ? v.rateType + ' + ' : '') + v.fixedAnnualRate + '%'
+              : v.rate != null ? v.rate + '% ' + (v.rateType || '') : '';
+            posicoes.push([hoje, 'Investimento', contaDoItem || '?', String(v.name || '').slice(0, 120), v.subtype || v.type || '',
+              String(v.issuer || '').slice(0, 80), String(taxa).trim(), v.dueDate ? new Date(v.dueDate) : '',
+              numOuVazio_(v.amountOriginal), numOuVazio_(v.amount != null ? v.amount : v.balance), numOuVazio_(v.balance), v.status || '', v.id]);
+          });
+        } catch (e) { console.warn('Open Finance: investimentos não lidos: ' + e.message); }
       });
     });
+
+    if (posicoes.length) gravarPosicoes_(posicoes);
 
     if (novos.length) {
       sh.getRange(sh.getLastRow() + 1, 1, novos.length, IMP_CABECALHO.length).setValues(novos);
@@ -210,7 +263,8 @@ function importarOpenFinance() {
     }
     if (usarDesde) props.setProperty('PLUGGY_DESDE_FEITO', desde);
     var faltam = Object.keys(semConta).length;
-    resumo = novos.length + ' novas, ' + atualizados + ' atualizadas (' + de + ' a ' + ate + ')' +
+    resumo = novos.length + ' novas, ' + atualizados + ' atualizadas (' + de + ' a ' + ate + '); ' +
+      posicoes.filter(function (r) { return r[1] === 'Investimento'; }).length + ' investimentos na posição' +
       (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas' : '');
   } finally {
     lock.releaseLock();
@@ -241,12 +295,15 @@ function testarOpenFinance() {
   });
 }
 
-/** Rodar uma vez no editor: cria o gatilho diário (6h, depois da atualização do Meu Pluggy) e importa agora. */
+/** Rodar uma vez no editor: cria os gatilhos (6h, 12h e 18h) e importa agora. */
 function instalarOpenFinance() {
   ScriptApp.getProjectTriggers()
     .filter(function (t) { return t.getHandlerFunction() === 'importarOpenFinance'; })
     .forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('importarOpenFinance').timeBased().everyDays(1).atHour(6).create();
+  // Três vezes ao dia, cerca de 1 h antes de cada rodada da rotina do Claude (7h55, 13h55, 19h55).
+  [6, 12, 18].forEach(function (h) {
+    ScriptApp.newTrigger('importarOpenFinance').timeBased().everyDays(1).atHour(h).create();
+  });
   importarOpenFinance();
-  Logger.log('Gatilho criado: importarOpenFinance todo dia por volta das 6h.');
+  Logger.log('Gatilhos criados: importarOpenFinance todo dia por volta das 6h, 12h e 18h.');
 }
