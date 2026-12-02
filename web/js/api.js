@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.12.2';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.12.2';
+import { CONFIG } from './config.js?v=1.13.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.13.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -181,7 +181,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.12.2'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.13.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -552,6 +552,112 @@ function bills(d, today, dias) {
     .sort((a, b) => a.data.localeCompare(b.data) || (b.valor || 0) - (a.valor || 0));
 }
 
+// ---------- Dinheiro livre para investir ----------
+
+const TIPOS_CAIXA = new Set(['Conta corrente', 'Dinheiro']);
+const PARCELA_RE = /\b\d{1,2}\/\d{1,2}\b/;
+const COLCHAO_PADRAO = 8000;
+
+/**
+ * Quanto do dinheiro parado nas contas correntes pode ir para investimento sem faltar até o
+ * dia 5 do mês que vem (quando entram salário e aluguel): saldo de hoje + entradas previstas −
+ * despesas previstas fora do cartão − faturas que vencem até lá − gastos do dia a dia (média de
+ * 90 dias), dia a dia. O ponto mais baixo menos o colchão é o que está livre.
+ * Fica de fora: Wise e Avenue (moeda estrangeira), vales e aplicações.
+ */
+function dinheiroLivre(d, today) {
+  const accs = rankAccounts(d);
+  const tipo = Object.fromEntries(accs.map((a) => [a.nome, a.tipo]));
+  const contaSaldoEm = Object.fromEntries(accs.map((a) => [a.nome, a.saldoEm]));
+  const caixaContas = accs.filter((a) => TIPOS_CAIXA.has(a.tipo) && a.saldo != null && a.saldo !== 0);
+  const caixa = caixaContas.reduce((s, a) => s + a.saldo, 0);
+  const horizonte = dateIn(shiftMonth(today.slice(0, 7), 1), 5);
+  const dias = Math.max(1, Math.round((Date.parse(horizonte) - Date.parse(today)) / 86400000));
+  const pagos = new Map((d.pagamentos || []).map((p) => [p.chave, p]));
+  const eventos = [];
+
+  // Previsto em conta corrente (salários, aluguel, contas, IPVA…).
+  const meses = [today.slice(0, 7), shiftMonth(today.slice(0, 7), 1)];
+  (d.forecast || []).filter((f) => meses.includes(f.mes)).forEach((f) => f.itens.forEach((i) => {
+    if (!i.dia || !TIPOS_CAIXA.has(tipo[i.conta]) || (i.status && i.status !== 'Previsto')) return;
+    const data = dateIn(f.mes, i.dia);
+    const pago = pagos.get(`${f.mes}|${i.id}`);
+    // Já pago: só conta se o saldo conferido da conta ainda é de antes do pagamento.
+    if (pago) {
+      if (i.tipo !== 'Despesa' || !(String(pago.pagoEm).slice(0, 10) > (contaSaldoEm[i.conta] || ''))) return;
+      eventos.push({ data: today, valor: i.valor, tipo: 'saida', desc: i.descricao });
+      return;
+    }
+    if (data <= today || data > horizonte) return;
+    eventos.push({ data, valor: i.valor, tipo: i.tipo === 'Receita' ? 'entrada' : 'saida', desc: i.descricao });
+  }));
+
+  // Gastos por cartão nos últimos 90 dias (média por dia), para estimar o que ainda entra na fatura.
+  const desde = isoMinusDays(today, 90);
+  const porCartao = {};
+  let diaADia = 0;
+  d.tx.forEach((t) => {
+    if (t.t !== 'Despesa' || t.d <= desde || t.d > today) return;
+    if (tipo[t.a] === 'Cartão de crédito') {
+      const c = (porCartao[t.a] = porCartao[t.a] || { tudo: 0, avista: 0 });
+      c.tudo += -t.v;
+      if (!PARCELA_RE.test(t.s)) c.avista += -t.v;
+    } else if (TIPOS_CAIXA.has(tipo[t.a]) && !['Casa', 'Impostos e Taxas'].includes(t.c) && !t.x) {
+      diaADia += -t.v;
+    }
+  });
+
+  // Faturas que vencem até o horizonte e ainda não foram pagas.
+  const faturas = [];
+  accs.filter((a) => a.tipo === 'Cartão de crédito' && a.diaVencimento).forEach((a) => {
+    meses.concat([shiftMonth(today.slice(0, 7), -1)]).forEach((m) => {
+      const venc = dateIn(m, a.diaVencimento);
+      if (venc < today || venc > horizonte || pagos.has(`${m}|FAT|${a.nome}`)) return;
+      const anterior = dateIn(shiftMonth(m, -1), a.diaVencimento);
+      const conferida = a.saldo != null && a.saldo < 0 && a.saldoEm && a.saldoEm > anterior && a.saldoEm <= venc;
+      const c = porCartao[a.nome] || { tudo: 0, avista: 0 };
+      let valor;
+      let estimada = false;
+      if (conferida) {
+        valor = -a.saldo;
+        // Compras que ainda entram até o fechamento (só à vista; as parcelas já estão na fatura).
+        if (a.diaFechamento) {
+          const fecha = venc > dateIn(m, a.diaFechamento) ? dateIn(m, a.diaFechamento) : dateIn(shiftMonth(m, -1), a.diaFechamento);
+          const faltam = Math.max(0, Math.round((Date.parse(fecha) - Date.parse(today)) / 86400000));
+          if (faltam > 0) { valor += (c.avista / 90) * faltam; estimada = true; }
+        }
+      } else {
+        valor = c.tudo / 3; // média mensal dos últimos 3 meses
+        estimada = true;
+      }
+      if (valor > 0.5) {
+        faturas.push({ conta: a.nome, venc, valor: Math.round(valor * 100) / 100, estimada });
+        eventos.push({ data: venc, valor: -valor, tipo: 'fatura', desc: `Fatura ${a.nome}` });
+      }
+    });
+  });
+
+  // Caminho dia a dia, com o gasto do dia a dia espalhado.
+  const porDia = diaADia / 90;
+  let saldo = caixa;
+  let minimo = caixa;
+  let dataMinimo = today;
+  for (let i = 0; i <= dias; i += 1) {
+    const dia = isoAdd(today, i);
+    eventos.filter((e) => e.data === dia).sort((x, y) => x.valor - y.valor).forEach((e) => { saldo += e.valor; });
+    if (i > 0) saldo -= porDia;
+    if (saldo < minimo) { minimo = saldo; dataMinimo = dia; }
+  }
+  const soma = (t) => eventos.filter((e) => e.tipo === t).reduce((s, e) => s + e.valor, 0);
+  const colchao = d.perfil?.aposentadoria?.colchao ?? COLCHAO_PADRAO;
+  const livre = Math.max(0, Math.floor((minimo - colchao) / 100) * 100);
+  return {
+    caixa, contas: caixaContas.map((a) => ({ nome: a.nome, saldo: a.saldo })), horizonte,
+    entradas: soma('entrada'), saidas: soma('saida'), faturas, diaADia: porDia * dias,
+    minimo, dataMinimo, final: saldo, colchao, livre,
+  };
+}
+
 // ---------- Lembretes (seguros, impostos, assinaturas anuais, renovações) ----------
 
 function somaMeses(iso, n) {
@@ -685,6 +791,9 @@ export const api = {
     });
     return { categorias: cats, contas, padrao, sugestoes };
   },
+
+  /** Dinheiro livre para investir até o dia 5 do mês que vem. */
+  async dinheiroLivre(today) { return dinheiroLivre(await load(), today); },
 
   /** Contas a pagar: vencidas não pagas (até 15 dias) e as dos próximos `dias` dias. */
   async bills(today, dias = 7) {

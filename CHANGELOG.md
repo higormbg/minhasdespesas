@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.13.0 · 02/12/2026
+
+- **Dinheiro livre para investir (Início):** quanto do dinheiro parado nas contas correntes pode ir para investimento sem faltar até o dia 5 do mês seguinte. Conta o saldo de hoje, as entradas e saídas do Previsto, as faturas que vencem até lá (conferidas ou estimadas pela média de 90 dias, mais o que ainda entra até o fechamento) e os gastos do dia a dia fora do cartão; o ponto mais baixo menos o colchão é o valor livre. "Como chegou nesse valor" abre a conta. O colchão fica em Parametros › Colchão nas contas (padrão R$ 8 mil).
+
 ## 1.12.2 · 02/12/2026
 
 - **Cartões, mesma lógica para todos:** o saldo do cartão é a fatura aberta como o banco mostra, já com as parcelas de compras antigas que caem nela. Se a fatura conferida já foi marcada como paga, o app não mostra mais o valor velho: aparece "Fatura paga em dd/mm · falta a próxima" e o cartão sai do total até chegar a fatura seguinte.
