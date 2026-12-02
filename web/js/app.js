@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.12.2';
-import { api, txDoMes } from './api.js?v=1.12.2';
-import { lock } from './lock.js?v=1.12.2';
+import { CONFIG } from './config.js?v=1.13.0';
+import { api, txDoMes } from './api.js?v=1.13.0';
+import { lock } from './lock.js?v=1.13.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.12.2';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.12.2';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.12.2';
+} from './ui.js?v=1.13.0';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.13.0';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.13.0';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -423,10 +423,10 @@ function metasCard(r, month, { compacto = false } = {}) {
 
 async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte] = await Promise.all([
+  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte, livre] = await Promise.all([
     api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then((x) => { OF_INFO = x; }),
     api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
-    api.metas(state.month), api.aporte(state.month),
+    api.metas(state.month), api.aporte(state.month), api.dinheiroLivre(state.today),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
@@ -454,6 +454,7 @@ async function viewHome() {
     ${kpis}
     ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
+    ${state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? livreCard(livre) : ''}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
     ${saldosCard(accounts)}
     ${ins ? card('Insights', `<ul class="insights">${ins}</ul>`, `<a class="link" href="#/mais/insights">Ver todos</a>`) : ''}
@@ -464,6 +465,30 @@ async function viewHome() {
  * Aporte do mês: quanto sobrou da renda depois das despesas, comparado com a meta de aporte,
  * e quanto de fato foi para os investimentos (transferências para as contas de investimento).
  */
+/** Início: quanto do dinheiro parado nas contas pode ir para investimento sem faltar até o dia 5. */
+function livreCard(L) {
+  if (!L || !L.contas.length) return '';
+  const dm = (iso) => fmtDate(iso).slice(0, 5);
+  const linha = (rot, v, extra = '') => `<li class="row"><div><span>${rot}</span>${extra ? `<span class="sub">${extra}</span>` : ''}</div><div class="row-value ${v < 0 ? 'neg' : ''}">${fmtMoney(v)}</div></li>`;
+  const totalFat = L.faturas.reduce((s, f) => s + f.valor, 0);
+  const estimadas = L.faturas.filter((f) => f.estimada).length;
+  const fat = L.faturas.map((f) => `${esc(f.conta.replace(/ Cart[aã]o$/i, ''))} ${dm(f.venc)}${f.estimada ? ' ≈' : ''}`).join(' · ');
+  const topo = L.livre > 0
+    ? `<p class="hero-num">${fmtMoney(L.livre)}</p><p class="muted">pode ir para investimento hoje, deixando ${fmtMoney(L.colchao)} de colchão nas contas até ${dm(L.horizonte)}.</p>`
+    : `<p class="hero-num">${fmtMoney(0)}</p><p class="muted">Agora não sobra: até ${dm(L.horizonte)} o saldo das contas fica abaixo do colchão de ${fmtMoney(L.colchao)}. Espere a próxima entrada.</p>`;
+  return card('Dinheiro livre para investir', `${topo}
+    <details class="more"><summary><span>Como chegou nesse valor</span></summary><ul class="list">
+      ${linha('Hoje nas contas correntes', L.caixa, L.contas.map((c) => esc(c.nome)).join(' · '))}
+      ${linha(`Entradas previstas até ${dm(L.horizonte)}`, L.entradas, 'salários e outras receitas do Previsto')}
+      ${linha('Saídas previstas fora do cartão', L.saidas, 'aluguel, contas, impostos do Previsto')}
+      ${linha(`Faturas até ${dm(L.horizonte)}`, -totalFat, `${fat}${estimadas ? ' (≈ estimada pela média de 90 dias)' : ''}`)}
+      ${linha('Gastos do dia a dia fora do cartão', -L.diaADia, 'média dos últimos 90 dias')}
+      ${linha(`Ponto mais baixo (${dm(L.dataMinimo)})`, L.minimo)}
+      ${linha(`Previsto em ${dm(L.horizonte)}`, L.final)}
+    </ul></details>
+    <p class="fine">Conta só conta corrente e carteira; ficam de fora Wise e Avenue, vales e aplicações. O colchão muda em Parametros › Colchão nas contas. É uma conta sobre os dados da planilha, não recomendação de investimento.</p>`);
+}
+
 function aporteCard(a, month, prevMes) {
   if (!a || !a.meta) return '';
   const atualOuFuturo = month >= state.today.slice(0, 7);

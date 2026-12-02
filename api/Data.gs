@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.30'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.9.31'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -239,6 +239,7 @@ function handlePerfil_() {
     [/^Planejar at[eé]/i, 'horizonte'],
     [/^Reserva para cuidados/i, 'reservaCuidados'],
     [/^Meta de aporte/i, 'metaAporte'],
+    [/^Colch[aã]o nas contas/i, 'colchao'],
   ];
   rows_('Parametros').forEach(function (r) {
     var p = str_(r['Parametro']).trim();
