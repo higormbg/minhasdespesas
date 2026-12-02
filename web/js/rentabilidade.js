@@ -3,7 +3,7 @@
 // antes disso, estimado pelas taxas contratadas da carteira de hoje (linha tracejada).
 // Desde a aplicação: quanto cada investimento rendeu contra o CDI e o IPCA do mesmo período.
 
-import { esc, fmtMoney, fmtMoneyShort, fmtMonthShort, diasNoMes, shiftMonth, isHidden } from './ui.js?v=1.12.1';
+import { esc, fmtMoney, fmtMoneyShort, fmtMonthShort, diasNoMes, shiftMonth, isHidden } from './ui.js?v=1.12.2';
 
 const pct2 = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct0 = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });

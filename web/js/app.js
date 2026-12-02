@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.12.1';
-import { api, txDoMes } from './api.js?v=1.12.1';
-import { lock } from './lock.js?v=1.12.1';
+import { CONFIG } from './config.js?v=1.12.2';
+import { api, txDoMes } from './api.js?v=1.12.2';
+import { lock } from './lock.js?v=1.12.2';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.12.1';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.12.1';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.12.1';
+} from './ui.js?v=1.12.2';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.12.2';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.12.2';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -266,7 +266,7 @@ function lembretesCard(list) {
 /* ---------- Saldos por grupo (Início e Mais › Contas) ---------- */
 const GRUPOS_SALDO = [
   { titulo: 'Contas', tipos: ['Conta corrente', 'Conta internacional', 'Dinheiro'], visiveis: 4 },
-  { titulo: 'Cartões de crédito', tipos: ['Cartão de crédito'], visiveis: 3, rotuloTotal: 'faturas abertas' },
+  { titulo: 'Cartões de crédito', tipos: ['Cartão de crédito'], visiveis: 3, rotuloTotal: 'faturas abertas (como o banco mostra, com as parcelas)' },
   { titulo: 'Benefícios', tipos: ['Benefício'], visiveis: 2 },
 ];
 const GRUPO_INVEST = { titulo: 'Investimentos e FGTS', tipos: ['Investimento', 'Conta de investimento', 'FGTS'], visiveis: 99 };
@@ -511,14 +511,18 @@ function accountItem(a, { compact = false } = {}) {
   const tagOf = a.openFinance ? '<span class="tag-of" title="Atualizada sozinha pelo Open Finance">sinc</span>' : '';
   if (compact) {
     const quando = sinc ? ` · sinc. ${sinc}` : a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
-    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}${tagOf}</strong><span class="stamp ${f.cls}">${esc(f.label)}${quando}</span></div>
+    const selo = a.faturaPaga
+      ? `<span class="stamp warn">Fatura paga em ${fmtDate(a.faturaPaga).slice(0, 5)} · falta a próxima</span>`
+      : `<span class="stamp ${f.cls}">${esc(f.label)}${quando}</span>`;
+    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}${tagOf}</strong>${selo}</div>
       <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
   }
   const dm = (iso) => fmtDate(iso).slice(0, 5);
-  const stamp = a.saldoEm ? `${esc(f.label)} · extrato ${dm(a.saldoEm)} · carga ${dm(a.ultimaCarga)}` : `${esc(f.label)} · carga ${dm(a.ultimaCarga)}`;
+  const stamp = a.faturaPaga ? `Fatura paga em ${dm(a.faturaPaga)} · falta conferir a próxima`
+    : a.saldoEm ? `${esc(f.label)} · extrato ${dm(a.saldoEm)} · carga ${dm(a.ultimaCarga)}` : `${esc(f.label)} · carga ${dm(a.ultimaCarga)}`;
   return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}
     <div><strong>${esc(a.nome)}${tagOf}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}${sinc ? ` · Open Finance, sinc. ${sinc}` : ''}</span>
-      <span class="stamp ${f.cls}">${stamp}</span></div>
+      <span class="stamp ${a.faturaPaga ? 'warn' : f.cls}">${stamp}</span></div>
     <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
 }
 

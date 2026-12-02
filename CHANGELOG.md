@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.12.2 · 02/12/2026
+
+- **Cartões, mesma lógica para todos:** o saldo do cartão é a fatura aberta como o banco mostra, já com as parcelas de compras antigas que caem nela. Se a fatura conferida já foi marcada como paga, o app não mostra mais o valor velho: aparece "Fatura paga em dd/mm · falta a próxima" e o cartão sai do total até chegar a fatura seguinte.
+- A pagar: o valor conferido de um cartão vale só para a fatura do primeiro vencimento depois da conferência (antes podia repetir a fatura já paga no mês seguinte).
+
 ## 1.12.1 · 02/12/2026
 
 - **Etiqueta "sinc":** contas atualizadas pelo Open Finance aparecem com a etiqueta e a hora da última sincronização ("sinc. hoje 12:25"). No fim do card Saldos, uma linha diz quantas contas estão no Open Finance, quando foi a última sincronização e de quando são os dados do banco.
