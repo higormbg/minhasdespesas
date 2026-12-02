@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.12.0 · 02/12/2026
+
+- **Saldos no Início:** card com três grupos (Contas, Cartões de crédito e Benefícios), cada um com o total. Em cada grupo, as mais movimentadas nos últimos 90 dias aparecem primeiro e o resto fica em "Mais N contas". Tocar numa conta abre os lançamentos dela.
+- **Mais › Contas e saldos:** mesma divisão, com todas as contas e mais o grupo Investimentos e FGTS.
+
 ## 1.11.1 · 01/12/2026
 
 - **Virada do mês:** o app abre sempre no mês de hoje (no fuso do aparelho), mesmo antes de entrar o primeiro lançamento do mês. Antes ficava no último mês com lançamentos. Se o app estava aberto e passou da meia-noite do dia 1, ao voltar para ele a tela vai para o mês novo. Os meses anteriores continuam nas setas.

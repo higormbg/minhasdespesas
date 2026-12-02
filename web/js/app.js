@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.11.1';
-import { api, txDoMes } from './api.js?v=1.11.1';
-import { lock } from './lock.js?v=1.11.1';
+import { CONFIG } from './config.js?v=1.12.0';
+import { api, txDoMes } from './api.js?v=1.12.0';
+import { lock } from './lock.js?v=1.12.0';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.11.1';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.11.1';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.11.1';
+} from './ui.js?v=1.12.0';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.12.0';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.12.0';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -263,6 +263,38 @@ function lembretesCard(list) {
   </section>`;
 }
 
+/* ---------- Saldos por grupo (Início e Mais › Contas) ---------- */
+const GRUPOS_SALDO = [
+  { titulo: 'Contas', tipos: ['Conta corrente', 'Conta internacional', 'Dinheiro'], visiveis: 4 },
+  { titulo: 'Cartões de crédito', tipos: ['Cartão de crédito'], visiveis: 3, rotuloTotal: 'faturas abertas' },
+  { titulo: 'Benefícios', tipos: ['Benefício'], visiveis: 2 },
+];
+const GRUPO_INVEST = { titulo: 'Investimentos e FGTS', tipos: ['Investimento', 'Conta de investimento', 'FGTS'], visiveis: 99 };
+
+/**
+ * Um grupo de saldos: as mais movimentadas primeiro (a lista já vem nessa ordem) e o resto
+ * escondido em "Mais N". Com tudo = true (página Contas), mostra todas.
+ */
+function grupoSaldos(g, accounts, { tudo = false } = {}) {
+  const xs = accounts.filter((a) => g.tipos.includes(a.tipo));
+  if (!xs.length) return '';
+  const total = xs.reduce((s, a) => s + (a.saldo || 0), 0);
+  const n = tudo ? xs.length : g.visiveis;
+  const item = (a) => accountItem(a, { compact: true });
+  const resto = xs.slice(n);
+  return `<section class="saldo-grupo"><header class="saldo-grupo-head"><h3>${esc(g.titulo)}</h3>
+      <span class="row-value ${total < 0 ? 'neg' : ''}" title="${esc(g.rotuloTotal || 'total')}">${fmtMoney(total)}</span></header>
+    <ul class="list">${xs.slice(0, n).map(item).join('')}</ul>
+    ${resto.length ? `<details class="more"><summary><span>Mais ${resto.length} ${resto.length > 1 ? 'contas' : 'conta'}</span></summary><ul class="list">${resto.map(item).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
+/** Início: saldo de cada conta, cartão e benefício, sem precisar ir em Mais. */
+function saldosCard(accounts) {
+  const corpo = GRUPOS_SALDO.map((g) => grupoSaldos(g, accounts)).join('');
+  return corpo ? card('Saldos', corpo, '<a class="link" href="#/mais/contas">Detalhes</a>') : '';
+}
+
 function patrimonioCard(p) {
   return `<a class="card networth" href="#/investimentos">
     <span class="networth-label">Patrimônio</span>
@@ -416,6 +448,7 @@ async function viewHome() {
     ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
+    ${saldosCard(accounts)}
     ${ins ? card('Insights', `<ul class="insights">${ins}</ul>`, `<a class="link" href="#/mais/insights">Ver todos</a>`) : ''}
   `);
 }
@@ -1405,13 +1438,12 @@ async function viewMais(section) {
   if (section === 'contas') {
     renderTopbar({ title: 'Contas', back: '#/mais' });
     const accs = await api.accounts();
-    const dia = accs.filter((a) => a.diaADia);
-    const outras = accs.filter((a) => !a.diaADia);
-    const lista = (xs) => `<ul class="list">${xs.map((a) => accountItem(a)).join('')}</ul>`;
     return mount(
-      (dia.length ? card('Dia a dia', lista(dia)) : '')
-      + (outras.length ? card('Pouco movimento', lista(outras)) : '')
-      + '<p class="fine">A ordem segue o movimento dos últimos 90 dias e se ajusta sozinha. Em dia: até 7 dias · Atenção: 8 a 30 · Desatualizado: mais de 30.</p>');
+      [...GRUPOS_SALDO, GRUPO_INVEST].map((g) => {
+        const html = grupoSaldos(g, accs, { tudo: true });
+        return html ? card('', html) : '';
+      }).join('')
+      + '<p class="fine">Em cada grupo, as mais movimentadas nos últimos 90 dias vêm primeiro; a ordem se ajusta sozinha. Em dia: até 7 dias · Atenção: 8 a 30 · Desatualizado: mais de 30.</p>');
   }
   if (section === 'lembretes') {
     renderTopbar({ title: 'Lembretes', back: '#/mais' });
@@ -1438,7 +1470,7 @@ async function viewMais(section) {
     ${card('', `<ul class="menu">
       <li><a href="#/mais/lembretes">Lembretes e vencimentos</a></li>
       <li><a href="#/mais/reembolsos">Reembolsos a receber</a></li>
-      <li><a href="#/mais/contas">Contas e atualização</a></li>
+      <li><a href="#/mais/contas">Contas e saldos</a></li>
       <li><a href="#/mais/insights">Todos os insights</a></li>
       <li><a href="${lancHref({})}">Todos os lançamentos do mês</a></li>
     </ul>`)}
