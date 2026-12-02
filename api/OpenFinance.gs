@@ -182,7 +182,7 @@ function importarOpenFinance() {
     var ultima = sh.getLastRow();
     var existentes = {};
     if (ultima > 1) {
-      sh.getRange(2, 1, ultima - 1, 6).getValues().forEach(function (r, i) { existentes[String(r[0])] = { linha: i + 2, situacao: r[5] }; });
+      sh.getRange(2, 1, ultima - 1, 6).getValues().forEach(function (r, i) { existentes[String(r[0])] = { linha: i + 2, situacao: r[5], conta: String(r[4]) }; });
     }
     var mapa = mapaContasOpenFinance_();
     var hoje = new Date();
@@ -210,10 +210,10 @@ function importarOpenFinance() {
           }
         } catch (e) { console.warn('Open Finance: vencimento da autorização não lido: ' + e.message); }
         var contas = pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || [];
-        var contaDoItem = '';
+        var contasDoItem = [];
         contas.forEach(function (a) {
           var nome = mapa[a.id];
-          if (nome && a.type === 'BANK' && !contaDoItem) contaDoItem = nome;
+          if (nome && a.type === 'BANK' && contasDoItem.indexOf(nome) === -1) contasDoItem.push(nome);
           if (nome && typeof a.balance === 'number') {
             posicoes.push([hoje, a.type === 'CREDIT' ? 'Cartão' : 'Conta', nome, a.marketingName || a.name || '', a.subtype || a.type || '', '', '', '',
               '', a.type === 'CREDIT' ? -Math.abs(a.balance) : a.balance, '', '', a.id]);
@@ -223,6 +223,8 @@ function importarOpenFinance() {
             var situacaoBanco = t.status || 'POSTED';
             var ja = existentes[t.id];
             if (ja) {
+              // Conta vinculada depois da primeira importação: troca o "? ..." pelo nome da conta.
+              if (ja.linha && ja.conta.charAt(0) === '?' && nome.charAt(0) !== '?') { sh.getRange(ja.linha, 5).setValue(nome); ja.conta = nome; atualizados += 1; }
               // Pendente que virou definitiva: só atualiza a situação do banco.
               if (ja.situacao !== situacaoBanco) { sh.getRange(ja.linha, 6).setValue(situacaoBanco); atualizados += 1; }
               return;
@@ -245,7 +247,9 @@ function importarOpenFinance() {
             if (v.status === 'TOTAL_WITHDRAWAL') return;
             var taxa = v.fixedAnnualRate != null ? (v.rateType ? v.rateType + ' + ' : '') + v.fixedAnnualRate + '%'
               : v.rate != null ? v.rate + '% ' + (v.rateType || '') : '';
-            posicoes.push([hoje, 'Investimento', contaDoItem || '?', String(v.name || '').slice(0, 120), v.subtype || v.type || '',
+            // O Meu Pluggy junta vários bancos num item só e o investimento não diz de qual conta é:
+            // vão os nomes das contas do item e a rotina acha o investimento pelo nome e emissor.
+            posicoes.push([hoje, 'Investimento', contasDoItem.join(' / ') || '?', String(v.name || '').slice(0, 120), v.subtype || v.type || '',
               String(v.issuer || '').slice(0, 80), String(taxa).trim(), v.dueDate ? new Date(v.dueDate) : '',
               numOuVazio_(v.amountOriginal), numOuVazio_(v.amount != null ? v.amount : v.balance), numOuVazio_(v.balance), v.status || '', v.id]);
           });
