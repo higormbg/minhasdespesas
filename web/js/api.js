@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.12.1';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.12.1';
+import { CONFIG } from './config.js?v=1.12.2';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.12.2';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -181,7 +181,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.12.1'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.12.2'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -345,10 +345,23 @@ function rankAccounts(d) {
   const desde = ref ? isoMinusDays(ref, JANELA_DIAS) : '';
   const mov = {};
   d.tx.forEach((t) => { if (t.d > desde && t.c !== 'Rendimentos') mov[t.a] = (mov[t.a] || 0) + 1; });
+  // Cartão: o saldo é a fatura aberta conferida no banco. Se essa fatura já foi marcada como paga
+  // depois da conferência, o número é de uma fatura velha: fica sem valor até chegar a próxima.
+  const pagoFat = {};
+  (d.pagamentos || []).forEach((p) => {
+    const m = /\|FAT\|(.+)$/.exec(p.chave || '');
+    const dia = String(p.pagoEm || '').slice(0, 10);
+    if (m && dia && (!pagoFat[m[1]] || dia > pagoFat[m[1]])) pagoFat[m[1]] = dia;
+  });
   return d.accounts
     .map((a) => {
       const movimentos = mov[a.nome] || 0;
-      return { ...a, movimentos, diaADia: TIPOS_DIA_A_DIA.has(a.tipo) && movimentos >= MIN_MOVIMENTOS };
+      const x = { ...a, movimentos, diaADia: TIPOS_DIA_A_DIA.has(a.tipo) && movimentos >= MIN_MOVIMENTOS };
+      if (a.tipo === 'Cartão de crédito' && pagoFat[a.nome] && a.saldoEm && pagoFat[a.nome] > a.saldoEm) {
+        x.faturaPaga = pagoFat[a.nome];
+        x.saldo = null;
+      }
+      return x;
     })
     .sort((x, y) => (y.diaADia - x.diaADia)
       || (y.movimentos - x.movimentos)
@@ -522,7 +535,9 @@ function bills(d, today, dias) {
   (d.accounts || []).filter((a) => a.tipo === 'Cartão de crédito' && a.diaVencimento).forEach((a) => {
     meses.forEach((m) => {
       const data = dateIn(m, a.diaVencimento);
-      const recente = a.conferido && a.saldo < 0 && a.saldoEm && a.saldoEm >= isoAdd(data, -40) && a.saldoEm <= data;
+      // A fatura conferida é a do primeiro vencimento depois da conferência (a anterior já venceu).
+      const anterior = dateIn(shiftMonth(m, -1), a.diaVencimento);
+      const recente = a.conferido && a.saldo < 0 && a.saldoEm && a.saldoEm > anterior && a.saldoEm <= data;
       out.push({ key: `${m}|FAT|${a.nome}`, data, descricao: `Fatura ${a.nome.replace(/ Cart[aã]o$/i, '')}`, conta: a.nome, valor: recente ? -a.saldo : null, fatura: true, saldoEm: recente ? a.saldoEm : null });
     });
   });
