@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.12.1 · 02/12/2026
+
+- **Etiqueta "sinc":** contas atualizadas pelo Open Finance aparecem com a etiqueta e a hora da última sincronização ("sinc. hoje 12:25"). No fim do card Saldos, uma linha diz quantas contas estão no Open Finance, quando foi a última sincronização e de quando são os dados do banco.
+- API 1.9.30: a importação guarda a hora da sincronização e avisa o app (nova versão dos dados).
+
 ## 1.12.0 · 02/12/2026
 
 - **Saldos no Início:** card com três grupos (Contas, Cartões de crédito e Benefícios), cada um com o total. Em cada grupo, as mais movimentadas nos últimos 90 dias aparecem primeiro e o resto fica em "Mais N contas". Tocar numa conta abre os lançamentos dela.

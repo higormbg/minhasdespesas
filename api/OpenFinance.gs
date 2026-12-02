@@ -176,7 +176,7 @@ function importarOpenFinance() {
   if (!cfgs.length) { console.log('Open Finance: sem propriedades PLUGGY_* configuradas; nada a fazer.'); return; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return;
-  var resumo = '';
+  var resumo = '', bancoEm = '';
   try {
     var sh = abaImportados_();
     var ultima = sh.getLastRow();
@@ -204,6 +204,8 @@ function importarOpenFinance() {
         // cria um item por banco, todos com o conector "MeuPluggy": o nome do banco vem das contas.
         try {
           var item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
+          // Quando o Meu Pluggy buscou os dados no banco pela última vez (o mais antigo entre os bancos).
+          if (item.lastUpdatedAt && (!bancoEm || item.lastUpdatedAt < bancoEm)) bancoEm = item.lastUpdatedAt;
           var conta0 = contas.filter(function (a) { return a.type === 'BANK'; })[0] || contas[0] || {};
           var banco = String(conta0.marketingName || conta0.name || (item.connector && item.connector.name) || 'banco')
             .replace(/\s*\(.*\)\s*$/, '').replace(/^MeuPluggy$/i, 'Meu Pluggy');
@@ -276,6 +278,13 @@ function importarOpenFinance() {
   } finally {
     lock.releaseLock();
   }
+  // Última sincronização (para a etiqueta "Open Finance" no app) e nova versão dos dados.
+  var p = PropertiesService.getScriptProperties();
+  p.setProperty('OF_ULTIMA_SINC', new Date().toISOString());
+  if (bancoEm) p.setProperty('OF_BANCO_EM', bancoEm);
+  var par = sheet_('Parametros').getRange('E10');
+  par.setValue(Number(par.getValue() || 0) + 1);
+  CacheService.getScriptCache().remove(VERSION_CACHE_KEY);
   // Fora do lock: a Auditoria usa o mesmo lock do script.
   sheet_('Auditoria').appendRow([new Date(), 'Open Finance', 'Gatilho', ABA_IMPORTADOS, '', 'Importação Open Finance', '', resumo, '']);
   console.log('Open Finance: ' + resumo);
@@ -313,4 +322,10 @@ function instalarOpenFinance() {
   });
   importarOpenFinance();
   Logger.log('Gatilhos criados: importarOpenFinance todo dia por volta das 6h, 12h e 18h.');
+}
+
+/** Para o app: quando foi a última importação e quando o Meu Pluggy atualizou os bancos. */
+function infoOpenFinance_() {
+  var p = PropertiesService.getScriptProperties();
+  return { sinc: p.getProperty('OF_ULTIMA_SINC') || null, banco: p.getProperty('OF_BANCO_EM') || null };
 }
