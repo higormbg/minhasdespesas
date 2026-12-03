@@ -2,21 +2,33 @@
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
 // Mantenha igual a CONFIG.VERSION (js/config.js). Mudar este valor publica uma versão nova.
-const VERSION = 'md-1.14.0';
+const VERSION = 'md-1.15.0';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
   './js/app.js',
+  './js/nucleo.js',
+  './js/blocos.js',
   './js/api.js',
   './js/ui.js',
   './js/config.js',
   './js/lock.js',
+  './js/porque.js',
+  './js/versao.js',
+  './js/tela-inicio.js',
+  './js/tela-relatorios.js',
+  './js/relatorio-ano.js',
+  './js/tela-lancamentos.js',
+  './js/tela-investimentos.js',
+  './js/tela-previsto.js',
+  './js/tela-analise.js',
+  './js/tela-novo.js',
+  './js/tela-mais.js',
+  './js/explica.js',
   './js/analise.js',
   './js/rentabilidade.js',
-  './js/porque.js',
-  './js/explica.js',
   './assets/icons/icon-192.png',
   './assets/icons/apple-touch-icon.png',
 ];

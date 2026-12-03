@@ -28,10 +28,18 @@ web/                 Interface publicada no GitHub Pages
   js/config.js       Configuração pública (Client ID, URL da API, modo)
   js/api.js          Camada de dados: modo demo (fictício) ou live (API)
   js/mock-data.js    Dados fictícios do protótipo
-  js/app.js          Rotas e telas
+  js/app.js          Casco: login, bloqueio, roteador e eventos globais
+  js/nucleo.js       Estado, topo, montagem da tela e central de ações
+  js/blocos.js       Peças usadas em mais de uma tela (saldos, metas, lembretes)
+  js/tela-*.js       Uma tela por arquivo, carregada só quando abre
+  js/relatorio-ano.js  Relatórios › Ano (período inteiro)
+  js/porque.js       "Por que esse número?" (folha que explica cada valor)
+  js/explica.js      Conteúdo das explicações (carregado no primeiro toque)
+  js/versao.js       Versão nova do app e service worker
   js/ui.js           Componentes e gráficos (SVG/CSS, sem dependências)
   js/lock.js         Bloqueio com Face ID (WebAuthn local)
   js/analise.js      Aba Análise (cálculos no aparelho)
+  js/rentabilidade.js  Rentabilidade da carteira
 api/                 Código do Apps Script (implantado via clasp ou colado no editor)
 tools/arquivador/    Apps Script separado que arquiva os extratos processados no Drive
 docs/                Arquitetura (fluxograma e organograma) e operação

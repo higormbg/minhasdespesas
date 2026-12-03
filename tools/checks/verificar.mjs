@@ -14,16 +14,35 @@ const avisos = [];
 const linha = (ok, txt) => console.log(`${ok ? '✓' : '✗'} ${txt}`);
 
 // ---------- 1. Tamanho do app (o que o celular baixa) ----------
-const ORCAMENTO_ARQUIVO_KB = 45; // gzip, por arquivo JS/CSS
-const ORCAMENTO_TOTAL_KB = 120; // gzip, app inteiro (sem ícones)
+// Abertura: o que o celular precisa para mostrar o Início (index, CSS e os módulos importados
+// direto a partir do app.js). As outras telas, a análise e as explicações dos números são
+// carregadas depois, sob demanda, e ficam só no total.
+const ORCAMENTO_ARQUIVO_KB = 30; // gzip, por arquivo JS/CSS
+const ORCAMENTO_ABERTURA_KB = 70; // gzip, para abrir o Início
+const ORCAMENTO_TOTAL_KB = 150; // gzip, app inteiro (sem ícones)
 const arquivos = execSync('git ls-files web', { cwd: raiz }).toString().trim().split('\n')
   .filter((f) => /\.(js|css|html|webmanifest)$/.test(f) && !f.endsWith('mock-data.js'));
+const kbDe = (f) => gzipSync(readFileSync(path.join(raiz, f)), { level: 9 }).length / 1024;
 let total = 0;
 arquivos.forEach((f) => {
-  const kb = gzipSync(readFileSync(path.join(raiz, f)), { level: 9 }).length / 1024;
+  const kb = kbDe(f);
   total += kb;
   if (kb > ORCAMENTO_ARQUIVO_KB) falhas.push(`${f}: ${kb.toFixed(1)} KB gzip (limite ${ORCAMENTO_ARQUIVO_KB})`);
 });
+const abertura = new Set(['web/index.html', 'web/css/app.css', 'web/manifest.webmanifest']);
+{
+  const fila = ['web/js/app.js', 'web/js/tela-inicio.js'];
+  while (fila.length) {
+    const f = fila.shift();
+    if (abertura.has(f)) continue;
+    abertura.add(f);
+    // Só import estático (from '...'); import('...') é carregado depois.
+    for (const m of readFileSync(path.join(raiz, f), 'utf8').matchAll(/^import\s[^;]*?from\s+'\.\/([\w-]+\.js)/gm)) fila.push(`web/js/${m[1]}`);
+  }
+}
+const kbAbertura = [...abertura].reduce((s, f) => s + kbDe(f), 0);
+linha(kbAbertura <= ORCAMENTO_ABERTURA_KB, `Abertura do Início: ${kbAbertura.toFixed(1)} KB gzip em ${abertura.size} arquivos (limite ${ORCAMENTO_ABERTURA_KB})`);
+if (kbAbertura > ORCAMENTO_ABERTURA_KB) falhas.push(`Abertura com ${kbAbertura.toFixed(1)} KB gzip`);
 // Sintaxe de cada módulo do app (pega, por exemplo, uma constante declarada duas vezes).
 {
   const ruins = readdirSync(path.join(raiz, 'web/js')).filter((n) => n.endsWith('.js')).filter((n) => {
