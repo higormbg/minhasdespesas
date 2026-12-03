@@ -1,14 +1,14 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.13.0';
-import { api, txDoMes } from './api.js?v=1.13.0';
-import { lock } from './lock.js?v=1.13.0';
+import { CONFIG } from './config.js?v=1.13.1';
+import { api, txDoMes } from './api.js?v=1.13.1';
+import { lock } from './lock.js?v=1.13.1';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.13.0';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.13.0';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.13.0';
+} from './ui.js?v=1.13.1';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.13.1';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.13.1';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -293,8 +293,9 @@ function grupoSaldos(g, accounts, { tudo = false } = {}) {
 function linhaOpenFinance(accounts) {
   const n = accounts.filter((a) => a.openFinance).length;
   if (!n || !OF_INFO || !OF_INFO.sinc) return '';
-  const banco = OF_INFO.banco ? ` · dados do banco de ${quandoSinc(OF_INFO.banco)}` : '';
-  return `<p class="fine of-linha"><span class="tag-of">sinc</span> Open Finance em ${n} ${n > 1 ? 'contas' : 'conta'} · última sincronização ${quandoSinc(OF_INFO.sinc)}${banco}</p>`;
+  const bancos = Object.entries(OF_INFO.bancos || {}).map(([b, t]) => `${esc(b)} ${quandoSinc(t)}`).join(' · ');
+  const banco = bancos ? ` · dados do banco: ${bancos}` : OF_INFO.banco ? ` · dados do banco de ${quandoSinc(OF_INFO.banco)}` : '';
+  return `<p class="fine of-linha"><span class="tag-of">sinc</span> Open Finance em ${n} ${n > 1 ? 'contas' : 'conta'} · última importação ${quandoSinc(OF_INFO.sinc)}${banco}</p>`;
 }
 
 function saldosCard(accounts) {
@@ -532,10 +533,12 @@ let OF_INFO = null; // preenchido ao montar Início e Contas
 function accountItem(a, { compact = false } = {}) {
   const f = freshness(a.saldoEm, state.today);
   const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${fmtNum(a.saldoMoeda)})</span>` : '';
-  const sinc = a.openFinance && OF_INFO && OF_INFO.sinc ? quandoSinc(OF_INFO.sinc) : '';
+  // Hora em que o Meu Pluggy buscou os dados deste banco (se houver); senão, a da última importação.
+  const doBanco = OF_INFO && OF_INFO.bancos ? OF_INFO.bancos[a.banco] : null;
+  const sinc = a.openFinance && OF_INFO && (doBanco || OF_INFO.sinc) ? quandoSinc(doBanco || OF_INFO.sinc) : '';
   const tagOf = a.openFinance ? '<span class="tag-of" title="Atualizada sozinha pelo Open Finance">sinc</span>' : '';
   if (compact) {
-    const quando = sinc ? ` · sinc. ${sinc}` : a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
+    const quando = sinc ? ` · banco ${sinc}` : a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
     const selo = a.faturaPaga
       ? `<span class="stamp warn">Fatura paga em ${fmtDate(a.faturaPaga).slice(0, 5)} · falta a próxima</span>`
       : `<span class="stamp ${f.cls}">${esc(f.label)}${quando}</span>`;
@@ -546,7 +549,7 @@ function accountItem(a, { compact = false } = {}) {
   const stamp = a.faturaPaga ? `Fatura paga em ${dm(a.faturaPaga)} · falta conferir a próxima`
     : a.saldoEm ? `${esc(f.label)} · extrato ${dm(a.saldoEm)} · carga ${dm(a.ultimaCarga)}` : `${esc(f.label)} · carga ${dm(a.ultimaCarga)}`;
   return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}
-    <div><strong>${esc(a.nome)}${tagOf}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}${sinc ? ` · Open Finance, sinc. ${sinc}` : ''}</span>
+    <div><strong>${esc(a.nome)}${tagOf}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}${sinc ? ` · Open Finance, dados do banco ${sinc}` : ''}</span>
       <span class="stamp ${a.faturaPaga ? 'warn' : f.cls}">${stamp}</span></div>
     <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
 }

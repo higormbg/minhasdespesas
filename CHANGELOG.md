@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.13.1 · 03/12/2026
+
+- **Open Finance por banco:** cada conta com a etiqueta "sinc" mostra a hora em que o Meu Pluggy buscou os dados daquele banco ("banco hoje 11:22"); a linha do card Saldos lista a última importação e a hora de cada banco.
+
 ## 1.13.0 · 02/12/2026
 
 - **Dinheiro livre para investir (Início):** quanto do dinheiro parado nas contas correntes pode ir para investimento sem faltar até o dia 5 do mês seguinte. Conta o saldo de hoje, as entradas e saídas do Previsto, as faturas que vencem até lá (conferidas ou estimadas pela média de 90 dias, mais o que ainda entra até o fechamento) e os gastos do dia a dia fora do cartão; o ponto mais baixo menos o colchão é o valor livre. "Como chegou nesse valor" abre a conta. O colchão fica em Parametros › Colchão nas contas (padrão R$ 8 mil).

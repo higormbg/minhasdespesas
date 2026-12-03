@@ -176,7 +176,7 @@ function importarOpenFinance() {
   if (!cfgs.length) { console.log('Open Finance: sem propriedades PLUGGY_* configuradas; nada a fazer.'); return; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return;
-  var resumo = '', bancoEm = '';
+  var resumo = '', bancoEm = '', bancosEm = {};
   try {
     var sh = abaImportados_();
     var ultima = sh.getLastRow();
@@ -209,6 +209,7 @@ function importarOpenFinance() {
           var conta0 = contas.filter(function (a) { return a.type === 'BANK'; })[0] || contas[0] || {};
           var banco = String(conta0.marketingName || conta0.name || (item.connector && item.connector.name) || 'banco')
             .replace(/\s*\(.*\)\s*$/, '').replace(/^MeuPluggy$/i, 'Meu Pluggy');
+          if (item.lastUpdatedAt) bancosEm[banco] = item.lastUpdatedAt;
           if (item.consentExpiresAt) {
             lembreteAutomatico_('OF-' + itemId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8), 'Renovar Open Finance · ' + banco + ' (' + c.pessoa.charAt(0) + c.pessoa.slice(1).toLowerCase() + ')',
               'Sistema', new Date(item.consentExpiresAt),
@@ -282,6 +283,7 @@ function importarOpenFinance() {
   var p = PropertiesService.getScriptProperties();
   p.setProperty('OF_ULTIMA_SINC', new Date().toISOString());
   if (bancoEm) p.setProperty('OF_BANCO_EM', bancoEm);
+  if (Object.keys(bancosEm).length) p.setProperty('OF_BANCOS', JSON.stringify(bancosEm));
   var par = sheet_('Parametros').getRange('E10');
   par.setValue(Number(par.getValue() || 0) + 1);
   CacheService.getScriptCache().remove(VERSION_CACHE_KEY);
@@ -327,5 +329,7 @@ function instalarOpenFinance() {
 /** Para o app: quando foi a última importação e quando o Meu Pluggy atualizou os bancos. */
 function infoOpenFinance_() {
   var p = PropertiesService.getScriptProperties();
-  return { sinc: p.getProperty('OF_ULTIMA_SINC') || null, banco: p.getProperty('OF_BANCO_EM') || null };
+  var bancos = {};
+  try { bancos = JSON.parse(p.getProperty('OF_BANCOS') || '{}'); } catch (e) { bancos = {}; }
+  return { sinc: p.getProperty('OF_ULTIMA_SINC') || null, banco: p.getProperty('OF_BANCO_EM') || null, bancos: bancos };
 }
