@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.14.0 · 03/12/2026
+
+- **Por que esse número? (todas as telas):** tocar num valor (sublinhado pontilhado) abre uma folha com o que ele é, a conta que chegou nele, de onde vem o dado e quando foi atualizado, e um atalho para os lançamentos. Vale para receitas, despesas, saldo e poupança do mês (e a projeção de fim do mês), patrimônio, saldo de cada conta e cartão, contas a pagar, lembretes, metas, aporte, dinheiro livre, categorias, balanço, ano, previsto, carteira, cada aplicação, liquidez e cada lançamento. O resto da linha continua abrindo a lista, como antes.
+- A explicação é calculada só no toque, com os dados que já estão no aparelho: nenhuma chamada nova à API e nenhum custo para abrir as telas. Respeita o modo privado (valores e descrições mascarados). O botão voltar do celular fecha a folha.
+
 ## 1.13.1 · 03/12/2026
 
 - **Open Finance por banco:** cada conta com a etiqueta "sinc" mostra a hora em que o Meu Pluggy buscou os dados daquele banco ("banco hoje 11:22"); a linha do card Saldos lista a última importação e a hora de cada banco.
