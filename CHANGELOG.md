@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.15.0 · 03/12/2026
+
+- **Código organizado por tela:** o arquivo principal do app (2.082 linhas) virou um casco de 330 linhas mais um arquivo por tela (Início, Relatórios, Lançamentos, Investir, Previsto, Análise, Novo, Mais) e dois módulos compartilhados. Cada tela é carregada só quando abre; as outras vêm em segundo plano. Nada muda no uso: as 126 telas testadas saíram idênticas à versão anterior.
+- **Abertura mais leve:** para mostrar o Início o celular baixa menos da metade do JavaScript de antes (60 KB comprimidos); a análise, a rentabilidade e as explicações dos números só carregam quando usadas. Num celular simulado mais lento, o Início ficou pronto cerca de 24% mais rápido.
+- **Checagem automática:** passa a medir o tamanho da abertura separado do app inteiro, com limite por arquivo menor (30 KB).
+
 ## 1.14.0 · 03/12/2026
 
 - **Por que esse número? (todas as telas):** tocar num valor (sublinhado pontilhado) abre uma folha com o que ele é, a conta que chegou nele, de onde vem o dado e quando foi atualizado, e um atalho para os lançamentos. Vale para receitas, despesas, saldo e poupança do mês (e a projeção de fim do mês), patrimônio, saldo de cada conta e cartão, contas a pagar, lembretes, metas, aporte, dinheiro livre, categorias, balanço, ano, previsto, carteira, cada aplicação, liquidez e cada lançamento. O resto da linha continua abrindo a lista, como antes.

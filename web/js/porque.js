@@ -5,7 +5,7 @@
 // desenhar a tela). Segurança: todo texto passa por esc(); o HTML da folha não usa estilo inline
 // (a CSP só aceita o CSS do app) e os ids são números gerados aqui, nunca dados da planilha.
 
-import { esc, fmtMoney, icon } from './ui.js?v=1.14.0';
+import { esc, fmtMoney, icon } from './ui.js?v=1.15.0';
 
 const REG = new Map();
 let seq = 0;
