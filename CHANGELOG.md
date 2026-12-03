@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.15.1 · 03/12/2026
+
+- **Correção:** os números dos cartões de resumo (Receitas, Despesas, Saldo, Poupança e os de Relatórios e Investir) voltaram ao tamanho e às cores de antes (verde e vermelho). Desde a 1.14.0 eles pegavam o estilo do rótulo e ficavam menores e cinza.
+
 ## 1.15.0 · 03/12/2026
 
 - **Código organizado por tela:** o arquivo principal do app (2.082 linhas) virou um casco de 330 linhas mais um arquivo por tela (Início, Relatórios, Lançamentos, Investir, Previsto, Análise, Novo, Mais) e dois módulos compartilhados. Cada tela é carregada só quando abre; as outras vêm em segundo plano. Nada muda no uso: as 126 telas testadas saíram idênticas à versão anterior.
