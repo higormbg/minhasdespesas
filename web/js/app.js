@@ -1,14 +1,16 @@
 // Rotas e telas do app. Sem frameworks: hash routing + templates.
 
-import { CONFIG } from './config.js?v=1.13.1';
-import { api, txDoMes } from './api.js?v=1.13.1';
-import { lock } from './lock.js?v=1.13.1';
+import { CONFIG } from './config.js?v=1.14.0';
+import { api, txDoMes } from './api.js?v=1.14.0';
+import { lock } from './lock.js?v=1.14.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, daysBetween, freshness,
   icon, hBars, vBars, dayBars, stacked, badge, applyDims, toast, setHidden, bankAvatar, donut, gBars, fmtNum, maskText, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.13.1';
-import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.13.1';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.13.1';
+} from './ui.js?v=1.14.0';
+import { analisar, analiseHtml, prazoResgate } from './analise.js?v=1.14.0';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.14.0';
+import { porque, podarPorque, ligarPorque } from './porque.js?v=1.14.0';
+import * as ex from './explica.js?v=1.14.0';
 
 const USOS = ['Todos', 'Comum', 'Higor', 'Ângela'];
 const PRIVACY_KEY = 'md_ocultar_valores';
@@ -100,6 +102,7 @@ function visaoToggle() {
 function mount(html) {
   $view.innerHTML = html;
   applyDims($view);
+  podarPorque();
   $view.focus({ preventScroll: true });
 }
 
@@ -110,6 +113,13 @@ function lancHref(params = {}) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
   return `#/lancamentos/${encodeURIComponent(qs.toString())}`;
 }
+
+/** Contexto comum das explicações ("Por que esse número?"). */
+const pqLinks = (extra = {}) => ({
+  receitas: lancHref({ tipo: 'Receita' }), despesas: lancHref({ tipo: 'Despesa' }), todos: lancHref({}),
+  previsto: '#/previsto', contas: '#/mais/contas', investimentos: '#/investimentos', metas: '#/relatorios/metas', ...extra,
+});
+const pqMes = async (month = state.month) => ({ d: await api.dataset(), month, uso: state.uso, visao: api.visao(), links: pqLinks() });
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const fmtStamp = (ms) => (ms ? new Date(ms).toLocaleString(CONFIG.LOCALE, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -200,7 +210,7 @@ function aPagarCard(list) {
   const linha = (b) => {
     const q = quandoTxt(b);
     const dia = b.data.slice(8, 10);
-    const valor = b.valor != null ? fmtMoney(b.valor) : '<span class="muted">ver fatura</span>';
+    const valor = b.valor != null ? porque(fmtMoney(b.valor), () => ex.conta_a_pagar(b)) : '<span class="muted">ver fatura</span>';
     return `<li class="bill ${b.pago ? 'is-paid' : ''}">
       <span class="prev-dia ${q.cls && !b.pago ? `is-${q.cls}` : ''}"><strong>${dia}</strong><em>${WEEKDAYS[new Date(`${b.data}T12:00:00Z`).getUTCDay()]}</em></span>
       <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' ? 'extrato' : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span></div>
@@ -246,7 +256,7 @@ function lembreteLinha(l, { completo = false } = {}) {
   return `<li class="bill lemb${completo ? ' is-full' : ''} ${feito ? 'is-paid' : ''}">
     <span class="prev-dia ${l.pendente && q.cls ? `is-${q.cls}` : ''}"><strong>${data.slice(8, 10)}</strong><em>${MESES_ABREV[Number(data.slice(5, 7)) - 1]}</em></span>
     <div><strong>${esc(nome)}</strong><span class="sub">${sub}</span>${como}</div>
-    <div class="bill-right">${l.valor != null ? `<span class="row-value">${fmtMoney(l.valor)}</span>` : ''}${botao}</div></li>`;
+    <div class="bill-right">${l.valor != null ? `<span class="row-value">${porque(fmtMoney(l.valor), () => ex.lembrete(l))}</span>` : ''}${botao}</div></li>`;
 }
 
 /** Início: o que vence neste mês, o que já venceu e o que está dentro do aviso, com "Já fiz". */
@@ -283,7 +293,7 @@ function grupoSaldos(g, accounts, { tudo = false } = {}) {
   const item = (a) => accountItem(a, { compact: true });
   const resto = xs.slice(n);
   return `<section class="saldo-grupo"><header class="saldo-grupo-head"><h3>${esc(g.titulo)}</h3>
-      <span class="row-value ${total < 0 ? 'neg' : ''}" title="${esc(g.rotuloTotal || 'total')}">${fmtMoney(total)}</span></header>
+      <span class="row-value ${total < 0 ? 'neg' : ''}" title="${esc(g.rotuloTotal || 'total')}">${porque(fmtMoney(total), () => ex.grupoContas(g, xs, { links: pqLinks() }))}</span></header>
     <ul class="list">${xs.slice(0, n).map(item).join('')}</ul>
     ${resto.length ? `<details class="more"><summary><span>Mais ${resto.length} ${resto.length > 1 ? 'contas' : 'conta'}</span></summary><ul class="list">${resto.map(item).join('')}</ul></details>` : ''}
   </section>`;
@@ -303,14 +313,15 @@ function saldosCard(accounts) {
   return corpo ? card('Saldos', corpo, '<a class="link" href="#/mais/contas">Detalhes</a>') : '';
 }
 
-function patrimonioCard(p) {
+function patrimonioCard(p, accounts, invest) {
+  const pq = (parte, html) => porque(html, () => ex.patrimonio(parte, { accounts, invest, p, links: pqLinks() }));
   return `<a class="card networth" href="#/investimentos">
     <span class="networth-label">Patrimônio</span>
-    <strong class="networth-total">${fmtMoney(p.total)}</strong>
+    <strong class="networth-total">${pq('total', fmtMoney(p.total))}</strong>
     <dl class="networth-grid">
-      <div><dt>Investimentos</dt><dd>${fmtMoney(p.investido)}</dd></div>
-      <div><dt>Em contas</dt><dd>${fmtMoney(p.emConta)}</dd></div>
-      <div><dt>Faturas abertas</dt><dd class="${p.faturas < 0 ? 'neg' : ''}">${fmtMoney(p.faturas)}</dd></div>
+      <div><dt>Investimentos</dt><dd>${pq('investido', fmtMoney(p.investido))}</dd></div>
+      <div><dt>Em contas</dt><dd>${pq('contas', fmtMoney(p.emConta))}</dd></div>
+      <div><dt>Faturas abertas</dt><dd class="${p.faturas < 0 ? 'neg' : ''}">${pq('faturas', fmtMoney(p.faturas))}</dd></div>
     </dl>
     <span class="fine">Só saldos conferidos nos extratos.</span>
   </a>`;
@@ -358,7 +369,7 @@ function metaRow(m, ritmo, month, modo, prox) {
   else sub = `Restam ${fmtMoney(resta)}${modo !== 'pagamento' && diasRest > 1 && resta > 0 ? ` · ${fmtMoney(resta / diasRest)} por dia` : ''}`;
   if (m.proximo > 0.004 && prox) sub = `${sub ? `${sub} · ` : ''}${fmtMoney(m.proximo)} já no cartão para ${fmtMonthShort(prox).slice(0, 3)}`;
   return `<li><a class="meta-row st-${st}" href="${metaHref(m)}">
-    <div class="meta-top"><strong>${esc(m.nome)}</strong><span class="meta-val">${fmtMoney(m.gasto)}${m.valor ? ` <em>de ${fmtMoney(m.valor)}</em>` : ''}</span></div>
+    <div class="meta-top"><strong>${esc(m.nome)}</strong><span class="meta-val">${porque(`${fmtMoney(m.gasto)}${m.valor ? ` <em>de ${fmtMoney(m.valor)}</em>` : ''}`, async () => ex.meta(m, { d: await api.dataset(), month, ritmo, modo, links: { meta: metaHref(m) } }))}</span></div>
     <div class="meta-bar" role="img" aria-label="${esc(m.nome)}: ${isHidden() ? 'valor oculto' : `${Math.round(m.valor ? (m.gasto / m.valor) * 100 : 0)}% da meta`}"><i data-w="${pct.toFixed(1)}"></i>${modo !== 'pagamento' && ritmo > 0 && ritmo < 1 ? `<b data-l="${(ritmo * 100).toFixed(1)}"></b>` : ''}</div>
     <span class="meta-sub"><span class="meta-st">${esc(rot)}</span>${sub ? ` · ${esc(sub)}` : ''}</span></a></li>`;
 }
@@ -402,7 +413,7 @@ function metasCard(r, month, { compacto = false } = {}) {
   const dentro = casal.filter((m) => statusMeta(m, ritmo, modo) === 'dentro').length;
   const titulo = sim ? `Como teria sido · ${fmtMonth(month)}` : `${compacto ? 'Metas' : 'Orçamento do casal'} · ${fmtMonth(month)}`;
   const avisoSim = sim ? `<p class="fine">Simulação: as metas começam em ${esc(fmtMonth(r.inicio).toLowerCase())}. Mostra como este mês teria ficado com as metas de hoje. O valor livre fica incompleto, porque antes quase tudo estava marcado como Comum.</p>` : '';
-  const resumo = `<p class="lead-txt">Casal: <b>${fmtMoney(totalGasto)}</b> de ${fmtMoney(totalMeta)} · ${dentro} de ${casal.length} metas dentro${modo !== 'pagamento' && ritmo > 0 && ritmo < 1 ? ` · ${Math.round(ritmo * 100)}% do mês passou` : ''}${totalProx > 0.004 ? ` · ${fmtMoney(totalProx)} já no cartão para ${esc(fmtMonthShort(r.prox).slice(0, 3))}` : ''}</p>`;
+  const resumo = `<p class="lead-txt">Casal: ${porque(`<b>${fmtMoney(totalGasto)}</b> de ${fmtMoney(totalMeta)}`, () => ex.metasCasal(casal, { month, links: pqLinks() }))} · ${dentro} de ${casal.length} metas dentro${modo !== 'pagamento' && ritmo > 0 && ritmo < 1 ? ` · ${Math.round(ritmo * 100)}% do mês passou` : ''}${totalProx > 0.004 ? ` · ${fmtMoney(totalProx)} já no cartão para ${esc(fmtMonthShort(r.prox).slice(0, 3))}` : ''}</p>`;
   const comoConta = modo === 'pagamento'
     ? 'Pela data de pagamento: compra no cartão conta no mês em que a fatura vence. O que você compra agora no cartão já aparece como "já no cartão" para o mês seguinte.'
     : 'Pela data da compra: cada compra conta no mês em que foi feita. A linha fina na barra é o ritmo do mês: se a barra passa dela, o gasto está andando mais rápido que o mês.';
@@ -442,11 +453,13 @@ async function viewHome() {
   const taxaFim = falta && recFim > 0 ? (recFim - despFim) / recFim : null;
   // Mês futuro: o Previsto tem contas fixas, parcelas e salários, mas não o gasto do dia a dia.
   const rotFim = state.month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
+  const pk = (tipo, html) => porque(html, async () => ex.mes(tipo, await pqMes()));
+  const pf = (tipo, html) => porque(html, () => ex.mesFim(tipo, { sum, pend: prevMes.itens, month: state.month, futuro: state.month > state.today.slice(0, 7), links: pqLinks() }));
   const kpis = `<div class="kpis">
-    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${fmtMoney(sum.receitas)}</strong>${falta && recFim !== sum.receitas ? `<em class="kpi-hint">${rotFim}: <b class="pos">${fmtMoney(recFim)}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Despesas</span><strong>${fmtMoney(sum.despesas)}</strong>${falta && Math.abs(despFim - sum.despesas) > 0.004 ? `<em class="kpi-hint">${rotFim}: <b>${fmtMoney(despFim)}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo)}</strong>${falta ? `<em class="kpi-hint">${rotFim}: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${fmtMoney(sum.saldo + falta)}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${fmtPct(sum.poupanca)}</strong>${taxaFim !== null ? `<em class="kpi-hint">${rotFim}: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${fmtPct(taxaFim)}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${pk('receitas', fmtMoney(sum.receitas))}</strong>${falta && recFim !== sum.receitas ? `<em class="kpi-hint">${rotFim}: <b class="pos">${pf('receitas', fmtMoney(recFim))}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Despesas</span><strong>${pk('despesas', fmtMoney(sum.despesas))}</strong>${falta && Math.abs(despFim - sum.despesas) > 0.004 ? `<em class="kpi-hint">${rotFim}: <b>${pf('despesas', fmtMoney(despFim))}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${pk('saldo', fmtMoney(sum.saldo))}</strong>${falta ? `<em class="kpi-hint">${rotFim}: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${pf('saldo', fmtMoney(sum.saldo + falta))}</b></em>` : ''}</a>
+    <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${pk('poupanca', fmtPct(sum.poupanca))}</strong>${taxaFim !== null ? `<em class="kpi-hint">${rotFim}: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${pf('poupanca', fmtPct(taxaFim))}</b></em>` : ''}</a>
   </div>`;
   const ins = insights.slice(0, 2).map(insightItem).join('');
   mount(`
@@ -456,10 +469,11 @@ async function viewHome() {
     ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
     ${state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? livreCard(livre) : ''}
-    ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest)) : ''}
+    ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest), accounts, invest) : ''}
     ${saldosCard(accounts)}
     ${ins ? card('Insights', `<ul class="insights">${ins}</ul>`, `<a class="link" href="#/mais/insights">Ver todos</a>`) : ''}
   `);
+  if (prefGet('md_dica_porque') !== '1') { prefSet('md_dica_porque', '1'); toast('Novo: toque em qualquer valor para ver o que é e de onde vem.'); }
 }
 
 /**
@@ -475,8 +489,8 @@ function livreCard(L) {
   const estimadas = L.faturas.filter((f) => f.estimada).length;
   const fat = L.faturas.map((f) => `${esc(f.conta.replace(/ Cart[aã]o$/i, ''))} ${dm(f.venc)}${f.estimada ? ' ≈' : ''}`).join(' · ');
   const topo = L.livre > 0
-    ? `<p class="hero-num">${fmtMoney(L.livre)}</p><p class="muted">pode ir para investimento hoje, deixando ${fmtMoney(L.colchao)} de colchão nas contas até ${dm(L.horizonte)}.</p>`
-    : `<p class="hero-num">${fmtMoney(0)}</p><p class="muted">Agora não sobra: até ${dm(L.horizonte)} o saldo das contas fica abaixo do colchão de ${fmtMoney(L.colchao)}. Espere a próxima entrada.</p>`;
+    ? `<p class="hero-num">${porque(fmtMoney(L.livre), () => ex.livre(L))}</p><p class="muted">pode ir para investimento hoje, deixando ${fmtMoney(L.colchao)} de colchão nas contas até ${dm(L.horizonte)}.</p>`
+    : `<p class="hero-num">${porque(fmtMoney(0), () => ex.livre(L))}</p><p class="muted">Agora não sobra: até ${dm(L.horizonte)} o saldo das contas fica abaixo do colchão de ${fmtMoney(L.colchao)}. Espere a próxima entrada.</p>`;
   return card('Dinheiro livre para investir', `${topo}
     <details class="more"><summary><span>Como chegou nesse valor</span></summary><ul class="list">
       ${linha('Hoje nas contas correntes', L.caixa, L.contas.map((c) => esc(c.nome)).join(' · '))}
@@ -506,7 +520,7 @@ function aporteCard(a, month, prevMes) {
     a.aplicado != null ? `Aplicado nos investimentos no mês: <b>${fmtMoney(a.aplicado)}</b>` : null,
   ].filter(Boolean);
   return card(`Aporte · ${fmtMonth(month)}`, `<ul class="meta-list"><li><div class="meta-row st-${st}">
-      <div class="meta-top"><strong>Sobra para investir</strong><span class="meta-val">${fmtMoney(base)} <em>de ${fmtMoney(a.meta)}</em></span></div>
+      <div class="meta-top"><strong>Sobra para investir</strong><span class="meta-val">${porque(`${fmtMoney(base)} <em>de ${fmtMoney(a.meta)}</em>`, () => ex.aporte(a, { month, pend: atualOuFuturo && prevMes ? prevMes.itens : null, links: pqLinks() }))}</span></div>
       <div class="meta-bar" role="img" aria-label="${isHidden() ? 'Meta de aporte, valor oculto' : `${Math.round(pct)}% da meta de aporte`}"><i data-w="${pct.toFixed(1)}"></i></div>
       <span class="meta-sub"><span class="meta-st">${esc(rot)}</span></span></div></li></ul>
     <p class="fine">${linhas.join('<br>')}</p>
@@ -532,6 +546,7 @@ let OF_INFO = null; // preenchido ao montar Início e Contas
 
 function accountItem(a, { compact = false } = {}) {
   const f = freshness(a.saldoEm, state.today);
+  const valor = porque(fmtMoney(a.saldo), async () => ex.conta(a, { d: await api.dataset(), today: state.today, of: OF_INFO, sinc: quandoSinc, links: { conta: lancHref({ conta: a.nome }) } }));
   const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${fmtNum(a.saldoMoeda)})</span>` : '';
   // Hora em que o Meu Pluggy buscou os dados deste banco (se houver); senão, a da última importação.
   const doBanco = OF_INFO && OF_INFO.bancos ? OF_INFO.bancos[a.banco] : null;
@@ -543,7 +558,7 @@ function accountItem(a, { compact = false } = {}) {
       ? `<span class="stamp warn">Fatura paga em ${fmtDate(a.faturaPaga).slice(0, 5)} · falta a próxima</span>`
       : `<span class="stamp ${f.cls}">${esc(f.label)}${quando}</span>`;
     return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}${tagOf}</strong>${selo}</div>
-      <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
+      <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${valor}${moeda}</div></a></li>`;
   }
   const dm = (iso) => fmtDate(iso).slice(0, 5);
   const stamp = a.faturaPaga ? `Fatura paga em ${dm(a.faturaPaga)} · falta conferir a próxima`
@@ -551,7 +566,7 @@ function accountItem(a, { compact = false } = {}) {
   return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}
     <div><strong>${esc(a.nome)}${tagOf}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}${sinc ? ` · Open Finance, dados do banco ${sinc}` : ''}</span>
       <span class="stamp ${a.faturaPaga ? 'warn' : f.cls}">${stamp}</span></div>
-    <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${fmtMoney(a.saldo)}${moeda}</div></a></li>`;
+    <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${valor}${moeda}</div></a></li>`;
 }
 
 const SEGS = [
@@ -636,7 +651,7 @@ function categoriasHtml(cats, tipo = 'Despesa', abat = 0) {
     const delta = c.variacao == null ? '' : ` · <span class="delta ${alta ? 'up' : baixa ? 'down' : ''}">${c.variacao > 0 ? '+' : ''}${fmtPct(c.variacao)} vs média</span>`;
     return `<li><a class="cat-row" href="${href(c)}"><span class="dot c${c.cor}"></span>
       <span class="cat-name">${esc(c.categoria)}</span>
-      <span class="cat-val"><span>${fmtMoney(c.total)}</span><em>${fmtPct(c.total / total)}${delta}</em></span>${icon('right')}</a></li>`;
+      <span class="cat-val"><span>${porque(fmtMoney(c.total), async () => ex.categoria(c, { d: await api.dataset(), month: state.month, uso: state.uso, tipo, total, links: { cat: href(c) } }))}</span><em>${fmtPct(c.total / total)}${delta}</em></span>${icon('right')}</a></li>`;
   };
   return `${seg}${card(`${nomeTipo} · ${fmtMonth(state.month)}`,
     donut(partes.map((p) => ({ valor: p.total, cor: p.cor })), { total, label: nomeTipo })
@@ -676,8 +691,8 @@ function liquidezHtml(itens) {
       <ul class="list">${xs.map((i) => { const d = i.vencimento ? daysBetween(state.today, i.vencimento) : null; return `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(banco(i))} · ${i.vencimento ? `${fmtDate(i.vencimento)} · ${d < 0 ? 'vencido' : d <= 90 ? `em ${d} dias` : `em ${Math.round(d / 30)} meses`}` : 'sem data'}</span></div><span class="row-value">${fmtMoney(i.saldo)}</span></li>`; }).join('')}</ul></details>`).join('');
 
   return `<div class="kpis">
-      <div class="kpi"><span>Pode tirar hoje</span><strong class="pos">${fmtMoney(tHoje)}</strong></div>
-      <div class="kpi"><span>Em até ${Math.max(0, ...dias.map(prazoResgate)) || 30} dias</span><strong>${fmtMoney(tDias)}</strong></div>
+      <div class="kpi"><span>Pode tirar hoje</span><strong class="pos">${porque(fmtMoney(tHoje), () => ex.liquidez('Pode tirar hoje', 'Aplicações com resgate no mesmo dia, pelo valor líquido estimado (já sem IR e IOF).', Object.entries(porBanco).map(([n, xs]) => ({ rot: n, sub: `${xs.length} ${xs.length === 1 ? 'aplicação' : 'aplicações'}`, v: soma(xs) })), tHoje))}</strong></div>
+      <div class="kpi"><span>Em até ${Math.max(0, ...dias.map(prazoResgate)) || 30} dias</span><strong>${porque(fmtMoney(tDias), () => ex.liquidez('Em poucos dias', 'Aplicações que caem na conta alguns dias depois do pedido de resgate, pelo valor líquido estimado.', dias.map((i) => ({ rot: i.produto, sub: `${banco(i)} · ${prazoResgate(i)} ${prazoResgate(i) === 1 ? 'dia útil' : 'dias'}`, v: valor(i) })), tDias))}</strong></div>
     </div>
     ${card('Quando o dinheiro fica livre', `${stacked([{ label: 'Hoje', valor: tHoje }, { label: 'Em dias', valor: tDias }, { label: 'No vencimento', valor: tPresos }])}`, `<span class="fine">${fmtPct(tHoje / total)} livre hoje</span>`)}
     ${card(`Pode tirar hoje · ${fmtMoney(tHoje)}`, blocoHoje || '<p class="muted">Nenhuma aplicação com resgate diário.</p>')}
@@ -726,8 +741,8 @@ async function balancoHtml() {
     </tbody>${fechados.length ? `<tfoot><tr><td>Média</td><td>${fmtNum(tot.e / n)}</td><td>${fmtNum(tot.s / n)}</td><td>${fmtNum((tot.e - tot.s) / n)}</td></tr></tfoot>` : ''}</table></div>`;
   const hint = (v, c) => `<em class="kpi-hint">${rotPrev}: <b class="${c}">${fmtMoney(v)}</b></em>`;
   return `<div class="kpis">
-      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Entradas · ${esc(fmtMonthShort(state.month))}</span><strong class="pos">${fmtMoney(cur?.entradas)}</strong>${cur?.prevEntradas !== undefined && cur.prevEntradas !== cur.entradas ? hint(cur.prevEntradas, 'pos') : ''}</a>
-      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Saídas · ${esc(fmtMonthShort(state.month))}</span><strong class="neg">${fmtMoney(cur?.saidas)}</strong>${cur?.prevSaidas !== undefined && Math.abs(cur.prevSaidas - cur.saidas) > 0.004 ? hint(cur.prevSaidas, 'neg') : ''}</a>
+      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Entradas · ${esc(fmtMonthShort(state.month))}</span><strong class="pos">${porque(fmtMoney(cur?.entradas), async () => ex.mes('receitas', await pqMes()))}</strong>${cur?.prevEntradas !== undefined && cur.prevEntradas !== cur.entradas ? hint(cur.prevEntradas, 'pos') : ''}</a>
+      <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Saídas · ${esc(fmtMonthShort(state.month))}</span><strong class="neg">${porque(fmtMoney(cur?.saidas), async () => ex.mes('despesas', await pqMes()))}</strong>${cur?.prevSaidas !== undefined && Math.abs(cur.prevSaidas - cur.saidas) > 0.004 ? hint(cur.prevSaidas, 'neg') : ''}</a>
     </div>
     ${card('Entradas x Saídas', `${gBars(linhas, { highlight: state.month, href: (p) => lancHref({ mes: p.key }) })}
       <div class="legend-inline"><span><i class="li-in"></i>Entradas</span><span><i class="li-out"></i>Saídas</span>${algumPrev ? '<span><i class="li-prev"></i>Previsto</span>' : ''}</div>`,
@@ -906,11 +921,12 @@ function periodoHtml(d, sel, tipoCat = 'Despesa') {
 
   const { tot, n } = a;
   const ate = a.parcial ? ` até ${fmtDate(state.today).slice(0, 5)}` : '';
+  const pp = (tipo, html) => porque(html, () => ex.periodo(tipo, a, { links: pqLinks() }));
   const kpis = `<div class="kpis">
-    <div class="kpi"><span>Entradas${ate}</span><strong class="pos">${fmtMoney(tot.entradas)}</strong></div>
-    <div class="kpi"><span>Saídas${ate}</span><strong class="neg">${fmtMoney(tot.saidas)}</strong></div>
-    <div class="kpi"><span>${tot.resultado >= 0 ? 'Sobrou' : 'Faltou'}</span><strong class="${tot.resultado >= 0 ? 'pos' : 'neg'}">${fmtMoney(Math.abs(tot.resultado))}</strong></div>
-    <div class="kpi"><span>Taxa de poupança</span><strong>${fmtPct(tot.taxa)}</strong></div>
+    <div class="kpi"><span>Entradas${ate}</span><strong class="pos">${pp('entradas', fmtMoney(tot.entradas))}</strong></div>
+    <div class="kpi"><span>Saídas${ate}</span><strong class="neg">${pp('saidas', fmtMoney(tot.saidas))}</strong></div>
+    <div class="kpi"><span>${tot.resultado >= 0 ? 'Sobrou' : 'Faltou'}</span><strong class="${tot.resultado >= 0 ? 'pos' : 'neg'}">${pp('resultado', fmtMoney(Math.abs(tot.resultado)))}</strong></div>
+    <div class="kpi"><span>Taxa de poupança</span><strong>${pp('taxa', fmtPct(tot.taxa))}</strong></div>
   </div>`;
 
   // Um mês compensa o outro (só meses fechados; o mês corrente ainda pode mudar).
@@ -1044,16 +1060,17 @@ function dailyCard(dd) {
  */
 function txItem(t, { showDate = false } = {}) {
   const rec = t.t === 'Receita';
+  const pqt = (html) => porque(html, () => ex.lancamento(t, { links: { conta: lancHref({ conta: t.a, mes: t.d.slice(0, 7) }) } }));
   const meta = [showDate ? fmtDate(t.d) : null, t.dc ? `compra ${fmtDate(t.dc).slice(0, 5)}` : null, t.c, t.a, t.u,
     t.x === 'E' ? 'extraordinário' : t.x === 'A' ? 'anual' : null].filter(Boolean).map(esc).join(' · ');
   if (!rec && t.v > 0) {
     return `<li class="row"><div><strong>${esc(maskDesc(t.s, 'Reembolso'))}</strong><span class="sub">${meta} · abate o gasto</span></div>
-      <span class="row-value pos">−${fmtMoney(t.v)}</span></li>`;
+      <span class="row-value pos">${pqt(`−${fmtMoney(t.v)}`)}</span></li>`;
   }
   // Receita negativa (ex.: variação cambial para baixo) aparece com "−", sem o "+".
   const pos = rec && t.v >= 0;
   return `<li class="row"><div><strong>${esc(maskDesc(t.s, t.c || 'Lançamento'))}</strong><span class="sub">${meta}</span></div>
-    <span class="row-value ${pos ? 'pos' : ''}">${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}</span></li>`;
+    <span class="row-value ${pos ? 'pos' : ''}">${pqt(`${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}`)}</span></li>`;
 }
 
 /** Por viagem (Viagem) ou por subcategoria: total pago, o que falta no Previsto e o período. */
@@ -1232,8 +1249,8 @@ async function viewInvestimentos(param) {
   mount(`
     ${investSeg('')}
     <div class="kpis kpis-2">
-      <div class="kpi"><span>Patrimônio investido</span><strong>${fmtMoney(total)}</strong></div>
-      <div class="kpi"><span>Rendimento acumulado</span><strong class="${rendimento >= 0 ? 'pos' : 'neg'}">${fmtMoney(rendimento)}</strong></div>
+      <div class="kpi"><span>Patrimônio investido</span><strong>${porque(fmtMoney(total), () => ex.carteira('total', itens, { links: { liquidez: '#/investimentos/liquidez' } }))}</strong></div>
+      <div class="kpi"><span>Rendimento acumulado</span><strong class="${rendimento >= 0 ? 'pos' : 'neg'}">${porque(fmtMoney(rendimento), () => ex.carteira('rendimento', itens, {}))}</strong></div>
     </div>
     ${alertas.length ? card(`Atenção · ${alertas.length}`, `<ul class="list">${alertas.map((a) => `<li class="row alert-row"><div><strong>${esc(a.i.produto)}</strong><span class="sub">${esc(a.i.instituicao)} · ${fmtMoney(a.i.saldo)}</span><span class="alert-txt ${a.cls}">${esc(a.txt)}</span></div></li>`).join('')}</ul>`) : ''}
     ${card('Agenda de vencimentos · 90 dias', agenda.length
@@ -1275,7 +1292,7 @@ function investItem(i) {
   const tags = [i.isento ? badge('Isento de IR', 'ok') : '', i.fgc ? badge('FGC') : badge('Sem FGC', 'muted'), i.moeda ? badge(i.moeda) : ''].join('');
   const veredCls = /Manter|Levar/.test(i.veredito) ? 'ok' : /compensa/.test(i.veredito) ? 'warn' : 'muted';
   return `<li class="invest">
-    <div class="invest-top">${i.plataforma ? bankAvatar(i.plataforma, i.plataforma) : ''}<div><strong>${esc(i.produto)}</strong><span class="sub">${i.plataforma ? `<b class="plat">${esc(i.plataforma)}</b> · ` : ''}${i.instituicao && i.instituicao !== i.plataforma ? `emissor ${esc(i.instituicao)} · ` : ''}${esc(i.titular)} · ${esc(i.taxa)}</span></div><span class="row-value">${fmtMoney(i.saldo)}</span></div>
+    <div class="invest-top">${i.plataforma ? bankAvatar(i.plataforma, i.plataforma) : ''}<div><strong>${esc(i.produto)}</strong><span class="sub">${i.plataforma ? `<b class="plat">${esc(i.plataforma)}</b> · ` : ''}${i.instituicao && i.instituicao !== i.plataforma ? `emissor ${esc(i.instituicao)} · ` : ''}${esc(i.titular)} · ${esc(i.taxa)}</span></div><span class="row-value">${porque(fmtMoney(i.saldo), () => ex.aplicacao(i))}</span></div>
     <div class="invest-tags">${tags}</div>
     <dl class="invest-grid">
       <div><dt>Aplicado</dt><dd>${fmtMoney(i.aplicado)}</dd></div>
@@ -1456,7 +1473,7 @@ async function viewPrevisto() {
       : `Receitas ${fmtMoney(d.rec)} · Despesas ${fmtMoney(d.desp)}`);
   const valorMes = (d) => (tipo === 'Receita' ? `<span class="row-value pos">${fmtMoney(d.rec)}</span>`
     : tipo === 'Despesa' ? `<span class="row-value">${fmtMoney(d.desp)}</span>`
-      : `<span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${fmtMoney(d.saldo)}</span>`);
+      : `<span class="row-value ${d.saldo >= 0 ? 'pos' : 'neg'}">${porque(fmtMoney(d.saldo), () => ex.previstoMes(d, { atual: d.mes === mesAtual, links: {} }))}</span>`);
   const campo = tipo === 'Receita' ? 'rec' : 'desp';
   const maior = Math.max(...cheios.map((d) => d[campo]));
   const grafico = card(tipo === 'Receita' ? 'Receitas previstas' : 'Despesas fixas previstas',
@@ -1578,6 +1595,8 @@ function initGoogleSignIn() {
 }
 
 // ---------- Eventos ----------
+
+ligarPorque();
 
 document.addEventListener('click', async (ev) => {
   const el = ev.target.closest('[data-action]');
