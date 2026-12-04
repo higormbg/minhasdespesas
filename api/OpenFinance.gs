@@ -170,6 +170,12 @@ function valorOpenFinance_(t) {
   return Math.round((t.type === 'CREDIT' ? v : -v) * 100) / 100;
 }
 
+/** Crédito pequeno de rendimento numa conta corrente: o banco credita todo dia, a planilha lança por mês. */
+function rendimentoDiario_(t, conta) {
+  var v = valorOpenFinance_(t);
+  return conta.type === 'BANK' && v > 0 && v < 100 && /^rendimentos?$/.test(semAcento_(t.description).trim());
+}
+
 /** Gatilho diário. Também pode ser rodado à mão no editor. */
 function importarOpenFinance() {
   var cfgs = pluggyConfig_();
@@ -236,12 +242,16 @@ function importarOpenFinance() {
               return;
             }
             var m = t.creditCardMetadata || {};
+            // Rendimento diário da conta (Mercado Pago credita vários por dia): já entra como Ignorado;
+            // a rotina soma o mês e lança um rendimento só, no fim do mês.
+            var auto = rendimentoDiario_(t, a);
             novos.push([
               t.id, new Date(t.date), descricaoSegura_(t.description, a.owner || c.nome), valorOpenFinance_(t), nome, situacaoBanco,
               m.totalInstallments > 1 ? m.installmentNumber + '/' + m.totalInstallments : '',
-              m.purchaseDate ? new Date(m.purchaseDate) : '', hoje, 'Novo', '',
+              m.purchaseDate ? new Date(m.purchaseDate) : '', hoje, auto ? 'Ignorado' : 'Novo', '',
               // Cartão adicional: o final do cartão diz quem comprou (só os 4 últimos dígitos).
-              m.cardNumber ? 'Cartão final ' + String(m.cardNumber).replace(/\D/g, '').slice(-4) : '',
+              auto ? 'rendimento diário: entra no rendimento do mês (automático)'
+                : m.cardNumber ? 'Cartão final ' + String(m.cardNumber).replace(/\D/g, '').slice(-4) : '',
             ]);
             existentes[t.id] = { linha: 0, situacao: situacaoBanco };
           });

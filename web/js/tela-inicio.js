@@ -1,14 +1,14 @@
 // Tela Início: a pagar, lembretes, resumo do mês, aporte, metas, dinheiro livre, patrimônio e saldos.
 
-import { api } from './api.js?v=1.15.1';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.15.1';
-import { porque } from './porque.js?v=1.15.1';
+import { api } from './api.js?v=1.16.0';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.16.0';
+import { porque } from './porque.js?v=1.16.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.15.1';
+} from './nucleo.js?v=1.16.0';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, insightItem, setOF,
-} from './blocos.js?v=1.15.1';
+} from './blocos.js?v=1.16.0';
 
 const billsByKey = new Map();
 
@@ -22,7 +22,7 @@ function quandoTxt(b) {
 /** Lembrete no Início: o que vence nos próximos 7 dias e o que atrasou, com "Já paguei". */
 function aPagarCard(list) {
   billsByKey.clear();
-  list.forEach((b) => billsByKey.set(b.key, b));
+  list.forEach((b) => { billsByKey.set(b.key, b); if (b.lembrete) lembretesById.set(b.lembrete.id, b.lembrete); });
   const abertas = list.filter((b) => !b.pago);
   const pagas = list.filter((b) => b.pago);
   if (!abertas.length && !pagas.length) return '';
@@ -32,7 +32,7 @@ function aPagarCard(list) {
     const valor = b.valor != null ? porque(fmtMoney(b.valor), () => explicar('conta_a_pagar', b)) : '<span class="muted">ver fatura</span>';
     return `<li class="bill ${b.pago ? 'is-paid' : ''}">
       <span class="prev-dia ${q.cls && !b.pago ? `is-${q.cls}` : ''}"><strong>${dia}</strong><em>${WEEKDAYS[new Date(`${b.data}T12:00:00Z`).getUTCDay()]}</em></span>
-      <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' ? 'extrato' : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span></div>
+      <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' ? 'extrato' : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span>${!b.pago && b.lembrete && b.lembrete.como && !isHidden() ? `<span class="fine lemb-como is-clamp">${esc(b.lembrete.como)}</span>` : ''}</div>
       <div class="bill-right"><span class="row-value">${valor}</span>
         ${b.realizado ? '' : b.pago
     ? `<button class="link-btn" data-action="despagar" data-key="${esc(b.key)}">Desfazer</button>`
@@ -107,10 +107,18 @@ export async function viewHome() {
     <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${pk('saldo', fmtMoney(sum.saldo))}</strong>${falta ? `<em class="kpi-hint">${rotFim}: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${pf('saldo', fmtMoney(sum.saldo + falta))}</b></em>` : ''}</a>
     <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${pk('poupanca', fmtPct(sum.poupanca))}</strong>${taxaFim !== null ? `<em class="kpi-hint">${rotFim}: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${pf('poupanca', fmtPct(taxaFim))}</b></em>` : ''}</a>
   </div>`;
+  // Lembrete que também é conta do Previsto (IPVA, por exemplo): quando a conta entra em A pagar,
+  // aparece só lá, com a instrução do lembrete; "Paguei" marca os dois.
+  const emAPagar = new Map(contas.map((b) => [b.key, b]));
+  const lembsSoltos = lembs.filter((l) => {
+    const b = emAPagar.get(l.previsto?.key) || emAPagar.get(l.previstoAnterior?.key);
+    if (b) b.lembrete = l;
+    return !b;
+  });
   const ins = insights.slice(0, 2).map(insightItem).join('');
   mount(`
     ${aPagarCard(contas)}
-    ${lembretesCard(lembs)}
+    ${lembretesCard(lembsSoltos)}
     ${kpis}
     ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
@@ -181,6 +189,10 @@ async function marcarPago(el, pago) {
   el.disabled = true;
   try {
     await api.markPaid(b, pago);
+    // A conta é também um lembrete (ex.: IPVA): pagar conta como "Já fiz"; desfazer volta os dois.
+    const l = b.lembrete;
+    if (l && pago && !l.feitoEm) await api.markLembrete(l, true, state.today);
+    else if (l && !pago && l.feitoEm && l.previstoAnterior && l.previstoAnterior.key === b.key) await api.markLembrete(l, false, state.today);
     toast(pago ? `${b.fatura ? b.descricao : maskDesc(b.descricao, 'Conta')}: marcado como pago.` : 'Desfeito.');
   } catch (e) {
     toast(e.message || 'Não foi possível salvar.');

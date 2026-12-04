@@ -1,14 +1,14 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.15.1';
+import { api } from './api.js?v=1.16.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
-} from './ui.js?v=1.15.1';
-import { porque } from './porque.js?v=1.15.1';
+} from './ui.js?v=1.16.0';
+import { porque } from './porque.js?v=1.16.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.15.1';
+} from './nucleo.js?v=1.16.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -44,7 +44,7 @@ export function lembreteLinha(l, { completo = false } = {}) {
   const nome = maskDesc(l.item, l.tipo || 'Lembrete');
   const sub = feito
     ? `feito em ${fmtDate(l.feitoEm).slice(0, 5)}${l.feitoPor ? ` (${esc(l.feitoPor)})` : ''}${l.repete ? ` · próximo ${esc(fmtMonthShort(l.vence.slice(0, 7)))}` : ''}`
-    : `${isHidden() ? '' : `${esc(l.tipo || 'Lembrete')} · `}<span class="bill-when ${l.pendente ? q.cls : ''}">${q.txt}</span>${completo ? ` · ${repeteTxt(l.repete)}` : ''}`;
+    : `${isHidden() ? '' : `${esc(l.tipo || 'Lembrete')} · `}<span class="bill-when ${l.pendente ? q.cls : ''}">${q.txt}</span>${completo ? ` · ${repeteTxt(l.repete)}` : ''}${completo && l.previsto ? ` · também no Previsto (${fmtDate(l.previsto.data).slice(0, 5)})` : ''}`;
   const como = l.como && !isHidden() && (completo || l.pendente) ? `<span class="fine lemb-como${completo ? '' : ' is-clamp'}">${esc(l.como)}</span>` : '';
   const botao = feito
     ? `<button class="link-btn" data-action="lemb-desfazer" data-id="${esc(l.id)}">Desfazer</button>`
