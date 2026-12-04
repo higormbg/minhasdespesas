@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## API · 04/12/2026 (Open Finance, mais dados)
+
+- A posição do Open Finance passa a guardar, por investimento, quanto dá para resgatar hoje, o IR e o IOF provisionados, a data da aplicação e a carência; por cartão, o limite total, o limite livre, o vencimento e o pagamento mínimo da fatura aberta.
+- As transações importadas ganham a forma de pagamento (Pix, TED, boleto) e o código do ramo da loja (MCC), que ajudam a categorizar. Do pagador e do recebedor nada é guardado.
+- Uma vez por dia, a aba Campos OF lista quais campos cada banco realmente manda e em quantos registros vêm preenchidos (só nomes e contagens, nenhum valor), inclusive faturas do cartão e movimentos dos investimentos.
+
 ## 1.16.0 · 04/12/2026
 
 - **Lembrete e conta prevista juntos:** um lembrete com valor que também está no Previsto (mesmo mês, mesmo valor), como o IPVA, aparecia duas vezes no Início. Agora aparece uma vez só: no card Lembretes até faltar uma semana e depois em A pagar, com a instrução do lembrete. "Paguei" também marca o lembrete como feito, e "Desfazer" desfaz os dois. Se a conta for quitada pelo extrato, o lembrete deixa de ficar pendente. Em Mais › Lembretes, ele mostra que também está no Previsto.
