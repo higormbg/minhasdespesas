@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.15.1';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.15.1';
+import { CONFIG } from './config.js?v=1.16.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.16.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -154,8 +154,11 @@ async function fetchFull() {
 }
 
 /** Confere a versão na API em segundo plano. Emite 'data' quando chegou algo novo. */
+// Gravação que termina enquanto um download está a caminho pede outro depois dele: o que está a
+// caminho pode ter saído da planilha antes da gravação (ex.: "Paguei" seguido do lembrete).
+let refreshDeNovo = false;
 function refresh(since) {
-  if (refreshing) return refreshing;
+  if (refreshing) { if (!since) refreshDeNovo = true; return refreshing; }
   meta.syncing = true;
   emit('sync');
   refreshing = request('data.snapshot', since ? { since, fmt: FMT } : { fmt: FMT })
@@ -172,7 +175,10 @@ function refresh(since) {
     })
     .catch((e) => (e.code === 'UNAUTHENTICATED' || e.code === 'FORBIDDEN' ? 'auth' : 'offline'))
     .then((type) => { meta.syncing = false; emit(type); return type; })
-    .finally(() => { refreshing = null; });
+    .finally(() => {
+      refreshing = null;
+      if (refreshDeNovo) { refreshDeNovo = false; refresh(null); }
+    });
   return refreshing;
 }
 
@@ -181,7 +187,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.15.1'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.16.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -670,14 +676,33 @@ function somaMeses(iso, n) {
  * Situação de cada lembrete em relação a hoje. Pendente: vence neste mês (ou já venceu) ou está
  * dentro do aviso. Feito há pouco (até 40 dias): aparece riscado, com "Desfazer".
  */
+/**
+ * Lembrete com valor que também está no Previsto (despesa do mesmo mês, mesmo valor, com folga de
+ * 2% ou R$ 5) é a mesma conta: o Início mostra uma vez só, em A pagar, com a instrução do lembrete.
+ */
+function previstoDoLembrete(d, l, vence = l.vence) {
+  if (l.valor == null || !vence) return null;
+  const mes = vence.slice(0, 7);
+  const f = (d.forecast || []).find((x) => x.mes === mes);
+  const tol = Math.max(5, Math.abs(l.valor) * 0.02);
+  const i = f && f.itens.find((x) => x.tipo === 'Despesa' && x.id && Math.abs(Math.abs(x.valor) - Math.abs(l.valor)) <= tol);
+  if (!i) return null;
+  const pago = (d.pagamentos || []).some((p) => p.chave === `${mes}|${i.id}`);
+  return { key: `${mes}|${i.id}`, id: i.id, data: dateIn(mes, i.dia || 1), conta: i.conta, quitado: pago || Boolean(i.status && i.status !== 'Previsto') };
+}
+
 function lembretes(d, today) {
   const mes = today.slice(0, 7);
   return (d.lembretes || []).filter((l) => l.vence).map((l) => {
     const dias = Math.round((Date.parse(l.vence) - Date.parse(today)) / 86400000);
+    const previsto = previstoDoLembrete(d, l);
     const feitoUnico = !l.repete && Boolean(l.feitoEm);
-    const pendente = !feitoUnico && (l.vence.slice(0, 7) <= mes || dias <= (l.avisar ?? 30));
+    // Pago pelo Previsto (Paguei ou extrato) conta como feito neste ciclo, mesmo sem o "Já fiz".
+    const pendente = !feitoUnico && !(previsto && previsto.quitado) && (l.vence.slice(0, 7) <= mes || dias <= (l.avisar ?? 30));
     const feitoRecente = Boolean(l.feitoEm) && Math.round((Date.parse(today) - Date.parse(l.feitoEm)) / 86400000) <= 40;
-    return { ...l, dias, pendente, feitoRecente };
+    // Já feito: o ciclo anterior pode estar em A pagar (pago), para o "Desfazer" desfazer os dois.
+    const previstoAnterior = l.feitoEm && l.anterior ? previstoDoLembrete(d, l, l.anterior) : null;
+    return { ...l, dias, pendente, feitoRecente, previsto, previstoAnterior };
   }).sort((a, b) => a.vence.localeCompare(b.vence));
 }
 

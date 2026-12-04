@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.15.1';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.15.1';
+import { txDoMes, naoRenda } from './api.js?v=1.16.0';
+import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.16.0';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');

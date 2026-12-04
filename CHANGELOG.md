@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.16.0 · 04/12/2026
+
+- **Lembrete e conta prevista juntos:** um lembrete com valor que também está no Previsto (mesmo mês, mesmo valor), como o IPVA, aparecia duas vezes no Início. Agora aparece uma vez só: no card Lembretes até faltar uma semana e depois em A pagar, com a instrução do lembrete. "Paguei" também marca o lembrete como feito, e "Desfazer" desfaz os dois. Se a conta for quitada pelo extrato, o lembrete deixa de ficar pendente. Em Mais › Lembretes, ele mostra que também está no Previsto.
+- **Correção:** duas gravações seguidas (por exemplo, pagar e marcar um lembrete) podiam deixar o app mostrando por um tempo o dado de antes da segunda. Agora o app baixa de novo depois da última gravação.
+- **API (Open Finance):** os rendimentos diários da conta corrente (o Mercado Pago credita vários por dia) já chegam como Ignorados em Importados; a rotina soma o mês e lança um rendimento só.
+
 ## 1.15.1 · 03/12/2026
 
 - **Correção:** os números dos cartões de resumo (Receitas, Despesas, Saldo, Poupança e os de Relatórios e Investir) voltaram ao tamanho e às cores de antes (verde e vermelho). Desde a 1.14.0 eles pegavam o estilo do rótulo e ficavam menores e cinza.

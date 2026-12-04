@@ -1,8 +1,8 @@
 // Tela Novo lançamento (manual).
 
-import { api } from './api.js?v=1.15.1';
-import { esc, isHidden, toast } from './ui.js?v=1.15.1';
-import { USOS, state, renderTopbar, mount, lancHref, registrarAcoes } from './nucleo.js?v=1.15.1';
+import { api } from './api.js?v=1.16.0';
+import { esc, isHidden, toast } from './ui.js?v=1.16.0';
+import { USOS, state, renderTopbar, mount, lancHref, registrarAcoes } from './nucleo.js?v=1.16.0';
 
 /** "1.234,56" / "1234.56" / "35" → número. */
 function parseValor(txt) {
