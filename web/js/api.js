@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.18.1';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.18.1';
+import { CONFIG } from './config.js?v=1.19.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.19.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -193,7 +193,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.18.1'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.19.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -918,6 +918,29 @@ export const api = {
     };
     if (DEMO) { aplica(await load()); emit('data'); return { ok: true }; }
     const res = await request('tx.edit', { linha: t.l, antes: { data: t.dc || t.d, valor: t.v, descricao: t.s }, ...mud });
+    if (dataset && Array.isArray(dataset.tx)) { aplica(dataset); emit('data'); }
+    this.reload().catch(() => refresh(meta.version));
+    return res;
+  },
+
+  /**
+   * Divide um lançamento em partes ({ valor, categoria, descricao, uso }, valores positivos que
+   * somam o total). A primeira parte fica no lugar do original; a planilha cria as outras.
+   */
+  async splitTx(t, partes) {
+    const aplica = (d) => {
+      const i = d.tx.findIndex((x) => x.l === t.l && x.s === t.s && x.v === t.v);
+      if (i === -1) return;
+      const x = d.tx[i];
+      const tipo = x.t === 'Despesa' && x.c === 'Reembolso' ? 'Receita' : x.t;
+      const sinal = x.v < 0 ? -1 : 1;
+      const novas = partes.map((p, j) => normalizaTx({ ...x, t: tipo, v: sinal * p.valor, c: p.categoria, s: p.descricao || x.s, u: p.uso || x.u, l: j === 0 ? x.l : 0 }));
+      d.tx.splice(i, 1, ...novas);
+      indices.delete(d);
+      derivados.delete(d);
+    };
+    if (DEMO) { aplica(await load()); emit('data'); return { ok: true }; }
+    const res = await request('tx.split', { linha: t.l, antes: { data: t.dc || t.d, valor: t.v, descricao: t.s }, partes });
     if (dataset && Array.isArray(dataset.tx)) { aplica(dataset); emit('data'); }
     this.reload().catch(() => refresh(meta.version));
     return res;

@@ -117,10 +117,7 @@ function handleTxEdit_(p, email) {
     // Colunas A..O: Data, Descricao, Valor, Tipo, Categoria, Subcategoria, Conta, Uso, Mes, Parcela,
     // A receber, Ref reembolso, Valor liquido, Origem, Observacao
     var r = sh.getRange(linha, 1, 1, 15).getValues()[0];
-    var liquido = Math.round((r[12] === '' || r[12] === null ? Number(r[2]) : Number(r[12])) * 100) / 100;
-    var confere = r[0] instanceof Date && Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd') === String(antes.data || '')
-      && Math.abs(liquido - Number(antes.valor)) < 0.005 && String(r[1]) === String(antes.descricao || '');
-    if (!confere) throw apiError_('CONFLICT', 'Esse lançamento mudou na planilha. Atualize e tente de novo.');
+    if (!linhaConfere_(r, antes)) throw apiError_('CONFLICT', 'Esse lançamento mudou na planilha. Atualize e tente de novo.');
     var tipo = String(r[3]);
     if (tipo !== 'Receita' && tipo !== 'Despesa') throw apiError_('INVALID', 'Só dá para editar receitas e despesas.');
 
@@ -158,6 +155,96 @@ function handleTxEdit_(p, email) {
   }
   audit_(email, 'tx.edit', 'Lancamentos', 'linha ' + linha, mudou.join(', '), de.join(' | ') + ' → ' + para.join(' | '));
   return { ok: true };
+}
+
+/** A linha ainda é o lançamento que o app mostrou (data, valor líquido e descrição)? */
+function linhaConfere_(r, antes) {
+  antes = antes || {};
+  var liquido = Math.round((r[12] === '' || r[12] === null ? Number(r[2]) : Number(r[12])) * 100) / 100;
+  return r[0] instanceof Date && Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd') === String(antes.data || '')
+    && Math.abs(liquido - Number(antes.valor)) < 0.005 && String(r[1]) === String(antes.descricao || '');
+}
+
+function brl_(v) { return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+// ---------- Dividir lançamento (rateio) ----------
+
+/**
+ * Divide uma compra em partes com categoria, descrição e uso próprios (ex.: parte presente,
+ * parte gasto pessoal). A primeira parte fica na linha original; as outras viram linhas novas
+ * no fim da aba, cópias da original (mesma data, conta e origem). Todas ganham na observação
+ * "Rateio da linha N (total R$ X)": o valor do banco é a soma, e a rotina compara com ela
+ * para não lançar a compra de novo.
+ */
+function handleTxSplit_(p, email) {
+  rateLimit_('write:' + email, 20);
+  p = p || {};
+  var linha = Number(p.linha);
+  if (!isFinite(linha) || linha < 2 || linha !== Math.floor(linha)) throw apiError_('INVALID', 'Lançamento inválido.');
+  var partes = Array.isArray(p.partes) ? p.partes : [];
+  if (partes.length < 2 || partes.length > 6) throw apiError_('INVALID', 'Divida em 2 a 6 partes.');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  var novas = [], resumo = [];
+  var total;
+  try {
+    var sh = sheet_('Lancamentos');
+    var ncol = sh.getLastColumn();
+    if (linha > sh.getLastRow()) throw apiError_('CONFLICT', 'Esse lançamento mudou na planilha. Atualize e tente de novo.');
+    var r = sh.getRange(linha, 1, 1, Math.max(ncol, 15)).getValues()[0];
+    if (!linhaConfere_(r, p.antes)) throw apiError_('CONFLICT', 'Esse lançamento mudou na planilha. Atualize e tente de novo.');
+    var tipo = String(r[3]);
+    if (tipo !== 'Receita' && tipo !== 'Despesa') throw apiError_('INVALID', 'Só dá para dividir receitas e despesas.');
+    if ((r[10] !== '' && r[10] !== null && Number(r[10]) !== 0) || String(r[11] || '')) {
+      throw apiError_('INVALID', 'Lançamento com reembolso a receber não pode ser dividido pelo app.');
+    }
+    total = Math.round(Math.abs(Number(r[2])) * 100) / 100;
+    var sinal = Number(r[2]) < 0 ? -1 : 1;
+    var cats = handleCategoriesList_();
+    var lista = partes.map(function (x) {
+      x = x || {};
+      var valor = Math.round(Number(x.valor) * 100) / 100;
+      if (!isFinite(valor) || valor <= 0) throw apiError_('INVALID', 'Cada parte precisa de um valor maior que zero.');
+      var categoria = String(x.categoria || '');
+      if (!cats.some(function (c) { return c.nome === categoria && (c.tipo || 'Despesa') === tipo; })) throw apiError_('INVALID', 'Categoria inválida.');
+      var descricao = cleanText_(x.descricao == null ? r[1] : x.descricao, 120) || String(r[1]);
+      var uso = USOS_VALIDOS.indexOf(x.uso) !== -1 ? x.uso : String(r[7] || 'Comum');
+      return { valor: valor, categoria: categoria, descricao: descricao, uso: uso };
+    });
+    var soma = Math.round(lista.reduce(function (s, x) { return s + x.valor; }, 0) * 100) / 100;
+    if (Math.abs(soma - total) > 0.005) throw apiError_('INVALID', 'As partes somam ' + brl_(soma) + '; precisam somar ' + brl_(total) + '.');
+
+    var n = lista.length;
+    var nota = 'Rateio da linha ' + linha + ' (total ' + brl_(total) + ', ' + n + ' partes; dividido no app por ' + email.split('@')[0] + ' em ' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy') + ')';
+    var grava = function (lin, x, obs) {
+      sh.getRange(lin, 2, 1, 1).setValue(x.descricao);
+      sh.getRange(lin, 3, 1, 1).setValue(sinal * x.valor);
+      sh.getRange(lin, 5, 1, 1).setValue(x.categoria);
+      sh.getRange(lin, 8, 1, 1).setValue(x.uso);
+      sh.getRange(lin, 15, 1, 1).setValue(cleanText_(obs, 1000));
+    };
+    // Linhas novas: cópia da original (formatos e fórmulas de Mes e Valor liquido), sem Ref recorrente.
+    for (var i = 1; i < n; i++) {
+      var nova = sh.getLastRow() + 1;
+      sh.getRange(linha, 1, 1, ncol).copyTo(sh.getRange(nova, 1));
+      if (ncol >= 16) sh.getRange(nova, 16, 1, 1).setValue('');
+      grava(nova, lista[i], nota + ' · parte ' + (i + 1) + '/' + n);
+      novas.push(nova);
+    }
+    var obs0 = String(r[14] || '');
+    grava(linha, lista[0], (obs0 ? obs0 + ' · ' : '') + nota + ' · parte 1/' + n);
+    resumo = lista.map(function (x) { return x.valor.toFixed(2) + ' ' + x.categoria + ' ' + x.uso; });
+
+    var par = sheet_('Parametros').getRange('E10');
+    par.setValue(Number(par.getValue() || 0) + 1);
+    CacheService.getScriptCache().remove(VERSION_CACHE_KEY);
+  } finally {
+    lock.releaseLock();
+  }
+  audit_(email, 'tx.split', 'Lancamentos', 'linha ' + linha + (novas.length ? ' + ' + novas.join(', ') : ''), 'Rateio',
+    brl_(total) + ' → ' + resumo.join(' | '));
+  return { ok: true, linhas: [linha].concat(novas) };
 }
 
 // ---------- Contas a pagar: "Já paguei" ----------

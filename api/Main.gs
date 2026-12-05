@@ -28,6 +28,7 @@ function handlers_() {
   'data.snapshot': handleSnapshot_,
   'tx.create': handleTxCreate_,
   'tx.edit': handleTxEdit_,
+  'tx.split': handleTxSplit_,
   'pay.mark': handlePayMark_,
   'lembrete.feito': handleLembreteMark_,
   };

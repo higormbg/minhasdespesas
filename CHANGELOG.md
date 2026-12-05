@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.19.0 · 05/12/2026
+
+- **Dividir lançamento (rateio):** no lápis, "Dividir o valor" separa uma compra em até 6 partes, cada uma com categoria, descrição e uso próprios (ex.: parte presente, parte gasto pessoal). A primeira parte fica com o que sobra do total, então a soma é sempre o valor que o banco cobrou. Na planilha, a primeira parte fica na linha original e as outras entram no fim da aba, todas com "Rateio da linha N (total R$ X)" na observação; a rotina usa isso para não lançar a compra de novo. Fica registrado na Auditoria.
+
 ## API · 05/12/2026 (Open Finance da Ângela)
 
 - **Pagamento de fatura:** cada banco registra o pagamento de um jeito. O Bradescard (cartão Amazon) põe o pagamento na fatura seguinte, e o app teria mostrado a fatura paga como em atraso. Agora a coluna Pago da aba Faturas OF é o quanto foi pago daquela fatura: o jeito de cada cartão sai do histórico dele, e vale também o pagamento que já aparece nas transações do cartão depois do fechamento.
