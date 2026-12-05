@@ -11,8 +11,10 @@
  *
  * Propriedades do script (Configurações do projeto › Propriedades do script). NUNCA no GitHub:
  *   PLUGGY_PESSOAS              quem tem Meu Pluggy, separado por vírgula: HIGOR ou HIGOR,ANGELA
- *   PLUGGY_<PESSOA>_CLIENT_ID   Client ID da aplicação no dashboard.pluggy.ai
- *   PLUGGY_<PESSOA>_SECRET      Client Secret (aparece uma vez só no dashboard)
+ *   PLUGGY_<PESSOA>_CLIENT_ID   Client ID da aplicação no dashboard.pluggy.ai (opcional a partir da
+ *                               segunda pessoa: sem ele, usa a aplicação da primeira, que pode
+ *                               conectar o Meu Pluggy de outra pessoa como mais um item)
+ *   PLUGGY_<PESSOA>_SECRET      Client Secret (aparece uma vez só no dashboard; mesma regra)
  *   PLUGGY_<PESSOA>_ITEMS       itemId de cada banco (página Demo › Itens conectados), por vírgula
  *   PLUGGY_<PESSOA>_NOME        (opcional) nome completo, só se a Pluggy não mandar o titular da conta;
  *                               ele vira "titular" nas descrições de Pix e TED
@@ -29,14 +31,23 @@ var IMP_CABECALHO = ['ID', 'Data', 'Descricao', 'Valor', 'Conta', 'Situacao banc
   'Importado em', 'Situacao', 'Linha', 'Observacao', 'Forma', 'MCC'];
 var IMP_RELER_DIAS = 10; // compras pendentes no cartão viram definitivas alguns dias depois
 
+// Nome de cada pessoa como aparece no app (as propriedades usam a forma sem acento).
+var NOMES_PESSOA_ = { HIGOR: 'Higor', ANGELA: 'Ângela' };
+function nomePessoa_(pessoa) { return NOMES_PESSOA_[pessoa] || pessoa.charAt(0) + pessoa.slice(1).toLowerCase(); }
+
 function pluggyConfig_() {
   var p = PropertiesService.getScriptProperties();
   var pessoas = String(p.getProperty('PLUGGY_PESSOAS') || '').split(',').map(function (s) { return s.trim().toUpperCase(); }).filter(String);
-  return pessoas.map(function (pessoa) {
+  var prop = function (pessoa, k) { return String(p.getProperty('PLUGGY_' + pessoa + '_' + k) || '').trim(); };
+  // Credenciais: as da própria pessoa ou, se ela não tiver aplicação própria, as da primeira.
+  var base = pessoas.filter(function (x) { return prop(x, 'CLIENT_ID') && prop(x, 'SECRET'); })[0];
+  return pessoas.map(function (pessoa, i) {
+    var dono = prop(pessoa, 'CLIENT_ID') && prop(pessoa, 'SECRET') ? pessoa : base;
     return {
       pessoa: pessoa,
-      clientId: String(p.getProperty('PLUGGY_' + pessoa + '_CLIENT_ID') || '').trim(),
-      secret: String(p.getProperty('PLUGGY_' + pessoa + '_SECRET') || '').trim(),
+      principal: i === 0,
+      clientId: dono ? prop(dono, 'CLIENT_ID') : '',
+      secret: dono ? prop(dono, 'SECRET') : '',
       nome: String(p.getProperty('PLUGGY_' + pessoa + '_NOME') || '').trim(),
       items: String(p.getProperty('PLUGGY_' + pessoa + '_ITEMS') || '').split(',').map(function (s) { return s.trim(); }).filter(String),
     };
@@ -317,10 +328,14 @@ function importarOpenFinance() {
     var fazerCenso = String(props.getProperty('OF_CENSO_DIA') || '') !== isoDia_(hoje);
     var censo = {};
     var faturas = [];
+    var falhas = [];
 
+    // Um banco (ou uma pessoa) com problema não impede a importação dos outros.
     cfgs.forEach(function (c) {
-      var chave = pluggyChave_(c);
+      var chave;
+      try { chave = pluggyChave_(c); } catch (e) { falhas.push(nomePessoa_(c.pessoa) + ': ' + e.message); return; }
       c.items.forEach(function (itemId) {
+       try {
         var contas = pluggyGet_('/accounts?itemId=' + encodeURIComponent(itemId), chave).results || [];
         // Vencimento da autorização vira lembrete no app (aba Lembretes), com "Já fiz". O Meu Pluggy
         // cria um item por banco, todos com o conector "MeuPluggy": o nome do banco vem das contas.
@@ -332,9 +347,10 @@ function importarOpenFinance() {
           var conta0 = contas.filter(function (a) { return a.type === 'BANK'; })[0] || contas[0] || {};
           var banco = String(conta0.marketingName || conta0.name || (item.connector && item.connector.name) || 'banco')
             .replace(/\s*\(.*\)\s*$/, '').replace(/^MeuPluggy$/i, 'Meu Pluggy');
-          if (item.lastUpdatedAt) bancosEm[banco] = item.lastUpdatedAt;
+          // O mesmo banco pode estar nas duas pessoas (Mercado Pago): da segunda em diante, com o nome.
+          if (item.lastUpdatedAt) bancosEm[c.principal ? banco : banco + ' · ' + nomePessoa_(c.pessoa)] = item.lastUpdatedAt;
           if (item.consentExpiresAt) {
-            lembreteAutomatico_('OF-' + itemId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8), 'Renovar Open Finance · ' + banco + ' (' + c.pessoa.charAt(0) + c.pessoa.slice(1).toLowerCase() + ')',
+            lembreteAutomatico_('OF-' + itemId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8), 'Renovar Open Finance · ' + banco + ' (' + nomePessoa_(c.pessoa) + ')',
               'Sistema', new Date(item.consentExpiresAt),
               'No dashboard da Pluggy: Demo › Conectar conta › MeuPluggy, autorizando de novo este banco. Se ganhar um itemId novo, trocar em PLUGGY_' + c.pessoa + '_ITEMS.');
           }
@@ -416,11 +432,19 @@ function importarOpenFinance() {
               dataOuVazio_(v.purchaseDate || v.issueDate), dataOuVazio_(v.gracePeriodDate), '', '', '', '']);
           });
         } catch (e) { console.warn('Open Finance: investimentos não lidos: ' + e.message); }
+       } catch (e) {
+        falhas.push(nomePessoa_(c.pessoa) + ', item ' + String(itemId).slice(0, 8) + ': ' + e.message);
+        console.warn('Open Finance: item não lido (' + c.pessoa + '): ' + e.message);
+       }
       });
     });
 
-    if (posicoes.length) gravarPosicoes_(posicoes);
-    try { gravarFaturas_(faturas); } catch (e) { console.warn('Open Finance: faturas não gravadas: ' + e.message); }
+    // Posição e faturas são reescritas inteiras: se algum banco falhou, fica a versão anterior
+    // (completa), para não parecer que um investimento ou uma fatura sumiu.
+    if (!falhas.length) {
+      if (posicoes.length) gravarPosicoes_(posicoes);
+      try { gravarFaturas_(faturas); } catch (e) { console.warn('Open Finance: faturas não gravadas: ' + e.message); }
+    }
     if (fazerCenso) {
       try { gravarCampos_(censo); props.setProperty('OF_CENSO_DIA', isoDia_(hoje)); } catch (e) { console.warn('Open Finance: levantamento não gravado: ' + e.message); }
     }
@@ -439,7 +463,8 @@ function importarOpenFinance() {
     var faltam = Object.keys(semConta).length;
     resumo = novos.length + ' novas, ' + atualizados + ' atualizadas (' + de + ' a ' + ate + '); ' +
       posicoes.filter(function (r) { return r[1] === 'Investimento'; }).length + ' investimentos na posição' +
-      (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas' : '');
+      (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas' : '') +
+      (falhas.length ? '; FALHOU (posição e faturas mantidas da importação anterior): ' + falhas.join(' | ').slice(0, 300) : '');
   } finally {
     lock.releaseLock();
   }
@@ -466,7 +491,7 @@ function testarOpenFinance() {
   if (!cfgs.length) { Logger.log('Preencha PLUGGY_PESSOAS e as propriedades PLUGGY_<PESSOA>_* primeiro.'); return; }
   cfgs.forEach(function (c) {
     var chave = pluggyChave_(c);
-    Logger.log('%s: credenciais ok', c.pessoa);
+    Logger.log('%s: credenciais ok, %s banco(s)', nomePessoa_(c.pessoa), c.items.length);
     c.items.forEach(function (itemId) {
       var item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
       Logger.log('  Banco: %s · situação %s · autorização até %s', (item.connector && item.connector.name) || itemId, item.status, item.consentExpiresAt || '?');

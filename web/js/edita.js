@@ -1,9 +1,9 @@
 // Corrigir um lançamento pelo app: categoria (da lista cadastrada), descrição e uso.
 // Data, valor e conta vêm do banco e não mudam por aqui. Carregado só no primeiro toque no lápis.
 
-import { api, CAT_REVISAR } from './api.js?v=1.18.0';
-import { esc, fmtMoney, fmtDate, icon, toast } from './ui.js?v=1.18.0';
-import { USOS } from './nucleo.js?v=1.18.0';
+import { api, CAT_REVISAR } from './api.js?v=1.18.1';
+import { esc, fmtMoney, fmtDate, icon, toast } from './ui.js?v=1.18.1';
+import { USOS } from './nucleo.js?v=1.18.1';
 
 let dlg = null;
 let atual = null;

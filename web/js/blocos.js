@@ -1,14 +1,14 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.18.0';
+import { api } from './api.js?v=1.18.1';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
-} from './ui.js?v=1.18.0';
-import { porque } from './porque.js?v=1.18.0';
+} from './ui.js?v=1.18.1';
+import { porque } from './porque.js?v=1.18.1';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.18.0';
+} from './nucleo.js?v=1.18.1';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -219,7 +219,7 @@ function accountItem(a, { compact = false } = {}) {
   const valor = porque(fmtMoney(a.saldo), async () => explicar('conta', a, { d: await api.dataset(), today: state.today, of: OF_INFO, sinc: quandoSinc, links: { conta: lancHref({ conta: a.nome }) } }));
   const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${fmtNum(a.saldoMoeda)})</span>` : '';
   // Hora em que o Meu Pluggy buscou os dados deste banco (se houver); senão, a da última importação.
-  const doBanco = OF_INFO && OF_INFO.bancos ? OF_INFO.bancos[a.banco] : null;
+  const doBanco = OF_INFO && OF_INFO.bancos ? OF_INFO.bancos[`${a.banco} · ${a.titular}`] || OF_INFO.bancos[a.banco] : null;
   const sinc = a.openFinance && OF_INFO && (doBanco || OF_INFO.sinc) ? quandoSinc(doBanco || OF_INFO.sinc) : '';
   const tagOf = a.openFinance ? '<span class="tag-of" title="Atualizada sozinha pelo Open Finance">sinc</span>' : '';
   if (compact) {
@@ -305,7 +305,7 @@ registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.18.0').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.18.1').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),

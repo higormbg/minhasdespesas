@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.18.0';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.18.0';
+import { txDoMes, naoRenda } from './api.js?v=1.18.1';
+import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.18.1';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');
@@ -201,7 +201,7 @@ export function patrimonio(parte, { accounts, invest, p, links }) {
 
 export function conta(a, { d, today, of, sinc, links }) {
   const cartao = a.tipo === 'Cartão de crédito';
-  const doBanco = of && of.bancos ? of.bancos[a.banco] : null;
+  const doBanco = of && of.bancos ? of.bancos[`${a.banco} · ${a.titular}`] || of.bancos[a.banco] : null;
   const fonte = a.openFinance
     ? `Open Finance: dados do banco de ${sinc(doBanco || of?.sinc) || 'na última sincronização'}${of?.sinc ? `; a planilha importou ${sinc(of.sinc)}` : ''}. Atualiza sozinho às 6h, 12h e 18h; o banco às vezes manda com algumas horas de atraso.`
     : a.conferido
