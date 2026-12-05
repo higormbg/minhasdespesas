@@ -411,7 +411,6 @@ function brl_(v) {
   var s = String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return (neg ? '−' : '') + 'R$ ' + s;
 }
-function pct_(v) { return v === null || !isFinite(v) ? '—' : Math.round(v * 100) + '%'; }
 function esc_(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 function htmlResumo_(r, nomeMes, parcial, pasta) {

@@ -222,7 +222,7 @@ function faturasOpenFinance_() {
   });
 }
 
-// ---------- Levantamento dos campos (uma vez por dia) ----------
+// ---------- Levantamento dos campos (uma vez por semana) ----------
 // Para saber o que cada banco realmente manda: aba "Campos OF" com o nome de cada campo e em
 // quantos registros ele veio preenchido. Só nomes e contagens; nenhum valor é gravado.
 var ABA_CAMPOS = 'Campos OF';
@@ -358,8 +358,10 @@ function importarOpenFinance() {
     var de = usarDesde ? desde : isoDia_(inicio);
     var ate = isoDia_(hoje);
     var novos = [], atualizados = 0, semConta = {}, posicoes = [];
-    // Levantamento dos campos: uma vez por dia (ver contarCampos_).
-    var fazerCenso = String(props.getProperty('OF_CENSO_DIA') || '') !== isoDia_(hoje);
+    // Levantamento dos campos (ver contarCampos_).
+    // Uma vez por semana basta (são várias chamadas a mais à Pluggy).
+    var ultimoCenso = Date.parse(String(props.getProperty('OF_CENSO_DIA') || '')) || 0;
+    var fazerCenso = hoje.getTime() - ultimoCenso >= 7 * 86400000 - 3600000;
     var censo = {};
     var faturas = [];
     var falhas = [];

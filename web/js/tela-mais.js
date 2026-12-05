@@ -1,14 +1,14 @@
 // Tela Mais: lembretes, reembolsos, contas, insights, segurança (Face ID) e sobre.
 
-import { CONFIG } from './config.js?v=1.19.1';
-import { api } from './api.js?v=1.19.1';
-import { lock } from './lock.js?v=1.19.1';
-import { esc, fmtMoney, maskDesc, fmtDate, icon, badge, toast } from './ui.js?v=1.19.1';
-import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.19.1';
+import { CONFIG } from './config.js?v=1.19.2';
+import { api } from './api.js?v=1.19.2';
+import { lock } from './lock.js?v=1.19.2';
+import { esc, fmtMoney, maskDesc, fmtDate, icon, badge, toast } from './ui.js?v=1.19.2';
+import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.19.2';
 import {
   lembretesById, lembreteLinha, GRUPOS_SALDO, GRUPO_INVEST, grupoSaldos, linhaOpenFinance, insightItem, setOF,
-} from './blocos.js?v=1.19.1';
-import { conferirVersao } from './versao.js?v=1.19.1';
+} from './blocos.js?v=1.19.2';
+import { conferirVersao } from './versao.js?v=1.19.2';
 
 export async function viewMais(section) {
   if (section === 'insights') {
