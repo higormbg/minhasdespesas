@@ -491,7 +491,7 @@ function testarOpenFinance() {
   if (!cfgs.length) { Logger.log('Preencha PLUGGY_PESSOAS e as propriedades PLUGGY_<PESSOA>_* primeiro.'); return; }
   cfgs.forEach(function (c) {
     var chave = pluggyChave_(c);
-    Logger.log('%s: credenciais ok, %s banco(s)', nomePessoa_(c.pessoa), c.items.length);
+    Logger.log(nomePessoa_(c.pessoa) + ': credenciais ok, ' + c.items.length + ' banco(s)');
     c.items.forEach(function (itemId) {
       var item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
       Logger.log('  Banco: %s · situação %s · autorização até %s', (item.connector && item.connector.name) || itemId, item.status, item.consentExpiresAt || '?');
