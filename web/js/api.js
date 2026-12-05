@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.19.0';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.19.0';
+import { CONFIG } from './config.js?v=1.19.1';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.19.1';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -188,12 +188,23 @@ function refresh(since) {
   return refreshing;
 }
 
+// Correções seguidas pelo lápis (ex.: revisar várias compras): cada uma já aparece na hora no
+// aparelho; a confirmação com a planilha baixa os dados uma vez só, logo depois da última.
+let confirmarTimer = null;
+function confirmarDepois(ms = 2500) {
+  clearTimeout(confirmarTimer);
+  confirmarTimer = setTimeout(() => { refresh(null); }, ms);
+}
+
+// Opções do formulário (categorias por uso, descrições já usadas): calculadas uma vez por carga.
+const formCache = new WeakMap();
+
 async function load() {
   if (dataset) return dataset;
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.19.0'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.19.1'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -816,6 +827,7 @@ export const api = {
   /** Opções do formulário de lançamento: categorias por tipo e contas (dia a dia primeiro). */
   async formOptions() {
     const d = await load();
+    if (formCache.has(d)) return formCache.get(d);
     let cats = d.categorias;
     if (!cats || !cats.length) {
       const seen = new Map();
@@ -842,7 +854,9 @@ export const api = {
       const s = m.get(k);
       if (s) s.n += 1; else m.set(k, { c: t.c, u: t.u, n: 1 });
     });
-    return { categorias: cats, contas, padrao, sugestoes };
+    const out = { categorias: cats, contas, padrao, sugestoes };
+    formCache.set(d, out);
+    return out;
   },
 
   /** Dinheiro livre para investir até o dia 5 do mês que vem. */
@@ -915,11 +929,12 @@ export const api = {
       d.tx[i] = normalizaTx({ ...x, t: tipo, c: mud.categoria ?? x.c, s: mud.descricao ?? x.s, u: mud.uso ?? x.u });
       indices.delete(d);
       derivados.delete(d);
+      formCache.delete(d);
     };
     if (DEMO) { aplica(await load()); emit('data'); return { ok: true }; }
     const res = await request('tx.edit', { linha: t.l, antes: { data: t.dc || t.d, valor: t.v, descricao: t.s }, ...mud });
     if (dataset && Array.isArray(dataset.tx)) { aplica(dataset); emit('data'); }
-    this.reload().catch(() => refresh(meta.version));
+    confirmarDepois();
     return res;
   },
 
@@ -938,11 +953,12 @@ export const api = {
       d.tx.splice(i, 1, ...novas);
       indices.delete(d);
       derivados.delete(d);
+      formCache.delete(d);
     };
     if (DEMO) { aplica(await load()); emit('data'); return { ok: true }; }
     const res = await request('tx.split', { linha: t.l, antes: { data: t.dc || t.d, valor: t.v, descricao: t.s }, partes });
     if (dataset && Array.isArray(dataset.tx)) { aplica(dataset); emit('data'); }
-    this.reload().catch(() => refresh(meta.version));
+    confirmarDepois(1000); // as partes novas só ganham o lápis depois que a planilha confirma
     return res;
   },
 
@@ -954,6 +970,7 @@ export const api = {
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
       d.tx.push(normalizaTx({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso }));
       indices.delete(d);
+      formCache.delete(d);
       derivados.delete(d);
       emit('data');
       return { ok: true };
@@ -964,6 +981,7 @@ export const api = {
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
       dataset.tx.push(normalizaTx({ d: input.data, s: input.descricao, v, t: input.tipo, c: input.categoria, a: input.conta, u: input.uso }));
       indices.delete(dataset); // o índice por mês é refeito com o lançamento novo
+      formCache.delete(dataset);
       derivados.delete(dataset);
       emit('data');
     }
