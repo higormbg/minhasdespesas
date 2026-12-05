@@ -1,15 +1,9 @@
 // Tela Novo lançamento (manual).
 
-import { api } from './api.js?v=1.18.1';
-import { esc, isHidden, toast } from './ui.js?v=1.18.1';
-import { USOS, state, renderTopbar, mount, lancHref, registrarAcoes } from './nucleo.js?v=1.18.1';
+import { api } from './api.js?v=1.19.0';
+import { esc, isHidden, toast, parseValor } from './ui.js?v=1.19.0';
+import { USOS, state, renderTopbar, mount, lancHref, registrarAcoes } from './nucleo.js?v=1.19.0';
 
-/** "1.234,56" / "1234.56" / "35" → número. */
-function parseValor(txt) {
-  const t = String(txt || '').replace(/[^\d,.-]/g, '');
-  const n = t.includes(',') ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-}
 
 const novo = { tipo: 'Despesa', uso: 'Comum' };
 

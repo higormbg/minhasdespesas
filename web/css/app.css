@@ -958,3 +958,12 @@ html.pq-aberto { overflow: hidden; }
 .ed-form { gap: 12px; }
 .ed-sug { margin: -4px 0 0; }
 .ed-chip { margin-left: 4px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.ed-sec { width: 100%; max-width: 320px; background: transparent; border: 1px solid var(--border); color: var(--accent); }
+.ed-parte { display: grid; gap: 10px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+.ed-parte legend { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.ed-tira { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.ed-tira .ico { width: 15px; height: 15px; }
+.ed-resto { margin: 0; }
+.ed-resto strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.ed-resto strong.neg { color: var(--neg); }
+.ed-form .btn { width: 100%; max-width: none; }
