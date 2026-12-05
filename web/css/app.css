@@ -958,3 +958,6 @@ html.pq-aberto { overflow: hidden; }
 .ed-resto strong { font-size: 17px; font-variant-numeric: tabular-nums; }
 .ed-resto strong.neg { color: var(--neg); }
 .ed-form .btn { width: 100%; max-width: none; }
+.vbar-toque { cursor: pointer; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.vbar-toque:active { background: var(--surface-2); }
+.vbar-toque:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

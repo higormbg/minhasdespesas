@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.20.0 · 05/12/2026
+
+- **Gráficos do Previsto tocáveis:** tocar numa coluna de "Despesas fixas previstas" (ou "Receitas previstas") mostra os itens daquele mês; tocar numa coluna do "Patrimônio projetado", ou no patrimônio da tabela, mostra a conta do mês (patrimônio do início + receitas − despesas, e de onde vem cada parte, inclusive quando entra o gasto médio).
+- **Tabela do patrimônio cabe no celular:** valores sem centavos, sem cortar a coluna Patrimônio.
+
 ## 1.19.2 · 05/12/2026 (limpeza)
 
 - Código sem uso removido (gráfico de barras antigo e o estilo dele, um dado fictício e uma função do arquivador que ninguém chamava).

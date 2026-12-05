@@ -2,9 +2,9 @@
 // o valor em partes (rateio: parte presente, parte gasto pessoal…). Data, valor total e conta
 // vêm do banco e não mudam por aqui. Carregado só no primeiro toque no lápis.
 
-import { api, CAT_REVISAR } from './api.js?v=1.19.2';
-import { esc, fmtMoney, fmtDate, icon, toast, parseValor } from './ui.js?v=1.19.2';
-import { USOS } from './nucleo.js?v=1.19.2';
+import { api, CAT_REVISAR } from './api.js?v=1.20.0';
+import { esc, fmtMoney, fmtDate, icon, toast, parseValor } from './ui.js?v=1.20.0';
+import { USOS } from './nucleo.js?v=1.20.0';
 
 const MAX_PARTES = 6;
 let dlg = null;
