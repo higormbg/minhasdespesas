@@ -43,9 +43,17 @@ Para **toda** requisição, nesta ordem:
    e-mail para `ALERT_EMAIL` (ou o primeiro da lista), no máximo 1 por hora por conta. O e-mail
    tentado não volta para quem tentou.
 
-## Escrita pelo app (lançamento manual e "Paguei")
+## Escrita pelo app (lançamento manual, "Paguei", lembrete e lápis)
 
-Escritas permitidas: `tx.create` e `pay.mark`. `pay.mark` só grava ou apaga uma linha da aba
+Escritas permitidas: `tx.create`, `pay.mark`, `lembrete.feito`, `tx.edit` e `tx.split`.
+`tx.edit` (lápis) só muda categoria, descrição e uso de uma receita ou despesa; `tx.split` divide
+uma em 2 a 6 partes que somam exatamente o valor do banco. Os dois conferem antes de gravar se a
+linha ainda é o lançamento que o app mostrou (data, valor e descrição) e recusam se a planilha
+mudou; data, valor total e conta nunca mudam pelo app; transferências e lançamentos com reembolso
+a receber ficam de fora. Categoria precisa existir e ser do mesmo tipo; texto passa pela mesma
+limpeza do `tx.create`. Gravam com `LockService`, anotam na Observacao quem mudou e registram o
+antes e o depois na Auditoria.
+`pay.mark` `pay.mark` só grava ou apaga uma linha da aba
 Pagamentos, com chave validada (`AAAA-MM|ID` ou `AAAA-MM|FAT|conta`), e-mail verificado e Auditoria.
 
 Em `tx.create`: A API valida tudo de novo (o formulário é só conveniência):

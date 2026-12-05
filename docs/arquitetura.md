@@ -6,6 +6,7 @@
 flowchart TD
   subgraph Fontes
     B[Bancos e cartões<br/>extratos, faturas, prints]
+    OF[Open Finance<br/>Meu Pluggy, só leitura]
   end
   subgraph Drive[Google Drive privado]
     E[01 - Entrada]
@@ -28,6 +29,7 @@ flowchart TD
   U[iPhones<br/>login Google + Face ID]
 
   B -->|exportação manual| E
+  OF -->|gatilho 6h, 12h, 18h<br/>Importados, posição, faturas| S
   E -->|lê arquivos| C
   C -->|grava + Auditoria + versão| S
   R -->|move os processados| P
@@ -43,7 +45,9 @@ flowchart TD
 ```
 
 Ações que o app grava (todas validadas na API e registradas na Auditoria): lançamento manual
-(`tx.create`) e "Paguei" (`pay.mark`). Todo o resto chega pela carga dos extratos.
+(`tx.create`), "Paguei" (`pay.mark`), lembrete feito (`lembrete.feito`) e o lápis: corrigir
+(`tx.edit`) e dividir (`tx.split`) um lançamento. Todo o resto chega pela carga dos extratos e do
+Open Finance.
 
 ## Organograma do projeto
 
@@ -87,7 +91,8 @@ Bancos, Organizze, pesquisa web
 - **POST `text/plain`**: evita preflight de CORS, que o Apps Script não trata.
 - **Sessão própria assinada**: o ID token do Google é validado uma vez no login; depois, sessão HMAC de 7 dias (renovada enquanto o app é usado), revalidando a lista de acesso a cada chamada.
 - **Planilha só na conta do mantenedor**: a outra usuária acessa os dados pelo app e só compartilha a pasta de Entrada.
-- **Escrita mínima pelo app**: só lançamento manual (`tx.create`) e "Paguei" (`pay.mark`, aba Pagamentos). Todo o resto chega pelo Claude a partir dos extratos.
+- **Escrita mínima pelo app**: lançamento manual (`tx.create`), "Paguei" (`pay.mark`, aba Pagamentos), lembrete feito e o lápis (`tx.edit`, `tx.split`: categoria, descrição, uso e divisão; data, valor total e conta nunca mudam pelo app). O snapshot leva a linha de cada lançamento na planilha, e a API confere se ainda é o mesmo antes de gravar. Todo o resto chega pelo Claude a partir dos extratos e do Open Finance.
+- **Open Finance só leitura** (`api/OpenFinance.gs`): roda só por gatilho de tempo, na conta do dono da planilha; nenhuma ação da API web alcança essas funções. Grava numa área de espera (Importados); o Claude confere duplicidade e lança. Sem CPF, agência ou número de conta.
 - **Contas a pagar** calculadas no aparelho: Previsto (com dia e conta) fora do cartão + faturas pelo dia de vencimento da conta, cruzados com a aba Pagamentos.
 - **Bloqueio com Face ID**: WebAuthn com o autenticador do aparelho; trava local, a proteção dos dados continua no login + API.
 - **Uma tela por arquivo** (`web/js/tela-*.js`): o `app.js` só tem o login, o roteador e os eventos globais. Cada tela é carregada na primeira vez que abre (`import()`), e as outras são baixadas em segundo plano depois que o Início aparece. Cada tela registra os próprios botões em `nucleo.js` (`registrarAcoes`); o `app.js` tem um único ouvinte por tipo de evento. A checagem automática mede o que o celular baixa para abrir o Início (limite 70 KB gzip) separado do app inteiro.

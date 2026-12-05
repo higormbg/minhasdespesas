@@ -12,6 +12,7 @@ App web (PWA) de finanças do casal: gastos por categoria e por uso, contas a pa
 | API | Google Apps Script (`api/`) | Valida o login, aplica a lista de acesso, lê e grava a planilha, registra auditoria. |
 | Dados | Google Sheets (privado) | Lançamentos, contas, investimentos, previsto, reembolsos, auditoria. |
 | Arquivos | Google Drive (privado) | Pasta `01 - Entrada` recebe extratos e faturas. |
+| Open Finance | Apps Script + Meu Pluggy (só leitura) | Importa transações, saldos, investimentos e faturas por gatilho de tempo. |
 | Login | Google Identity Services | ID token do Google, validado no servidor. |
 | Processamento | Claude | Lê os arquivos, categoriza, confere saldos e gera insights. |
 
@@ -34,6 +35,7 @@ web/                 Interface publicada no GitHub Pages
   js/tela-*.js       Uma tela por arquivo, carregada só quando abre
   js/relatorio-ano.js  Relatórios › Ano (período inteiro)
   js/porque.js       "Por que esse número?" (folha que explica cada valor)
+  js/edita.js        Lápis: corrigir ou dividir um lançamento (carregado no primeiro toque)
   js/explica.js      Conteúdo das explicações (carregado no primeiro toque)
   js/versao.js       Versão nova do app e service worker
   js/ui.js           Componentes e gráficos (SVG/CSS, sem dependências)
@@ -62,5 +64,5 @@ Sem build e sem dependências de terceiros em tempo de execução.
 
 ## Roadmap
 
-- **Feito:** categorias e uso, filtros, reembolsos, previsto de 12 meses, conferência de saldo, contas a pagar, lançamento manual, Face ID, liquidez, análise de saúde financeira e aposentadoria, deploy automático, backup mensal.
+- **Feito:** categorias e uso, filtros, reembolsos, previsto de 12 meses, conferência de saldo, contas a pagar (com a fatura exata do cartão), lançamento manual, correção e divisão de lançamentos pelo app, Open Finance só leitura, Face ID, liquidez, análise de saúde financeira e aposentadoria, deploy automático, backup mensal.
 - **Próximos:** orçamento por categoria com acompanhamento da meta de aporte, pacote do IR.

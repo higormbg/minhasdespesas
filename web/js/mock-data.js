@@ -16,7 +16,6 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 export const MONTHS = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
 export const CURRENT_MONTH = '2026-11';
-export const PEOPLE = ['Higor', 'Ângela'];
 
 export const ACCOUNTS = [
   { id: 'c1', nome: 'Banco Alfa C/C', tipo: 'Conta corrente', titular: 'Higor', saldo: 4820.35, saldoEm: '2026-11-25', ultimaCarga: '2026-11-27' },

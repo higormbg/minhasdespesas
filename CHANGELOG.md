@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.19.2 · 05/12/2026 (limpeza)
+
+- Código sem uso removido (gráfico de barras antigo e o estilo dele, um dado fictício e uma função do arquivador que ninguém chamava).
+- Documentação atualizada: o que o app pode gravar (lápis), Open Finance na arquitetura e na segurança, arquivos da API.
+- API: o levantamento de campos do Open Finance (aba Campos OF) passa a rodar uma vez por semana, com menos chamadas ao banco.
+- Planilha: aba LEIA-ME atualizada com todas as abas e as regras novas (lápis, divisão, Open Finance).
+
 ## 1.19.1 · 05/12/2026
 
 - **Desempenho nas correções:** cada correção pelo lápis aparece na hora; a confirmação com a planilha agora baixa os dados uma vez só, logo depois da última correção, em vez de uma vez por correção (revisar 10 compras seguidas = 1 download, não 10). As opções do formulário (categorias mais usadas e descrições) são calculadas uma vez por carga de dados.

@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.19.1';
+import { CONFIG } from './config.js?v=1.19.2';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -94,18 +94,6 @@ export function parseValor(txt) {
 }
 
 export const icon = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
-
-// Barras horizontais clicáveis (categorias)
-export function hBars(items, { href } = {}) {
-  const max = Math.max(...items.map((i) => i.total), 1);
-  return `<ul class="hbars">${items.map((i) => {
-    const w = Math.max(2, (i.total / max) * 100);
-    const delta = i.variacao == null ? '' : `<span class="delta ${i.variacao > 0.1 ? 'up' : i.variacao < -0.1 ? 'down' : ''}">${i.variacao > 0 ? '+' : ''}${fmtPct(i.variacao)}</span>`;
-    const inner = `<div class="hbar-top"><span class="hbar-label">${esc(i.categoria)}</span><span class="hbar-value">${fmtMoney(i.total)}${delta}</span></div>
-      <div class="hbar-track"><div class="hbar-fill" data-w="${w.toFixed(1)}"></div></div>`;
-    return `<li>${href ? `<a class="hbar" href="${href(i)}">${inner}</a>` : `<div class="hbar">${inner}</div>`}</li>`;
-  }).join('')}</ul>`;
-}
 
 // Colunas verticais (tendência mensal). Com href, cada coluna vira link.
 export function vBars(points, { highlight, href } = {}) {

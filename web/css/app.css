@@ -151,14 +151,6 @@ h1, h2 { margin: 0; font-weight: 600; }
 .kpi strong { font-size: 19px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 
 /* Barras horizontais */
-.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.hbar { display: block; padding: 8px 6px; margin: 0 -6px; border-radius: 10px; color: inherit; }
-a.hbar:hover { background: var(--surface-2); }
-.hbar-top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 6px; }
-.hbar-label { font-weight: 500; }
-.hbar-value { font-variant-numeric: tabular-nums; display: flex; gap: 8px; align-items: baseline; }
-.hbar-track { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
-.hbar-fill { height: 100%; background: var(--accent); border-radius: 99px; }
 .delta { font-size: 12px; color: var(--muted); }
 .delta.up { color: var(--neg); }
 .delta.down { color: var(--pos); }
@@ -497,7 +489,6 @@ a { color: var(--accent); }
 @media (prefers-color-scheme: dark) { .btn-primary { color: #00203f; } }
 .vbar-fill { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 4px 4px 0 0; }
 .vbar.is-current .vbar-fill { background: var(--accent); }
-.hbar-fill { border-radius: 4px; }
 .login-logo { border-radius: 16px; background: var(--accent); }
 
 /* Barra de abas */
