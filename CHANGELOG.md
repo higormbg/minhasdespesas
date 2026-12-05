@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.18.0 · 05/12/2026
+
+- **Editar lançamento no app:** todo lançamento tem um lápis ao lado do valor. Ele abre um formulário para trocar a categoria (só as cadastradas, as mais usadas primeiro), a descrição e o uso (Comum, Higor, Ângela). Data, valor e conta vêm do banco e não mudam por ali. A planilha confere se o lançamento ainda é o mesmo antes de gravar, anota na observação quem editou e registra o antes e o depois na Auditoria.
+- **A revisar no Início:** as compras que o Claude não soube classificar aparecem num card próprio, com o lápis. Quando a mesma descrição já teve categoria antes, o formulário sugere essa categoria. Ao salvar, o item sai da lista. No modo privado o lápis e o card ficam escondidos.
+
 ## 1.17.0 · 05/12/2026
 
 - **Fatura exata do cartão:** quando a fatura fecha, o banco manda pelo Open Finance o total, o vencimento, o pagamento mínimo e os encargos. A pagar passa a mostrar esse valor exato (em vez da estimativa) e o "Por que esse número?" mostra quando fechou, o mínimo e os encargos cobrados (juros, IOF, multa), se houver. Quando o banco registra o pagamento, a fatura sai sozinha da lista. O dinheiro livre para investir também usa o valor exato.

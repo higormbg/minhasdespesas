@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.17.0';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.17.0';
+import { txDoMes, naoRenda } from './api.js?v=1.18.0';
+import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.18.0';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');
@@ -515,7 +515,7 @@ export function lancamento(t, { links }) {
     ],
     passosTitulo: 'Detalhes',
     fonte: 'Aba Lancamentos da planilha (Open Finance, extrato, print ou lançamento manual).',
-    notas: ['Categoria ou uso errado? Peça ao Claude para corrigir; o app atualiza sozinho.'],
+    notas: ['Categoria, descrição ou uso errado? Toque no lápis ao lado do valor para corrigir.'],
     link: links && links.conta ? { href: links.conta, rotulo: 'Ver os lançamentos desta conta' } : null,
   };
 }

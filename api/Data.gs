@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.10.1'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.11.0'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -28,13 +28,15 @@ function rows_(name) {
   if (ROWS_CACHE_[name]) return ROWS_CACHE_[name];
   var values = sheet_(name).getDataRange().getValues();
   var header = values.shift();
+  // __linha: número da linha na planilha (para editar pelo app).
   ROWS_CACHE_[name] = values
-    .filter(function (r) { return r.some(function (c) { return c !== '' && c !== null; }); })
-    .map(function (r) {
-      var o = {};
+    .map(function (r, n) {
+      if (!r.some(function (c) { return c !== '' && c !== null; })) return null;
+      var o = { __linha: n + 2 };
       header.forEach(function (h, i) { o[h] = r[i]; });
       return o;
-    });
+    })
+    .filter(Boolean);
   return ROWS_CACHE_[name];
 }
 
@@ -339,13 +341,16 @@ function compactTx_(list) {
   }
   // Campos opcionais no fim: 8º = subcategoria (índice, ou -1), 9º = fora da rotina
   // (1 = extraordinário, 2 = anual). Só vêm quando preenchidos.
+  // Linha na planilha de cada lançamento, como diferença para o anterior (quase sempre 1: comprime bem).
+  var ant = 0;
+  var linhas = list.map(function (t) { var dl = (t.l || 0) - ant; ant = t.l || ant; return dl; });
   var rows = list.map(function (t) {
     var row = [t.d, t.s, t.v, id('t', t.t), id('c', t.c), id('a', t.a), id('u', t.u)];
     if (t.sb || t.x) row.push(t.sb ? id('sb', t.sb) : -1);
     if (t.x) row.push(t.x);
     return row;
   });
-  return { f: 2, dict: dict, rows: rows };
+  return { f: 2, dict: dict, rows: rows, ld: linhas };
 }
 
 /** "Fora da rotina": 1 = extraordinário (gasto único), 2 = anual (IPVA, seguros…), 0 = do dia a dia. */
@@ -393,7 +398,7 @@ function buildSnapshot_() {
     .filter(function (r) { return r['Tipo'] === 'Receita' || r['Tipo'] === 'Despesa'; })
     .map(function (r) {
       return { d: iso_(r['Data']), s: str_(r['Descricao']), v: Math.round(num_(r['Valor liquido']) * 100) / 100,
-        t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum', sb: str_(r['Subcategoria']),
+        t: str_(r['Tipo']), c: str_(r['Categoria']), a: str_(r['Conta']), u: str_(r['Uso']) || 'Comum', sb: str_(r['Subcategoria']), l: r.__linha,
         x: foraDaRotina_(r['Fora da rotina']) };
     });
   return {

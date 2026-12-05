@@ -27,6 +27,7 @@ function handlers_() {
   // Leitura: tudo vem no snapshot (o app calcula resumos e relatórios no aparelho).
   'data.snapshot': handleSnapshot_,
   'tx.create': handleTxCreate_,
+  'tx.edit': handleTxEdit_,
   'pay.mark': handlePayMark_,
   'lembrete.feito': handleLembreteMark_,
   };
