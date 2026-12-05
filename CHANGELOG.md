@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## API · 05/12/2026 (Open Finance da Ângela)
+
+- **Pagamento de fatura:** cada banco registra o pagamento de um jeito. O Bradescard (cartão Amazon) põe o pagamento na fatura seguinte, e o app teria mostrado a fatura paga como em atraso. Agora a coluna Pago da aba Faturas OF é o quanto foi pago daquela fatura: o jeito de cada cartão sai do histórico dele, e vale também o pagamento que já aparece nas transações do cartão depois do fechamento.
+
 ## 1.18.1 · 05/12/2026
 
 - **Open Finance da Ângela (preparação):** a importação aceita os bancos de uma segunda pessoa. Ela pode ter aplicação própria na Pluggy ou usar a do Higor, conectando o Meu Pluggy dela como mais um item. O mesmo banco nas duas pessoas (Mercado Pago, por exemplo) aparece separado na hora da última sincronização, e o lembrete de renovar a autorização leva o nome de quem é.
