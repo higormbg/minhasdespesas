@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.16.0';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.16.0';
+import { txDoMes, naoRenda } from './api.js?v=1.17.0';
+import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.17.0';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');
@@ -253,22 +253,31 @@ export function grupoContas(g, xs, { links }) {
 // ---------- Contas a pagar e lembretes ----------
 
 export function conta_a_pagar(b) {
-  const fonte = b.fatura
+  const f = b.exata;
+  const fonte = f
+    ? 'Fatura fechada que o banco mandou pelo Open Finance (aba Faturas OF). Valor e vencimento exatos.'
+    : b.fatura
     ? `Fatura do cartão conferida em ${dm(b.saldoEm)} (aba Contas). Vence no dia cadastrado no cartão.`
     : 'Aba Previsto da planilha. Contas variáveis (luz, água, gás) usam a média dos últimos meses até a conta real chegar.';
   return {
     titulo: b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'),
     valor: b.valor == null ? '—' : fmtMoney(b.valor),
-    oque: b.fatura ? 'Valor da fatura aberta que vence nesta data, como o banco mostra.' : 'Conta prevista para esta data.',
+    oque: f ? 'Fatura já fechada: é exatamente o que o banco vai cobrar neste vencimento.'
+      : b.fatura ? 'Valor da fatura aberta que vence nesta data, como o banco mostra.' : 'Conta prevista para esta data.',
     passos: [
       { rot: 'Vencimento', txt: fmtDate(b.data) },
       { rot: 'Conta', txt: b.conta || '—' },
       b.categoria ? { rot: 'Categoria', txt: b.categoria } : null,
-      { rot: 'Situação', txt: b.pago ? `paga${b.pagoPor ? ` (${b.pagoPor === 'extrato' ? 'veio no extrato' : b.pagoPor.split('@')[0]})` : ''}` : b.dias < 0 ? `atrasada ${plural(-b.dias, 'dia', 'dias')}` : b.dias === 0 ? 'vence hoje' : `vence em ${plural(b.dias, 'dia', 'dias')}` },
+      f?.fecha ? { rot: 'Fechou em', txt: fmtDate(f.fecha) } : null,
+      f?.minimo ? { rot: 'Pagamento mínimo', txt: fmtMoney(f.minimo) } : null,
+      f?.encargos ? { rot: 'Encargos', txt: `${fmtMoney(f.encargos)}${f.tiposEncargo ? ` (${f.tiposEncargo})` : ''}` } : null,
+      f?.pago && f.pago < f.total - 0.01 ? { rot: 'Já pago', txt: fmtMoney(f.pago) } : null,
+      { rot: 'Situação', txt: b.pago ? `paga${b.pagoPor ? ` (${b.pagoPor === 'extrato' ? 'veio no extrato' : b.pagoPor === 'banco' ? 'o banco registrou o pagamento' : b.pagoPor.split('@')[0]})` : ''}` : b.dias < 0 ? `atrasada ${plural(-b.dias, 'dia', 'dias')}` : b.dias === 0 ? 'vence hoje' : `vence em ${plural(b.dias, 'dia', 'dias')}` },
     ],
     passosTitulo: 'Detalhes',
     fonte,
-    notas: ['"Paguei" marca como paga para os dois; o extrato confirma depois.'],
+    notas: [f?.encargos ? 'Encargos são juros, IOF, multa ou tarifas cobrados nesta fatura: vale conferir.' : null,
+      '"Paguei" marca como paga para os dois; o extrato confirma depois.'].filter(Boolean),
   };
 }
 

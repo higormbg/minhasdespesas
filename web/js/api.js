@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.16.0';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.16.0';
+import { CONFIG } from './config.js?v=1.17.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.17.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -187,7 +187,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.16.0'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.17.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -525,6 +525,15 @@ function metasDoMes(d, month) {
 const isoAdd = (iso, n) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const dateIn = (ym, dia) => `${ym}-${pad2(Math.min(dia, diasNoMes(ym)))}`;
 
+/**
+ * Fatura fechada que o banco mandou pelo Open Finance (aba "Faturas OF") para o vencimento
+ * `venc` do cartão: mesmo cartão, vencimento até 6 dias de diferença (fim de semana, feriado).
+ */
+function faturaExata(d, conta, venc) {
+  const t = Date.parse(venc);
+  return (d.faturas || []).find((f) => f.conta === conta && f.total != null && Math.abs(Date.parse(f.vence) - t) <= 6 * 86400000) || null;
+}
+
 function bills(d, today, dias) {
   const ini = isoAdd(today, -15);
   const fim = isoAdd(today, dias);
@@ -543,8 +552,18 @@ function bills(d, today, dias) {
       const data = dateIn(m, a.diaVencimento);
       // A fatura conferida é a do primeiro vencimento depois da conferência (a anterior já venceu).
       const anterior = dateIn(shiftMonth(m, -1), a.diaVencimento);
+      const descricao = `Fatura ${a.nome.replace(/ Cart[aã]o$/i, '')}`;
+      const exata = faturaExata(d, a.nome, data);
+      if (exata) {
+        if (exata.total < 0.01) return; // fechou zerada: nada a pagar
+        // Fatura fechada: valor e vencimento exatos do banco; paga quando o banco registra o pagamento.
+        const quitada = exata.pago >= exata.total - 0.01;
+        out.push({ key: `${m}|FAT|${a.nome}`, data: exata.vence, descricao, conta: a.nome, valor: exata.total, fatura: true, exata,
+          realizado: quitada, pagoPorBanco: quitada });
+        return;
+      }
       const recente = a.conferido && a.saldo < 0 && a.saldoEm && a.saldoEm > anterior && a.saldoEm <= data;
-      out.push({ key: `${m}|FAT|${a.nome}`, data, descricao: `Fatura ${a.nome.replace(/ Cart[aã]o$/i, '')}`, conta: a.nome, valor: recente ? -a.saldo : null, fatura: true, saldoEm: recente ? a.saldoEm : null });
+      out.push({ key: `${m}|FAT|${a.nome}`, data, descricao, conta: a.nome, valor: recente ? -a.saldo : null, fatura: true, saldoEm: recente ? a.saldoEm : null });
     });
   });
   return out
@@ -552,7 +571,7 @@ function bills(d, today, dias) {
     .map((b) => {
       const p = pagos.get(b.key);
       const dias = Math.round((Date.parse(b.data) - Date.parse(today)) / 86400000);
-      return { ...b, pago: Boolean(p) || Boolean(b.realizado), pagoPor: p?.por || (b.realizado ? 'extrato' : null), dias };
+      return { ...b, pago: Boolean(p) || Boolean(b.realizado), pagoPor: p?.por || (b.pagoPorBanco ? 'banco' : b.realizado ? 'extrato' : null), dias };
     })
     .filter((b) => !(b.realizado && b.dias < 0) && !(b.fatura && !pagos.has(b.key) && b.dias < -5 && b.valor == null))
     .sort((a, b) => a.data.localeCompare(b.data) || (b.valor || 0) - (a.valor || 0));
@@ -622,9 +641,12 @@ function dinheiroLivre(d, today) {
       const anterior = dateIn(shiftMonth(m, -1), a.diaVencimento);
       const conferida = a.saldo != null && a.saldo < 0 && a.saldoEm && a.saldoEm > anterior && a.saldoEm <= venc;
       const c = porCartao[a.nome] || { tudo: 0, avista: 0 };
+      const exata = faturaExata(d, a.nome, venc);
       let valor;
       let estimada = false;
-      if (conferida) {
+      if (exata) {
+        valor = exata.total - exata.pago; // fatura fechada: o que falta pagar, exato
+      } else if (conferida) {
         valor = -a.saldo;
         // Compras que ainda entram até o fechamento (só à vista; as parcelas já estão na fatura).
         if (a.diaFechamento) {

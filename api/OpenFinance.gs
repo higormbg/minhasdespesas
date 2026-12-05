@@ -117,7 +117,64 @@ function gravarPosicoes_(linhas) {
   sh.getRange(2, 22, linhas.length, 1).setNumberFormat('#,##0.00');
 }
 
-var dataOuVazio_ = function (x) { return x ? new Date(x) : ''; };
+// Datas do banco vêm como meia-noite UTC ("2026-12-17T00:00:00Z"), que no fuso de Brasília cairia
+// no dia anterior: usa só o dia (ao meio-dia local, longe da virada).
+var dataOuVazio_ = function (x) {
+  var m = x ? String(x).match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : '';
+};
+
+// ---------- Faturas dos cartões ----------
+// Aba "Faturas OF", reescrita a cada importação: uma linha por fatura dos últimos 13 meses
+// (vencimento, fechamento, total, mínimo, encargos e quanto já foi pago). O app usa o total
+// exato da fatura fechada em A pagar e mostra os encargos (juros, IOF, anuidade, tarifas).
+var ABA_FATURAS = 'Faturas OF';
+var FAT_CABECALHO = ['Atualizado em', 'Cartao', 'Vencimento', 'Fechamento', 'Total', 'Pagamento minimo',
+  'Encargos', 'Tipos de encargo', 'Pago', 'ID'];
+
+var NOMES_ENCARGO_ = {
+  JUROS_REMUNERATORIOS_ATRASO_PAGAMENTO_FATURA: 'juros por atraso', MULTA_ATRASO_PAGAMENTO_FATURA: 'multa por atraso',
+  JUROS_MORA_ATRASO_PAGAMENTO_FATURA: 'juros de mora', IOF: 'IOF', SEM_ENCARGO: '', OUTROS: 'outros',
+};
+
+function linhaFatura_(f, nome, hoje) {
+  if (!f || !f.dueDate) return null;
+  var venc = dataOuVazio_(f.dueDate);
+  if (venc.getTime() < hoje.getTime() - 400 * 86400000) return null;
+  var encargos = (f.financeCharges || []).filter(function (c) { return c && c.type !== 'SEM_ENCARGO'; });
+  var totalEnc = encargos.reduce(function (s, c) { return s + Math.abs(Number(c.amount) || 0); }, 0);
+  var tipos = encargos.map(function (c) { return NOMES_ENCARGO_[c.type] || String(c.additionalInfo || c.type || '').toLowerCase().slice(0, 40); })
+    .filter(function (t, i, xs) { return t && xs.indexOf(t) === i; }).join(', ');
+  var pago = (f.payments || []).reduce(function (s, x) { return s + Math.abs(Number(x.amount) || 0); }, 0);
+  return [hoje, nome, venc, dataOuVazio_(f.billClosingDate), Math.max(0, Number(f.totalAmount) || 0),
+    numOuVazio_(f.minimumPaymentAmount), numOuVazio_(totalEnc), tipos, numOuVazio_(pago), f.id];
+}
+
+function gravarFaturas_(linhas) {
+  var sh = ss_().getSheetByName(ABA_FATURAS) || ss_().insertSheet(ABA_FATURAS);
+  sh.clearContents();
+  sh.getRange(1, 1, 1, FAT_CABECALHO.length).setValues([FAT_CABECALHO]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (!linhas.length) return;
+  linhas.sort(function (a, b) { return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : b[2] - a[2]; });
+  sh.getRange(2, 1, linhas.length, FAT_CABECALHO.length).setValues(linhas);
+  sh.getRange(2, 1, linhas.length, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  sh.getRange(2, 3, linhas.length, 2).setNumberFormat('dd/MM/yyyy');
+  sh.getRange(2, 5, linhas.length, 3).setNumberFormat('#,##0.00');
+  sh.getRange(2, 9, linhas.length, 1).setNumberFormat('#,##0.00');
+}
+
+/** Para o app: faturas por cartão (sem a aba, lista vazia). */
+function faturasOpenFinance_() {
+  if (!ss_().getSheetByName(ABA_FATURAS)) return [];
+  return rows_(ABA_FATURAS).filter(function (r) { return r['Cartao'] && r['Vencimento']; }).map(function (r) {
+    return {
+      conta: str_(r['Cartao']), vence: iso_(r['Vencimento']), fecha: iso_(r['Fechamento']) || null,
+      total: numOrNull_(r['Total']), minimo: numOrNull_(r['Pagamento minimo']), encargos: numOrNull_(r['Encargos']) || 0,
+      tiposEncargo: str_(r['Tipos de encargo']), pago: numOrNull_(r['Pago']) || 0,
+    };
+  });
+}
 
 // ---------- Levantamento dos campos (uma vez por dia) ----------
 // Para saber o que cada banco realmente manda: aba "Campos OF" com o nome de cada campo e em
@@ -258,6 +315,7 @@ function importarOpenFinance() {
     // Levantamento dos campos: uma vez por dia (ver contarCampos_).
     var fazerCenso = String(props.getProperty('OF_CENSO_DIA') || '') !== isoDia_(hoje);
     var censo = {};
+    var faturas = [];
 
     cfgs.forEach(function (c) {
       var chave = pluggyChave_(c);
@@ -285,10 +343,6 @@ function importarOpenFinance() {
           contarCampos_(censo, 'Item', [item || {}]);
           contarCampos_(censo, 'Conta (corrente)', contas.filter(function (a) { return a.type === 'BANK'; }));
           contarCampos_(censo, 'Conta (cartão)', contas.filter(function (a) { return a.type === 'CREDIT'; }));
-          contas.filter(function (a) { return a.type === 'CREDIT'; }).forEach(function (a) {
-            var faturas = pluggyLista_('/bills?accountId=' + encodeURIComponent(a.id), chave);
-            if (faturas) contarCampos_(censo, 'Fatura do cartão', faturas); else contarCampos_(censo, 'Fatura do cartão (indisponível)', []);
-          });
         }
         contas.forEach(function (a) {
           var nome = mapa[a.id];
@@ -299,6 +353,12 @@ function importarOpenFinance() {
               '', a.type === 'CREDIT' ? -Math.abs(a.balance) : a.balance, '', '', a.id,
               '', '', '', '', '',
               numOuVazio_(cd.creditLimit), numOuVazio_(cd.availableCreditLimit), dataOuVazio_(cd.balanceDueDate), numOuVazio_(cd.minimumPayment)]);
+          }
+          // Faturas do cartão (fechadas e a aberta, quando o banco manda): valor exato de cada vencimento.
+          if (a.type === 'CREDIT') {
+            var fats = pluggyLista_('/bills?accountId=' + encodeURIComponent(a.id), chave);
+            if (fazerCenso) contarCampos_(censo, fats ? 'Fatura do cartão' : 'Fatura do cartão (indisponível)', fats || []);
+            if (nome && fats) fats.forEach(function (f) { var l = linhaFatura_(f, nome, hoje); if (l) faturas.push(l); });
           }
           if (!nome) { semConta[a.id] = (a.marketingName || a.name || 'conta') + ' (' + (a.subtype || a.type || '') + ')'; nome = '? ' + semConta[a.id]; }
           var txs = pluggyTransacoes_(a.id, de, ate, chave);
@@ -359,6 +419,7 @@ function importarOpenFinance() {
     });
 
     if (posicoes.length) gravarPosicoes_(posicoes);
+    try { gravarFaturas_(faturas); } catch (e) { console.warn('Open Finance: faturas não gravadas: ' + e.message); }
     if (fazerCenso) {
       try { gravarCampos_(censo); props.setProperty('OF_CENSO_DIA', isoDia_(hoje)); } catch (e) { console.warn('Open Finance: levantamento não gravado: ' + e.message); }
     }

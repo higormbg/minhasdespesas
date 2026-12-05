@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.9.34'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.10.0'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -407,6 +407,7 @@ function buildSnapshot_() {
     metas: handleMetas_(),
     anuais: handleAnuais_(),
     lembretes: handleLembretes_(),
+    faturas: faturasOpenFinance_(),
     aportes: handleAportes_(),
   };
 }
