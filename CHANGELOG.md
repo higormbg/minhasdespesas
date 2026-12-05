@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.17.0 · 05/12/2026
+
+- **Fatura exata do cartão:** quando a fatura fecha, o banco manda pelo Open Finance o total, o vencimento, o pagamento mínimo e os encargos. A pagar passa a mostrar esse valor exato (em vez da estimativa) e o "Por que esse número?" mostra quando fechou, o mínimo e os encargos cobrados (juros, IOF, multa), se houver. Quando o banco registra o pagamento, a fatura sai sozinha da lista. O dinheiro livre para investir também usa o valor exato.
+- **API:** nova aba Faturas OF, refeita a cada importação, com as faturas dos últimos 13 meses de cada cartão ligado. Correção: datas que o banco manda (vencimento, aplicação, carência) podiam cair um dia antes por causa do fuso.
+
 ## API · 04/12/2026 (Open Finance, mais dados)
 
 - A posição do Open Finance passa a guardar, por investimento, quanto dá para resgatar hoje, o IR e o IOF provisionados, a data da aplicação e a carência; por cartão, o limite total, o limite livre, o vencimento e o pagamento mínimo da fatura aberta.

@@ -1,10 +1,10 @@
 // Núcleo compartilhado pelas telas: estado, preferências, topo, montagem da tela, links e a
 // central de ações (cada tela registra os botões dela; o app.js só despacha o evento).
 
-import { CONFIG } from './config.js?v=1.16.0';
-import { api } from './api.js?v=1.16.0';
-import { esc, fmtMonthShort, icon, applyDims, setHidden } from './ui.js?v=1.16.0';
-import { podarPorque } from './porque.js?v=1.16.0';
+import { CONFIG } from './config.js?v=1.17.0';
+import { api } from './api.js?v=1.17.0';
+import { esc, fmtMonthShort, icon, applyDims, setHidden } from './ui.js?v=1.17.0';
+import { podarPorque } from './porque.js?v=1.17.0';
 
 export function parseRoute() {
   const [route = 'inicio', ...rest] = location.hash.replace(/^#\/?/, '').split('/');
@@ -124,4 +124,4 @@ export const nav = { route: null };
 export const redesenhar = () => nav.route({ keepScroll: true });
 
 /** Explicação de um número, carregada só no primeiro toque (explica.js não pesa na abertura). */
-export const explicar = (nome, ...args) => import('./explica.js?v=1.16.0').then((m) => m[nome](...args));
+export const explicar = (nome, ...args) => import('./explica.js?v=1.17.0').then((m) => m[nome](...args));

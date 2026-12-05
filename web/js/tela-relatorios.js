@@ -1,13 +1,13 @@
 // Tela Relatórios: categorias, metas, balanço, por dia e o detalhe de uma categoria.
 
-import { api } from './api.js?v=1.16.0';
+import { api } from './api.js?v=1.17.0';
 import {
   esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, vBars, dayBars, stacked, donut, gBars, fmtNum,
-} from './ui.js?v=1.16.0';
-import { porque } from './porque.js?v=1.16.0';
-import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.16.0';
-import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.16.0';
-import { periodoHtml } from './relatorio-ano.js?v=1.16.0';
+} from './ui.js?v=1.17.0';
+import { porque } from './porque.js?v=1.17.0';
+import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.17.0';
+import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.17.0';
+import { periodoHtml } from './relatorio-ano.js?v=1.17.0';
 
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },

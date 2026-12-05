@@ -1,14 +1,14 @@
 // Tela Início: a pagar, lembretes, resumo do mês, aporte, metas, dinheiro livre, patrimônio e saldos.
 
-import { api } from './api.js?v=1.16.0';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.16.0';
-import { porque } from './porque.js?v=1.16.0';
+import { api } from './api.js?v=1.17.0';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.17.0';
+import { porque } from './porque.js?v=1.17.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.16.0';
+} from './nucleo.js?v=1.17.0';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, insightItem, setOF,
-} from './blocos.js?v=1.16.0';
+} from './blocos.js?v=1.17.0';
 
 const billsByKey = new Map();
 
@@ -32,7 +32,7 @@ function aPagarCard(list) {
     const valor = b.valor != null ? porque(fmtMoney(b.valor), () => explicar('conta_a_pagar', b)) : '<span class="muted">ver fatura</span>';
     return `<li class="bill ${b.pago ? 'is-paid' : ''}">
       <span class="prev-dia ${q.cls && !b.pago ? `is-${q.cls}` : ''}"><strong>${dia}</strong><em>${WEEKDAYS[new Date(`${b.data}T12:00:00Z`).getUTCDay()]}</em></span>
-      <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' ? 'extrato' : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span>${!b.pago && b.lembrete && b.lembrete.como && !isHidden() ? `<span class="fine lemb-como is-clamp">${esc(b.lembrete.como)}</span>` : ''}</div>
+      <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' || b.pagoPor === 'banco' ? b.pagoPor : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span>${!b.pago && b.lembrete && b.lembrete.como && !isHidden() ? `<span class="fine lemb-como is-clamp">${esc(b.lembrete.como)}</span>` : ''}</div>
       <div class="bill-right"><span class="row-value">${valor}</span>
         ${b.realizado ? '' : b.pago
     ? `<button class="link-btn" data-action="despagar" data-key="${esc(b.key)}">Desfazer</button>`
