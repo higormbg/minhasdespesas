@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.19.1 · 05/12/2026
+
+- **Desempenho nas correções:** cada correção pelo lápis aparece na hora; a confirmação com a planilha agora baixa os dados uma vez só, logo depois da última correção, em vez de uma vez por correção (revisar 10 compras seguidas = 1 download, não 10). As opções do formulário (categorias mais usadas e descrições) são calculadas uma vez por carga de dados.
+
 ## 1.19.0 · 05/12/2026
 
 - **Dividir lançamento (rateio):** no lápis, "Dividir o valor" separa uma compra em até 6 partes, cada uma com categoria, descrição e uso próprios (ex.: parte presente, parte gasto pessoal). A primeira parte fica com o que sobra do total, então a soma é sempre o valor que o banco cobrou. Na planilha, a primeira parte fica na linha original e as outras entram no fim da aba, todas com "Rateio da linha N (total R$ X)" na observação; a rotina usa isso para não lançar a compra de novo. Fica registrado na Auditoria.
