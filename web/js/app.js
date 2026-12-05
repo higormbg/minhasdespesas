@@ -1,15 +1,15 @@
 // Casco do app: login, bloqueio, roteador (carrega cada tela sob demanda) e eventos globais.
 // As telas ficam em tela-*.js; o que é compartilhado, em nucleo.js e blocos.js.
 
-import { CONFIG } from './config.js?v=1.20.0';
-import { api } from './api.js?v=1.20.0';
-import { lock } from './lock.js?v=1.20.0';
-import { esc, icon, toast, setHidden } from './ui.js?v=1.20.0';
-import { ligarPorque } from './porque.js?v=1.20.0';
+import { CONFIG } from './config.js?v=1.20.1';
+import { api } from './api.js?v=1.20.1';
+import { lock } from './lock.js?v=1.20.1';
+import { esc, icon, toast, setHidden } from './ui.js?v=1.20.1';
+import { ligarPorque } from './porque.js?v=1.20.1';
 import {
   parseRoute, PRIVACY_KEY, prefSet, hojeLocal, state, $view, $topbar, $tabbar, renderTopbar, mount, card, skeleton, registrarAcoes, acaoDe, nav,
-} from './nucleo.js?v=1.20.0';
-import { iniciarVersao } from './versao.js?v=1.20.0';
+} from './nucleo.js?v=1.20.1';
+import { iniciarVersao } from './versao.js?v=1.20.1';
 
 // Plataforma: o layout vem do CSS (tamanho da tela e tipo de toque). Estas classes só ajustam
 // detalhes do iPhone/iPad (Safari) e do app instalado na tela de início.
@@ -49,7 +49,7 @@ function viewLogin() {
         ? `<button class="btn btn-primary" data-action="login-demo">Entrar na demonstração</button>
            <p class="fine">Modo demonstração: todos os dados são fictícios.</p>`
         : `<div id="gsi-button"></div><p class="fine">${icon('lock', 'ico ico-sm')} Acesso restrito a usuários autorizados.</p>`}
-      <p class="credit">v${esc(CONFIG.VERSION)} · Desenvolvido por ${esc(CONFIG.AUTHOR)}</p>
+      <p class="credit">v${esc(CONFIG.VERSION)}${CONFIG.AJUSTE ? ` · ajuste ${esc(CONFIG.AJUSTE)}` : ''} · Desenvolvido por ${esc(CONFIG.AUTHOR)}</p>
     </div>`;
   if (CONFIG.MODE === 'live') initGoogleSignIn();
 }
@@ -66,7 +66,7 @@ function viewLock() {
       <p class="muted">App bloqueado.</p>
       <button class="btn btn-primary" data-action="unlock">Desbloquear com Face ID</button>
       <button class="btn btn-ghost btn-neutral" data-action="logout">Sair e entrar com o Google</button>
-      <p class="credit">v${esc(CONFIG.VERSION)} · Desenvolvido por ${esc(CONFIG.AUTHOR)}</p>
+      <p class="credit">v${esc(CONFIG.VERSION)}${CONFIG.AJUSTE ? ` · ajuste ${esc(CONFIG.AJUSTE)}` : ''} · Desenvolvido por ${esc(CONFIG.AUTHOR)}</p>
     </div>`;
 }
 
@@ -98,14 +98,14 @@ function initGoogleSignIn() {
 // ---------- Telas (cada uma num arquivo, carregada na primeira vez que abre) ----------
 
 const TELAS = {
-  inicio: () => import('./tela-inicio.js?v=1.20.0'),
-  relatorios: () => import('./tela-relatorios.js?v=1.20.0'),
-  lancamentos: () => import('./tela-lancamentos.js?v=1.20.0'),
-  investimentos: () => import('./tela-investimentos.js?v=1.20.0'),
-  previsto: () => import('./tela-previsto.js?v=1.20.0'),
-  analise: () => import('./tela-analise.js?v=1.20.0'),
-  novo: () => import('./tela-novo.js?v=1.20.0'),
-  mais: () => import('./tela-mais.js?v=1.20.0'),
+  inicio: () => import('./tela-inicio.js?v=1.20.1'),
+  relatorios: () => import('./tela-relatorios.js?v=1.20.1'),
+  lancamentos: () => import('./tela-lancamentos.js?v=1.20.1'),
+  investimentos: () => import('./tela-investimentos.js?v=1.20.1'),
+  previsto: () => import('./tela-previsto.js?v=1.20.1'),
+  analise: () => import('./tela-analise.js?v=1.20.1'),
+  novo: () => import('./tela-novo.js?v=1.20.1'),
+  mais: () => import('./tela-mais.js?v=1.20.1'),
 };
 
 /** Depois da primeira tela, baixa as outras em segundo plano: trocar de aba fica instantâneo. */

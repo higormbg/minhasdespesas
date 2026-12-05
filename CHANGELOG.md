@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.20.1 · 05/12/2026
+
+- **Número do ajuste:** Mais › Sobre e a tela de login mostram o "ajuste nº", que soma 1 a cada mudança publicada no repositório (contagem de commits), para acompanhar quanto o app já mudou. A versão (1.20.1) continua sendo usada para atualizar o app no celular.
+
 ## 1.20.0 · 05/12/2026
 
 - **Gráficos do Previsto tocáveis:** tocar numa coluna de "Despesas fixas previstas" (ou "Receitas previstas") mostra os itens daquele mês; tocar numa coluna do "Patrimônio projetado", ou no patrimônio da tabela, mostra a conta do mês (patrimônio do início + receitas − despesas, e de onde vem cada parte, inclusive quando entra o gasto médio).
