@@ -139,6 +139,7 @@ var dataOuVazio_ = function (x) {
 // Aba "Faturas OF", reescrita a cada importação: uma linha por fatura dos últimos 13 meses
 // (vencimento, fechamento, total, mínimo, encargos e quanto já foi pago). O app usa o total
 // exato da fatura fechada em A pagar e mostra os encargos (juros, IOF, anuidade, tarifas).
+// "Pago" é quanto foi pago DESTA fatura (ver atribuirPagamentos_).
 var ABA_FATURAS = 'Faturas OF';
 var FAT_CABECALHO = ['Atualizado em', 'Cartao', 'Vencimento', 'Fechamento', 'Total', 'Pagamento minimo',
   'Encargos', 'Tipos de encargo', 'Pago', 'ID'];
@@ -160,6 +161,39 @@ function linhaFatura_(f, nome, hoje) {
   var pago = (f.payments || []).reduce(function (s, x) { return s + Math.abs(Number(x.amount) || 0); }, 0);
   return [hoje, nome, venc, dataOuVazio_(f.billClosingDate), Math.max(0, Number(f.totalAmount) || 0),
     numOuVazio_(f.minimumPaymentAmount), numOuVazio_(totalEnc), tipos, numOuVazio_(pago), f.id];
+}
+
+/**
+ * Quanto foi pago de cada fatura. Os bancos não contam igual: Itaú, XP, Nubank e Mercado Pago
+ * põem o pagamento na própria fatura; outros (Bradescard) põem na fatura seguinte, no ciclo em
+ * que o dinheiro entrou. O jeito de cada cartão sai do histórico dele. Para a fatura mais
+ * recente vale também o pagamento que já aparece nas transações do cartão depois do fechamento.
+ * Muda a coluna Pago (índice 8) das linhas, que ficam do mesmo cartão.
+ */
+function atribuirPagamentos_(linhas, txs) {
+  var n = function (v) { return typeof v === 'number' ? v : 0; };
+  var t = function (d) { return d instanceof Date ? d.getTime() : 0; };
+  linhas.sort(function (a, b) { return t(a[2]) - t(b[2]); });
+  var propria = 0, seguinte = 0;
+  for (var i = 1; i < linhas.length; i++) {
+    var pago = n(linhas[i][8]), tot = n(linhas[i][4]), totAnt = n(linhas[i - 1][4]);
+    var bateProp = tot > 0 && Math.abs(pago - tot) < 0.05, bateAnt = totAnt > 0 && Math.abs(pago - totAnt) < 0.05;
+    if (bateProp && !bateAnt) propria += 1;
+    if (bateAnt && !bateProp) seguinte += 1;
+  }
+  var naSeguinte = seguinte > propria;
+  var pagamentos = (txs || []).filter(function (x) {
+    return valorOpenFinance_(x) > 0 && /pag(amento|to)|pgto/i.test(semAcento_(x.description || ''));
+  }).map(function (x) { return { quando: dataOuVazio_(x.date), valor: valorOpenFinance_(x) }; });
+  var brutos = linhas.map(function (l) { return n(l[8]); });
+  linhas.forEach(function (l, j) {
+    var proprio = naSeguinte ? (j + 1 < linhas.length ? brutos[j + 1] : 0) : brutos[j];
+    var ini = l[3] instanceof Date ? t(l[3]) : t(l[2]) - 10 * 86400000;
+    var fim = j + 1 < linhas.length && linhas[j + 1][3] instanceof Date ? t(linhas[j + 1][3]) : Infinity;
+    var nasTransacoes = pagamentos.filter(function (p) { var q = t(p.quando); return q > ini && q <= fim; })
+      .reduce(function (s, p) { return s + p.valor; }, 0);
+    l[8] = numOuVazio_(Math.max(proprio, nasTransacoes));
+  });
 }
 
 function gravarFaturas_(linhas) {
@@ -372,13 +406,15 @@ function importarOpenFinance() {
               numOuVazio_(cd.creditLimit), numOuVazio_(cd.availableCreditLimit), dataOuVazio_(cd.balanceDueDate), numOuVazio_(cd.minimumPayment)]);
           }
           // Faturas do cartão (fechadas e a aberta, quando o banco manda): valor exato de cada vencimento.
+          var fatsCartao = [];
           if (a.type === 'CREDIT') {
             var fats = pluggyLista_('/bills?accountId=' + encodeURIComponent(a.id), chave);
             if (fazerCenso) contarCampos_(censo, fats ? 'Fatura do cartão' : 'Fatura do cartão (indisponível)', fats || []);
-            if (nome && fats) fats.forEach(function (f) { var l = linhaFatura_(f, nome, hoje); if (l) faturas.push(l); });
+            if (nome && fats) fats.forEach(function (f) { var l = linhaFatura_(f, nome, hoje); if (l) fatsCartao.push(l); });
           }
           if (!nome) { semConta[a.id] = (a.marketingName || a.name || 'conta') + ' (' + (a.subtype || a.type || '') + ')'; nome = '? ' + semConta[a.id]; }
           var txs = pluggyTransacoes_(a.id, de, ate, chave);
+          if (fatsCartao.length) { atribuirPagamentos_(fatsCartao, txs); faturas = faturas.concat(fatsCartao); fatsCartao = []; }
           if (fazerCenso) contarCampos_(censo, a.type === 'CREDIT' ? 'Transação (cartão)' : 'Transação (conta)', txs);
           txs.forEach(function (t) {
             var situacaoBanco = t.status || 'POSTED';
