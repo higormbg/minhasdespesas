@@ -153,8 +153,13 @@ function linhaFatura_(f, nome, hoje) {
   if (!f || !f.dueDate) return null;
   var venc = dataOuVazio_(f.dueDate);
   if (venc.getTime() < hoje.getTime() - 400 * 86400000) return null;
-  // Só encargos de verdade: alguns bancos mandam linhas zeradas ou com "na".
-  var encargos = (f.financeCharges || []).filter(function (c) { return c && c.type !== 'SEM_ENCARGO' && Math.abs(Number(c.amount) || 0) >= 0.01; });
+  // Só encargos de verdade: alguns bancos mandam linhas zeradas ou com "na". O Bradescard manda
+  // todo mês "late_payment_fee" de 2% da fatura anterior, que é a multa contratual informada,
+  // não cobrada (conferido com a fatura em PDF): fica de fora.
+  var encargos = (f.financeCharges || []).filter(function (c) {
+    return c && c.type !== 'SEM_ENCARGO' && Math.abs(Number(c.amount) || 0) >= 0.01
+      && String(c.additionalInfo || c.type || '').toLowerCase() !== 'late_payment_fee';
+  });
   var totalEnc = encargos.reduce(function (s, c) { return s + Math.abs(Number(c.amount) || 0); }, 0);
   var tipos = encargos.map(function (c) { return NOMES_ENCARGO_[c.type] || String(c.additionalInfo || c.type || '').toLowerCase().slice(0, 40); })
     .filter(function (t, i, xs) { return t && xs.indexOf(t) === i; }).join(', ');
