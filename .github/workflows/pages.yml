@@ -23,6 +23,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # histórico inteiro: o número do ajuste é a contagem de commits
       - uses: actions/configure-pages@v6
       # Grava no app a data e hora do commit publicado (horário de Brasília), mostrada em Mais › Sobre.
       - name: Carimbar data e hora da versão
@@ -30,6 +32,12 @@ jobs:
           BUILD=$(TZ=America/Sao_Paulo date -d "@$(git log -1 --format=%ct)" '+%d/%m/%Y %H:%M')
           sed -i "s|BUILD: ''|BUILD: '${BUILD}'|" web/js/config.js
           grep -q "BUILD: '${BUILD}'" web/js/config.js
+      # Número do ajuste: cada mudança publicada no repositório soma 1 (contagem de commits do main).
+      - name: Carimbar o número do ajuste
+        run: |
+          AJUSTE=$(git rev-list --count HEAD)
+          sed -i "s|AJUSTE: ''|AJUSTE: '${AJUSTE}'|" web/js/config.js
+          grep -q "AJUSTE: '${AJUSTE}'" web/js/config.js
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web

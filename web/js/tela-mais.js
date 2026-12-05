@@ -1,14 +1,14 @@
 // Tela Mais: lembretes, reembolsos, contas, insights, segurança (Face ID) e sobre.
 
-import { CONFIG } from './config.js?v=1.20.0';
-import { api } from './api.js?v=1.20.0';
-import { lock } from './lock.js?v=1.20.0';
-import { esc, fmtMoney, maskDesc, fmtDate, icon, badge, toast } from './ui.js?v=1.20.0';
-import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.20.0';
+import { CONFIG } from './config.js?v=1.20.1';
+import { api } from './api.js?v=1.20.1';
+import { lock } from './lock.js?v=1.20.1';
+import { esc, fmtMoney, maskDesc, fmtDate, icon, badge, toast } from './ui.js?v=1.20.1';
+import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.20.1';
 import {
   lembretesById, lembreteLinha, GRUPOS_SALDO, GRUPO_INVEST, grupoSaldos, linhaOpenFinance, insightItem, setOF,
-} from './blocos.js?v=1.20.0';
-import { conferirVersao } from './versao.js?v=1.20.0';
+} from './blocos.js?v=1.20.1';
+import { conferirVersao } from './versao.js?v=1.20.1';
 
 export async function viewMais(section) {
   if (section === 'insights') {
@@ -59,6 +59,7 @@ export async function viewMais(section) {
     ${CONFIG.MODE === 'live' ? card('Segurança', `<div id="lock-box"><p class="muted">Verificando o aparelho…</p></div>`) : ''}
     ${card('Sobre', `<p class="muted">${CONFIG.MODE === 'demo' ? 'Modo demonstração: todos os dados são fictícios.' : 'Dados protegidos: só usuários autorizados recebem informações da API.'}</p>
       <dl class="about">
+        ${CONFIG.AJUSTE ? `<div><dt>Ajuste nº</dt><dd>${esc(CONFIG.AJUSTE)} <span class="muted">(cada mudança publicada soma 1)</span></dd></div>` : ''}
         <div><dt>Versão</dt><dd>${esc(CONFIG.VERSION)} · ${CONFIG.BUILD ? esc(CONFIG.BUILD) : fmtDate(CONFIG.RELEASE_DATE)}</dd></div>
         ${CONFIG.MODE === 'live' ? '<div><dt>Última publicada</dt><dd id="ver-pub">…</dd></div>' : ''}
         <div><dt>Desenvolvido por</dt><dd>${esc(CONFIG.AUTHOR)}</dd></div>
