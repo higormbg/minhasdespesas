@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.18.1 · 05/12/2026
+
+- **Open Finance da Ângela (preparação):** a importação aceita os bancos de uma segunda pessoa. Ela pode ter aplicação própria na Pluggy ou usar a do Higor, conectando o Meu Pluggy dela como mais um item. O mesmo banco nas duas pessoas (Mercado Pago, por exemplo) aparece separado na hora da última sincronização, e o lembrete de renovar a autorização leva o nome de quem é.
+- **API:** um banco ou uma pessoa com problema não derruba mais a importação dos outros. A falha aparece no resumo da Auditoria, e a posição e as faturas ficam as da importação anterior, para nada parecer sumido.
+
 ## 1.18.0 · 05/12/2026
 
 - **Editar lançamento no app:** todo lançamento tem um lápis ao lado do valor. Ele abre um formulário para trocar a categoria (só as cadastradas, as mais usadas primeiro), a descrição e o uso (Comum, Higor, Ângela). Data, valor e conta vêm do banco e não mudam por ali. A planilha confere se o lançamento ainda é o mesmo antes de gravar, anota na observação quem editou e registra o antes e o depois na Auditoria.
