@@ -1,14 +1,14 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.17.0';
+import { api } from './api.js?v=1.18.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
-} from './ui.js?v=1.17.0';
-import { porque } from './porque.js?v=1.17.0';
+} from './ui.js?v=1.18.0';
+import { porque } from './porque.js?v=1.18.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.17.0';
+} from './nucleo.js?v=1.18.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -243,19 +243,32 @@ function accountItem(a, { compact = false } = {}) {
  * Linha de lançamento. Despesa aparece positiva; receita com + e em verde.
  * Reembolso ou estorno (despesa positiva) aparece em verde com "−": abate o gasto.
  */
+// Lançamentos desenhados na tela, pela linha da planilha: o lápis acha o lançamento por aqui.
+const txPorLinha = new Map();
+const CAT_REVISAR = 'Categoria a revisar';
+
+/** Lápis para corrigir categoria, descrição ou uso (some no modo privado). */
+function lapis(t) {
+  if (!t.l || isHidden()) return '';
+  txPorLinha.set(t.l, t);
+  return `<button type="button" class="tx-edit" data-action="tx-editar" data-l="${t.l}" aria-label="Editar ${esc(maskDesc(t.s, t.c || 'lançamento'))}">${icon('pencil')}</button>`;
+}
+
 export function txItem(t, { showDate = false } = {}) {
   const rec = t.t === 'Receita';
+  const revisar = t.c === CAT_REVISAR;
   const pqt = (html) => porque(html, () => explicar('lancamento', t, { links: { conta: lancHref({ conta: t.a, mes: t.d.slice(0, 7) }) } }));
-  const meta = [showDate ? fmtDate(t.d) : null, t.dc ? `compra ${fmtDate(t.dc).slice(0, 5)}` : null, t.c, t.a, t.u,
-    t.x === 'E' ? 'extraordinário' : t.x === 'A' ? 'anual' : null].filter(Boolean).map(esc).join(' · ');
+  const meta = [showDate ? fmtDate(t.d) : null, t.dc ? `compra ${fmtDate(t.dc).slice(0, 5)}` : null, revisar ? null : t.c, t.a, t.u,
+    t.x === 'E' ? 'extraordinário' : t.x === 'A' ? 'anual' : null].filter(Boolean).map(esc).join(' · ')
+    + (revisar ? ' · <span class="tag-revisar">categoria a revisar</span>' : '');
   if (!rec && t.v > 0) {
     return `<li class="row"><div><strong>${esc(maskDesc(t.s, 'Reembolso'))}</strong><span class="sub">${meta} · abate o gasto</span></div>
-      <span class="row-value pos">${pqt(`−${fmtMoney(t.v)}`)}</span></li>`;
+      <span class="row-end"><span class="row-value pos">${pqt(`−${fmtMoney(t.v)}`)}</span>${lapis(t)}</span></li>`;
   }
   // Receita negativa (ex.: variação cambial para baixo) aparece com "−", sem o "+".
   const pos = rec && t.v >= 0;
-  return `<li class="row"><div><strong>${esc(maskDesc(t.s, t.c || 'Lançamento'))}</strong><span class="sub">${meta}</span></div>
-    <span class="row-value ${pos ? 'pos' : ''}">${pqt(`${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}`)}</span></li>`;
+  return `<li class="row${revisar ? ' is-revisar' : ''}"><div><strong>${esc(maskDesc(t.s, t.c || 'Lançamento'))}</strong><span class="sub">${meta}</span></div>
+    <span class="row-end"><span class="row-value ${pos ? 'pos' : ''}">${pqt(`${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}`)}</span>${lapis(t)}</span></li>`;
 }
 
 /** Linha de fechamento das categorias: reembolsos recebidos abatem o gasto. */
@@ -289,6 +302,11 @@ export function ordenarCats(lista, valor, variacao) {
 export const setOF = (x) => { OF_INFO = x; };
 
 registrarAcoes('click', {
+  // O formulário de edição só é baixado no primeiro toque no lápis.
+  'tx-editar': (el) => {
+    const t = txPorLinha.get(Number(el.dataset.l));
+    if (t) import('./edita.js?v=1.18.0').then((m) => m.abrirEdicao(t, el));
+  },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
 });

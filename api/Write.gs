@@ -93,6 +93,73 @@ function handleTxCreate_(p, email) {
   return { ok: true, linha: linha };
 }
 
+// ---------- Editar lançamento: categoria, descrição e uso ----------
+
+/**
+ * Corrige categoria, descrição ou uso de um lançamento que já está na planilha (os dados do banco,
+ * como data, valor e conta, não mudam pelo app). O app manda a linha e como o lançamento estava
+ * (data, valor, descrição); se a linha não bater mais (planilha mudou), nada é gravado.
+ */
+function handleTxEdit_(p, email) {
+  rateLimit_('write:' + email, 30);
+  p = p || {};
+  var linha = Number(p.linha);
+  if (!isFinite(linha) || linha < 2 || linha !== Math.floor(linha)) throw apiError_('INVALID', 'Lançamento inválido.');
+  var antes = p.antes || {};
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  var mudou = [];
+  var de = [], para = [];
+  try {
+    var sh = sheet_('Lancamentos');
+    if (linha > sh.getLastRow()) throw apiError_('CONFLICT', 'Esse lançamento mudou na planilha. Atualize e tente de novo.');
+    // Colunas A..O: Data, Descricao, Valor, Tipo, Categoria, Subcategoria, Conta, Uso, Mes, Parcela,
+    // A receber, Ref reembolso, Valor liquido, Origem, Observacao
+    var r = sh.getRange(linha, 1, 1, 15).getValues()[0];
+    var liquido = Math.round((r[12] === '' || r[12] === null ? Number(r[2]) : Number(r[12])) * 100) / 100;
+    var confere = r[0] instanceof Date && Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd') === String(antes.data || '')
+      && Math.abs(liquido - Number(antes.valor)) < 0.005 && String(r[1]) === String(antes.descricao || '');
+    if (!confere) throw apiError_('CONFLICT', 'Esse lançamento mudou na planilha. Atualize e tente de novo.');
+    var tipo = String(r[3]);
+    if (tipo !== 'Receita' && tipo !== 'Despesa') throw apiError_('INVALID', 'Só dá para editar receitas e despesas.');
+
+    if (p.categoria != null && String(p.categoria) !== String(r[4])) {
+      var categoria = String(p.categoria);
+      var ok = handleCategoriesList_().some(function (c) { return c.nome === categoria && (c.tipo || 'Despesa') === tipo; });
+      if (!ok) throw apiError_('INVALID', 'Categoria inválida.');
+      sh.getRange(linha, 5).setValue(categoria);
+      mudou.push('Categoria'); de.push(String(r[4])); para.push(categoria);
+    }
+    if (p.descricao != null) {
+      var descricao = cleanText_(p.descricao, 120);
+      if (!descricao) throw apiError_('INVALID', 'Informe a descrição.');
+      if (descricao !== String(r[1])) {
+        sh.getRange(linha, 2).setValue(descricao);
+        mudou.push('Descricao'); de.push(String(r[1])); para.push(descricao);
+      }
+    }
+    if (p.uso != null && String(p.uso) !== String(r[7] || 'Comum')) {
+      if (USOS_VALIDOS.indexOf(p.uso) === -1) throw apiError_('INVALID', 'Uso inválido.');
+      sh.getRange(linha, 8).setValue(p.uso);
+      mudou.push('Uso'); de.push(String(r[7])); para.push(p.uso);
+    }
+    if (!mudou.length) return { ok: true, semMudanca: true };
+    var quem = email.split('@')[0];
+    var nota = 'Editado no app por ' + quem + ' em ' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy') + ' (' + mudou.join(', ').toLowerCase() + ')';
+    var obs = String(r[14] || '').replace(/ · Editado no app por [^·]*$/, '');
+    sh.getRange(linha, 15).setValue(cleanText_(obs ? obs + ' · ' + nota : nota, 1000));
+
+    var par = sheet_('Parametros').getRange('E10');
+    par.setValue(Number(par.getValue() || 0) + 1);
+    CacheService.getScriptCache().remove(VERSION_CACHE_KEY);
+  } finally {
+    lock.releaseLock();
+  }
+  audit_(email, 'tx.edit', 'Lancamentos', 'linha ' + linha, mudou.join(', '), de.join(' | ') + ' → ' + para.join(' | '));
+  return { ok: true };
+}
+
 // ---------- Contas a pagar: "Já paguei" ----------
 
 function handlePaymentsList_() {

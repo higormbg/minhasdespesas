@@ -942,3 +942,19 @@ html.pq-aberto { overflow: hidden; }
 .pq-v.pos { color: var(--pos); }
 .pq-corpo .fine { margin-top: 10px; line-height: 1.45; }
 .pq-link { display: block; text-align: center; text-decoration: none; margin: 18px auto 0; }
+
+/* Editar lançamento (lápis) */
+.row-end { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.tx-edit {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: -6px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer;
+}
+.tx-edit .ico { width: 17px; height: 17px; }
+.tx-edit:hover, .tx-edit:focus-visible { background: var(--accent-soft); color: var(--accent); }
+.row.is-revisar .tx-edit { color: var(--accent); }
+.tag-revisar { color: var(--warn); font-weight: 600; }
+.ed-info { margin: 6px 0 4px; color: var(--muted); }
+.ed-info strong { color: var(--text); }
+.ed-form { gap: 12px; }
+.ed-sug { margin: -4px 0 0; }
+.ed-chip { margin-left: 4px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }

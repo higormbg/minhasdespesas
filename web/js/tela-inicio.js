@@ -1,14 +1,14 @@
 // Tela Início: a pagar, lembretes, resumo do mês, aporte, metas, dinheiro livre, patrimônio e saldos.
 
-import { api } from './api.js?v=1.17.0';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.17.0';
-import { porque } from './porque.js?v=1.17.0';
+import { api } from './api.js?v=1.18.0';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.18.0';
+import { porque } from './porque.js?v=1.18.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.17.0';
+} from './nucleo.js?v=1.18.0';
 import {
-  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, insightItem, setOF,
-} from './blocos.js?v=1.17.0';
+  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, insightItem, setOF, txItem,
+} from './blocos.js?v=1.18.0';
 
 const billsByKey = new Map();
 
@@ -81,10 +81,10 @@ function patrimonioCard(p, accounts, invest) {
 
 export async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte, livre] = await Promise.all([
+  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte, livre, revisar] = await Promise.all([
     api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then(setOF),
     api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
-    api.metas(state.month), api.aporte(state.month), api.dinheiroLivre(state.today),
+    api.metas(state.month), api.aporte(state.month), api.dinheiroLivre(state.today), api.aRevisar(),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
@@ -118,6 +118,7 @@ export async function viewHome() {
   const ins = insights.slice(0, 2).map(insightItem).join('');
   mount(`
     ${aPagarCard(contas)}
+    ${revisarCard(revisar)}
     ${lembretesCard(lembsSoltos)}
     ${kpis}
     ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
@@ -134,6 +135,19 @@ export async function viewHome() {
  * Aporte do mês: quanto sobrou da renda depois das despesas, comparado com a meta de aporte,
  * e quanto de fato foi para os investimentos (transferências para as contas de investimento).
  */
+/**
+ * Início: compras que o Claude não soube classificar. O lápis abre a lista de categorias
+ * cadastradas; ao salvar, o item sai daqui (some quando não houver nada a revisar).
+ */
+const REVISAR_MAX = 8;
+function revisarCard(lista) {
+  if (!lista.length || isHidden()) return '';
+  const resto = lista.length - REVISAR_MAX;
+  return card(`A revisar · ${lista.length}`, `<p class="fine">Toque no lápis e escolha a categoria.</p>
+    <ul class="list">${lista.slice(0, REVISAR_MAX).map((t) => txItem(t, { showDate: true })).join('')}</ul>
+    ${resto > 0 ? `<p class="fine">E mais ${resto}. Revise estas que as próximas aparecem aqui.</p>` : ''}`);
+}
+
 /** Início: quanto do dinheiro parado nas contas pode ir para investimento sem faltar até o dia 5. */
 function livreCard(L) {
   if (!L || !L.contas.length) return '';

@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.17.0';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.17.0';
+import { CONFIG } from './config.js?v=1.18.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.18.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -119,6 +119,9 @@ function demoDataset(mock) {
  * abate o gasto. Na planilha ele fica como Receita / categoria Reembolso; no app vira uma
  * despesa positiva (como um estorno), então sai das entradas e diminui as saídas.
  */
+/** Categoria das compras que o Claude não soube classificar: aparecem para revisar no app. */
+export const CAT_REVISAR = 'Categoria a revisar';
+
 export function normalizaTx(t) {
   return t.t === 'Receita' && t.c === 'Reembolso' ? { ...t, t: 'Despesa' } : t;
 }
@@ -127,10 +130,13 @@ export function normalizaTx(t) {
 function expand(raw) {
   const d = { ...raw };
   if (raw.tx && !Array.isArray(raw.tx) && raw.tx.rows) {
-    const { dict, rows } = raw.tx;
+    const { dict, rows, ld } = raw.tx;
+    // ld: linha de cada lançamento na planilha, como diferença para o anterior (para editar pelo app).
+    let linha = 0;
+    const linhas = Array.isArray(ld) ? ld.map((x) => (linha += x)) : null;
     // r[7] = subcategoria (índice; -1 = sem), r[8] = fora da rotina (1 extraordinário, 2 anual).
-    d.tx = rows.map((r) => normalizaTx({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]],
-      sb: r[7] != null && r[7] >= 0 && dict.sb ? dict.sb[r[7]] : '', x: r[8] === 1 ? 'E' : r[8] === 2 ? 'A' : '' }));
+    d.tx = rows.map((r, i) => normalizaTx({ d: r[0], s: r[1], v: r[2], t: dict.t[r[3]], c: dict.c[r[4]], a: dict.a[r[5]], u: dict.u[r[6]],
+      sb: r[7] != null && r[7] >= 0 && dict.sb ? dict.sb[r[7]] : '', x: r[8] === 1 ? 'E' : r[8] === 2 ? 'A' : '', l: linhas ? linhas[i] : 0 }));
   } else if (Array.isArray(raw.tx)) {
     d.tx = raw.tx.map((t) => normalizaTx({ ...t, x: t.x === 1 ? 'E' : t.x === 2 ? 'A' : '' }));
   }
@@ -187,7 +193,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.17.0'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.18.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -888,6 +894,33 @@ export const api = {
     } finally {
       refresh(null);
     }
+  },
+
+  /** Lançamentos com "Categoria a revisar" (todos os meses), do mais novo para o mais antigo. */
+  async aRevisar() {
+    const d = await load();
+    return d.tx.filter((t) => t.c === CAT_REVISAR).sort((a, b) => b.d.localeCompare(a.d));
+  },
+
+  /**
+   * Corrige categoria, descrição ou uso de um lançamento (`mud` só com o que mudou). Mostra na
+   * hora e confirma com a planilha; a API confere se a linha ainda é o mesmo lançamento.
+   */
+  async editTx(t, mud) {
+    const aplica = (d) => {
+      const i = d.tx.findIndex((x) => x.l === t.l && x.s === t.s && x.v === t.v);
+      if (i === -1) return;
+      const x = d.tx[i];
+      const tipo = x.t === 'Despesa' && x.c === 'Reembolso' ? 'Receita' : x.t; // tipo como está na planilha
+      d.tx[i] = normalizaTx({ ...x, t: tipo, c: mud.categoria ?? x.c, s: mud.descricao ?? x.s, u: mud.uso ?? x.u });
+      indices.delete(d);
+      derivados.delete(d);
+    };
+    if (DEMO) { aplica(await load()); emit('data'); return { ok: true }; }
+    const res = await request('tx.edit', { linha: t.l, antes: { data: t.dc || t.d, valor: t.v, descricao: t.s }, ...mud });
+    if (dataset && Array.isArray(dataset.tx)) { aplica(dataset); emit('data'); }
+    this.reload().catch(() => refresh(meta.version));
+    return res;
   },
 
   /** Grava um lançamento manual (API valida tudo de novo) e baixa os dados atualizados. */
