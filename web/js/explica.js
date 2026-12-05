@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.19.2';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.19.2';
+import { txDoMes, naoRenda } from './api.js?v=1.20.0';
+import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.20.0';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');
@@ -420,8 +420,20 @@ export function periodo(tipo, a, { links }) {
   };
 }
 
-export function previstoMes(m, { atual, links }) {
+export function previstoMes(m, { atual, links, so }) {
   const item = (i) => ({ rot: maskDesc(i.descricao, i.categoria || (i.valor > 0 ? 'Receita prevista' : 'Despesa prevista')), sub: [i.dia ? `dia ${i.dia}` : '', i.conta].filter(Boolean).join(' · '), v: i.valor });
+  // Coluna do gráfico de receitas ou de despesas: só os itens daquele lado.
+  if (so) {
+    const rec = so === 'Receita';
+    const itens = m.pendentes.filter((i) => (rec ? i.valor > 0 : i.valor < 0)).sort((a, b) => (rec ? b.valor - a.valor : a.valor - b.valor));
+    return {
+      titulo: `${rec ? 'Receitas previstas' : 'Despesas fixas previstas'} · ${fmtMonth(m.mes)}`, valor: fmtMoney(rec ? m.rec : m.desp),
+      oque: rec ? 'Salários, 13º e outras entradas cadastradas para o mês.' : 'Contas fixas, parcelas, anuais e faturas de compras já feitas que vencem no mês. Não inclui o gasto do dia a dia.',
+      lista: { titulo: `Itens (${itens.length})`, itens: itens.slice(0, 20).map(item) },
+      fonte: 'Aba Previsto da planilha (e, na visão por pagamento, as compras de cartão já feitas que vencem nesse mês).',
+      notas: [itens.length > 20 ? `Mostrando os 20 maiores de ${itens.length}.` : '', rec ? '' : 'Contas variáveis usam a média dos últimos meses.'],
+    };
+  }
   const itens = [...m.pendentes].sort((a, b) => b.valor - a.valor);
   return {
     titulo: `Previsto · ${fmtMonth(m.mes)}`, valor: fmtMoney(m.saldo),
@@ -432,6 +444,27 @@ export function previstoMes(m, { atual, links }) {
     fonte: 'Aba Previsto da planilha (e, na visão por pagamento, as compras de cartão já feitas que vencem nesse mês).',
     notas: [itens.length > 15 ? `Mostrando os 15 maiores de ${itens.length}.` : '', 'Contas variáveis usam a média dos últimos meses.'],
     link: links.previsto ? { href: links.previsto, rotulo: 'Abrir o Previsto' } : null,
+  };
+}
+
+/** Coluna do patrimônio projetado: como o mês sai do anterior. */
+export function patrimonioMes(l, { modo, media, mediaRend }) {
+  const passos = l.ehAtual
+    ? [{ rot: 'Patrimônio hoje', sub: 'investimentos + contas − faturas', v: l.inicio },
+      { rot: 'O que ainda falta no mês', sub: 'receitas − despesas previstas até o fim do mês', v: l.soma, cls: l.soma >= 0 ? 'pos' : '' }]
+    : [{ rot: 'Patrimônio no início do mês', sub: 'fim do mês anterior', v: l.inicio },
+      { rot: 'Receitas', sub: modo === 'media' ? `previstas + rendimentos médios (${fmtMoney(mediaRend)})` : 'previstas', v: l.rec, cls: 'pos' },
+      { rot: 'Despesas', sub: l.usouMedia ? `gasto médio real dos últimos 3 meses (${fmtMoney(media)}), maior que as contas fixas` : 'contas fixas previstas', v: -l.desp }];
+  return {
+    titulo: `Patrimônio projetado · ${fmtMonth(l.mes)}`, valor: fmtMoney(l.acc),
+    oque: l.ehAtual ? 'Patrimônio conferido hoje mais o que ainda falta entrar e sair até o fim deste mês.'
+      : 'Patrimônio do fim do mês anterior mais o saldo do mês (receitas menos despesas).',
+    passos: [...passos, { rot: 'Patrimônio no fim do mês', v: l.acc, total: true }],
+    passosTitulo: 'Conta',
+    fonte: 'Patrimônio de hoje: aba Contas e Investimentos. Meses seguintes: aba Previsto'
+      + (modo === 'media' ? ', média real dos últimos 3 meses (sem extraordinários e anuais) e rendimentos médios dos investimentos.' : '.'),
+    notas: ['É uma projeção: os investimentos podem render mais ou menos, e gastos fora do previsto mudam a conta.',
+      modo === 'media' ? '"Com gasto médio" usa o maior entre as contas fixas e a média real, porque o gasto do dia a dia não está no Previsto.' : '"Só o previsto" não inclui o gasto do dia a dia nem os rendimentos.'],
   };
 }
 

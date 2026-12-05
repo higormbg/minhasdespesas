@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.19.2';
+import { CONFIG } from './config.js?v=1.20.0';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -96,7 +96,11 @@ export function parseValor(txt) {
 export const icon = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
 // Colunas verticais (tendência mensal). Com href, cada coluna vira link.
-export function vBars(points, { highlight, href } = {}) {
+/**
+ * Colunas por mês. `href(p)` vira link; `attrs(p)` acrescenta atributos à coluna (ex.: o toque do
+ * "Por que esse número?", que a tela registra e passa pronto).
+ */
+export function vBars(points, { highlight, href, attrs } = {}) {
   const max = Math.max(...points.map((p) => p.valor), 1);
   const dense = points.length > 8;
   return `<div class="vbars ${dense ? 'is-dense' : ''}" role="img" aria-label="Evolução mensal">${points.map((p) => {
@@ -105,7 +109,8 @@ export function vBars(points, { highlight, href } = {}) {
       <div class="vbar-track"><div class="vbar-fill" data-h="${h.toFixed(1)}"></div></div>
       <span class="vbar-label">${esc(p.label)}</span>`;
     const cls = `vbar ${p.key === highlight ? 'is-current' : ''} ${p.partial ? 'is-partial' : ''}`;
-    return href ? `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: ${fmtMoney(p.valor)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`;
+    if (href) return `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: ${fmtMoney(p.valor)}">${inner}</a>`;
+    return attrs ? `<div class="${cls} vbar-toque" ${attrs(p)} aria-label="${esc(p.label)}: ${fmtMoney(p.valor)}">${inner}</div>` : `<div class="${cls}">${inner}</div>`;
   }).join('')}</div>`;
 }
 

@@ -5,7 +5,7 @@
 // desenhar a tela). Segurança: todo texto passa por esc(); o HTML da folha não usa estilo inline
 // (a CSP só aceita o CSS do app) e os ids são números gerados aqui, nunca dados da planilha.
 
-import { esc, fmtMoney, icon } from './ui.js?v=1.19.2';
+import { esc, fmtMoney, icon } from './ui.js?v=1.20.0';
 
 const REG = new Map();
 let seq = 0;
@@ -18,9 +18,14 @@ let seq = 0;
  */
 export function porque(html, fn) {
   if (!fn) return html;
+  return `<span class="pq" ${pqAttrs(fn)}>${html}</span>`;
+}
+
+/** Os atributos do toque, para quem desenha o próprio elemento (ex.: uma coluna do gráfico). */
+export function pqAttrs(fn) {
   seq += 1;
   REG.set(seq, fn);
-  return `<span class="pq" data-pq="${seq}" role="button" tabindex="0" aria-haspopup="dialog">${html}</span>`;
+  return `data-pq="${seq}" role="button" tabindex="0" aria-haspopup="dialog"`;
 }
 
 /**

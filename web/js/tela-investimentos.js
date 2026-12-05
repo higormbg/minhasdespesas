@@ -1,13 +1,13 @@
 // Tela Investir: carteira, alertas, vencimentos, rentabilidade e liquidez.
 
-import { api } from './api.js?v=1.19.2';
+import { api } from './api.js?v=1.20.0';
 import {
   esc, fmtMoney, fmtPct, fmtMonthShort, fmtDate, daysBetween, vBars, stacked, badge, bankAvatar,
-} from './ui.js?v=1.19.2';
-import { prazoResgate } from './analise.js?v=1.19.2';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.19.2';
-import { porque } from './porque.js?v=1.19.2';
-import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.19.2';
+} from './ui.js?v=1.20.0';
+import { prazoResgate } from './analise.js?v=1.20.0';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.20.0';
+import { porque } from './porque.js?v=1.20.0';
+import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.20.0';
 
 function liquidezHtml(itens) {
   const valor = (i) => (i.liquidoHoje != null ? i.liquidoHoje : i.saldo || 0);
