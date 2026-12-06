@@ -506,7 +506,10 @@ function importarOpenFinance() {
     var faltam = Object.keys(semConta).length;
     resumo = novos.length + ' novas, ' + atualizados + ' atualizadas (' + de + ' a ' + ate + '); ' +
       posicoes.filter(function (r) { return r[1] === 'Investimento'; }).length + ' investimentos na posição' +
-      (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas' : '') +
+      // Nome e ID de cada conta sem vínculo: basta colar o ID na coluna ID Open Finance da aba Contas.
+      (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas: ' + Object.keys(semConta).map(function (id) {
+        return semConta[id].replace(/\s+/g, ' ') + ' = ' + id;
+      }).join(' | ') : '') +
       (falhas.length ? '; FALHOU (posição e faturas mantidas da importação anterior): ' + falhas.join(' | ').slice(0, 300) : '');
   } finally {
     lock.releaseLock();
