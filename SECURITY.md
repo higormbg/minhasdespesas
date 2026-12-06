@@ -100,13 +100,19 @@ na hora. Regras:
 
 ## Configurações recomendadas do repositório
 
-- Settings > Code security: **Secret scanning** e **Push protection** ativos.
+- Settings > Code security: **Secret scanning**, **Push protection**, padrões genéricos (*non-provider patterns*) e checagem de validade ativos.
 - Settings > Branches: proteger `main` (sem force push).
 - Conta GitHub com MFA.
 - Deploy automático do Apps Script: o token do clasp fica só no segredo `CLASPRC_JSON` (GitHub
   Actions); o workflow grava o arquivo com permissão restrita e apaga no fim. Ele só roda em push
   na `main` (protegida), nunca em pull request de fork. Para revogar: remover o acesso "clasp" em
   myaccount.google.com/permissions e apagar o segredo.
+- GitHub Actions: cada ação de terceiros fica presa a um commit exato (SHA), não a uma etiqueta
+  que pode ser movida; o Dependabot propõe as atualizações. O checkout não guarda credencial
+  (`persist-credentials: false`). Ferramentas de checagem (ESLint) têm versão travada com
+  lockfile e instalação sem scripts.
+- Testes automáticos (`tools/testes`) rodam antes de cada publicação, com dados fictícios: um
+  erro de cálculo ou de validação na API para o deploy.
 
 ## Reportar um problema
 
