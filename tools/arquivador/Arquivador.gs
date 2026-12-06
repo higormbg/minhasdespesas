@@ -366,8 +366,18 @@ function dadosDoResumo_(ss, mes) {
   var provisao = anuais.reduce(function (s, a) { return s + num_(a['Valor por ano']); }, 0) / 12;
 
   var insights = linhas_(ss, 'Insights').filter(function (i) { return i['Titulo'] && i['Ativo'] !== 'Não'; }).slice(0, 3);
+  // Checklist do mês: só o que ainda é manual. Conta com ID Open Finance chega sozinha, e as contas
+  // de aplicação de um banco que já está no Open Finance também (os investimentos vêm na posição).
+  var noOF = {};
+  contas.forEach(function (a) { if (String(a['ID Open Finance'] || '').trim()) noOF[a['Banco'] + '|' + (a['Titular'] || 'Conjunta')] = true; });
+  var manual = function (a) {
+    if (String(a['Ativa'] || '').toLowerCase() === 'não' || a['Tipo'] === 'Dinheiro') return false;
+    if (String(a['ID Open Finance'] || '').trim()) return false;
+    if (a['Tipo'] === 'Investimento' && noOF[a['Banco'] + '|' + (a['Titular'] || 'Conjunta')] && !/mercado pago/i.test(a['Banco'])) return false;
+    return true;
+  };
   var titulares = {};
-  contas.filter(function (a) { return a['Ultima carga'] && a['Tipo'] !== 'FGTS'; })
+  contas.filter(manual)
     .forEach(function (a) { var t = a['Titular'] || 'Conjunta'; (titulares[t] = titulares[t] || []).push(a['Conta']); });
 
   return {
@@ -494,7 +504,8 @@ function htmlResumo_(r, nomeMes, parcial, pasta) {
 
   h += cartao('Patrimônio', '<div style="font-size:22px;font-weight:700">' + brl_(r.patrimonio) + '</div>' + nota('Investimentos, contas e FGTS, menos faturas (saldos conferidos).'));
   if (r.insights.length) h += cartao('Para pensar', r.insights.slice(0, 2).map(function (i) { return '<div style="margin:8px 0"><div style="font-weight:600;font-size:14px">' + esc_(i['Titulo']) + '</div><div class="m" style="font-size:13px;line-height:1.45;color:' + CINZA + '">' + esc_(i['Texto']) + '</div></div>'; }).join(''));
-  h += cartao('Extratos do mês', '<div style="font-size:14px;line-height:1.45">Exportem extratos e faturas (CSV ou OFX quando o banco oferecer) e coloquem na pasta <a href="' + pasta + '">01 - Entrada</a>. O Claude processa sozinho três vezes por dia (por volta das 8h, 14h e 20h) e avisa o que entrou.</div>' +
+  h += cartao('Prints e extratos do mês', '<div style="font-size:14px;line-height:1.45">Os bancos do Open Finance chegam sozinhos. Falta só o que é manual: coloquem prints, extratos e faturas destas contas na pasta <a href="' + pasta + '">01 - Entrada</a>. O Claude processa sozinho três vezes por dia (por volta das 8h, 14h e 20h) e avisa o que entrou.</div>' +
+    '<div class="m" style="font-size:13px;margin-top:8px;color:' + CINZA + '"><b>Investimentos que o Open Finance não traz:</b> posição do Tesouro e dos COEs da XP, Fundo LCP e COE Soberano do Itaú, cripto do Nubank e os cofrinhos do Mercado Pago (dos dois).</div>' +
     Object.keys(r.titulares).sort().map(function (t) { return '<div class="m" style="font-size:13px;margin-top:8px;color:' + CINZA + '"><b>' + esc_(t) + ':</b> ' + r.titulares[t].map(esc_).join(', ') + '</div>'; }).join(''));
   h += '<div style="text-align:center;margin:16px 0"><a href="' + APP_URL_ + '" style="background:#0064d9;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">Abrir o app</a></div>';
   h += '<div class="m" style="font-size:11px;color:#8396a8;text-align:center">E-mail automático do Minhas Despesas. Para mudar quem recebe, edite Parametros › E-mails do lembrete de extratos.</div></div></body></html>';
@@ -510,7 +521,10 @@ function textoResumo_(r, nomeMes, parcial, pasta) {
     'Sobrou: ' + brl_(r.aporte) + (r.meta ? ' (meta ' + brl_(r.meta) + ')' : '') + '\n' +
     (r.metas && r.metas.length ? (r.metasSimulacao ? 'Metas (prévia): ' : 'Metas: ') + r.metas.map(function (m) { return m.nome + ' ' + brl_(m.gasto) + (m.valor ? '/' + brl_(m.valor) : ''); }).join('; ') + '\n' : '') +
     'Patrimônio: ' + brl_(r.patrimonio) + '\n\n' +
-    'Extratos do mês: coloquem na pasta 01 - Entrada (' + pasta + '), de preferência em CSV ou OFX. O Claude processa sozinho três vezes por dia (8h, 14h e 20h).\n\n' + APP_URL_;
+    'Prints e extratos do mês (só o que é manual; os bancos do Open Finance chegam sozinhos): ' +
+    Object.keys(r.titulares).sort().map(function (t) { return t + ': ' + r.titulares[t].join(', '); }).join('; ') +
+    '; e os investimentos que o Open Finance não traz (Tesouro e COEs da XP, Fundo LCP e COE Soberano do Itaú, cripto do Nubank, cofrinhos do Mercado Pago). ' +
+    'Coloquem na pasta 01 - Entrada (' + pasta + '). O Claude processa sozinho três vezes por dia (8h, 14h e 20h).\n\n' + APP_URL_;
 }
 
 /** Célula (coluna E) do parâmetro cujo nome (coluna D) começa com o texto. */
