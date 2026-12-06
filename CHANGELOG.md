@@ -6,7 +6,7 @@ A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/
 ## 1.20.2 · 06/12/2026
 
 - **Testes automáticos:** 38 testes com dados fictícios conferem os cálculos do app (resumo do mês, usos, categorias, faturas do cartão, patrimônio, análise) e as regras da API (edição e rateio, Open Finance, privacidade das descrições, sessão). Rodam no GitHub a cada mudança e o app e a API só são publicados se passarem.
-- **Checagem de código** (ESLint) no GitHub, com versão travada.
+- **Checagem de código** (ESLint 10) no GitHub, com versão travada e atualização mensal pelo Dependabot.
 - **GitHub Actions** presas a versões exatas (SHA) e sem guardar credencial no checkout.
 - Sem mudança visível no app.
 
