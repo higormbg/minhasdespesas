@@ -8,6 +8,7 @@ A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/
 - **Testes automáticos:** 38 testes com dados fictícios conferem os cálculos do app (resumo do mês, usos, categorias, faturas do cartão, patrimônio, análise) e as regras da API (edição e rateio, Open Finance, privacidade das descrições, sessão). Rodam no GitHub a cada mudança e o app e a API só são publicados se passarem.
 - **Checagem de código** (ESLint 10) no GitHub, com versão travada e atualização mensal pelo Dependabot.
 - **GitHub Actions** presas a versões exatas (SHA) e sem guardar credencial no checkout.
+- **Busca de dados sensíveis no repositório** ampliada (o plano gratuito do GitHub não tem padrões genéricos): segredo ou senha no código, IDs da Pluggy e de contas, CPF e CNPJ.
 - Sem mudança visível no app.
 
 ## API e arquivador · 06/12/2026

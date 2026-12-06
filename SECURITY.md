@@ -100,7 +100,7 @@ na hora. Regras:
 
 ## Configurações recomendadas do repositório
 
-- Settings > Code security: **Secret scanning**, **Push protection**, padrões genéricos (*non-provider patterns*) e checagem de validade ativos.
+- Settings > Code security: **Secret scanning** e **Push protection** ativos (no plano gratuito, só reconhecem tokens de serviços conhecidos). Os padrões genéricos ficam na checagem própria (`tools/checks/verificar.mjs`), que barra a cada push: segredo, senha ou token atribuído no código, UUID (IDs da Pluggy e de contas), CPF, CNPJ, e-mail, ID de planilha e chave privada.
 - Settings > Branches: proteger `main` (sem force push).
 - Conta GitHub com MFA.
 - Deploy automático do Apps Script: o token do clasp fica só no segredo `CLASPRC_JSON` (GitHub
