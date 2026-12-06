@@ -3,7 +3,7 @@
   "private": true,
   "description": "Só para checagem de código no GitHub (ESLint). Não vai para o app.",
   "devDependencies": {
-    "eslint": "9.39.5",
+    "eslint": "10.16.0",
     "globals": "17.15.0"
   }
 }
