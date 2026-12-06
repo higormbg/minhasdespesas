@@ -290,6 +290,16 @@ function mapaContasOpenFinance_() {
   return mapa;
 }
 
+/** ID Open Finance → { banco, titular } como estão na aba Contas (nomes que o app usa). */
+function bancosContasOpenFinance_() {
+  var mapa = {};
+  rows_('Contas').forEach(function (r) {
+    String(r['ID Open Finance'] || '').split(',').map(function (s) { return s.trim(); }).filter(String)
+      .forEach(function (id) { mapa[id] = { banco: str_(r['Banco']), titular: str_(r['Titular']) }; });
+  });
+  return mapa;
+}
+
 /** Tira acentos e caixa, para comparar nomes. */
 function semAcento_(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 
@@ -353,6 +363,7 @@ function importarOpenFinance() {
       sh.getRange(2, 1, ultima - 1, 6).getValues().forEach(function (r, i) { existentes[String(r[0])] = { linha: i + 2, situacao: r[5], conta: String(r[4]) }; });
     }
     var mapa = mapaContasOpenFinance_();
+    var bancosDasContas = bancosContasOpenFinance_();
     var hoje = new Date();
     var props = PropertiesService.getScriptProperties();
     var desde = String(props.getProperty('PLUGGY_DESDE') || '').trim();
@@ -385,11 +396,17 @@ function importarOpenFinance() {
           item = pluggyGet_('/items/' + encodeURIComponent(itemId), chave);
           // Quando o Meu Pluggy buscou os dados no banco pela última vez (o mais antigo entre os bancos).
           if (item.lastUpdatedAt && (!bancoEm || item.lastUpdatedAt < bancoEm)) bancoEm = item.lastUpdatedAt;
+          // Nome do banco como na aba Contas ("C6 Bank", "Amazon"); sem conta ligada, o que a Pluggy manda.
+          var ligada = contas.map(function (a) { return bancosDasContas[a.id]; }).filter(Boolean)[0];
           var conta0 = contas.filter(function (a) { return a.type === 'BANK'; })[0] || contas[0] || {};
-          var banco = String(conta0.marketingName || conta0.name || (item.connector && item.connector.name) || 'banco')
+          var banco = ligada && ligada.banco ? ligada.banco : String(conta0.marketingName || conta0.name || (item.connector && item.connector.name) || 'banco')
             .replace(/\s*\(.*\)\s*$/, '').replace(/^MeuPluggy$/i, 'Meu Pluggy');
-          // O mesmo banco pode estar nas duas pessoas (Mercado Pago): da segunda em diante, com o nome.
-          if (item.lastUpdatedAt) bancosEm[c.principal ? banco : banco + ' · ' + nomePessoa_(c.pessoa)] = item.lastUpdatedAt;
+          // Hora da última busca, pela chave que o app procura ("Banco · Titular") e, para a primeira
+          // pessoa, também só pelo banco.
+          if (item.lastUpdatedAt) {
+            if (ligada) bancosEm[banco + ' · ' + ligada.titular] = item.lastUpdatedAt;
+            if (c.principal) bancosEm[banco] = item.lastUpdatedAt;
+          }
           if (item.consentExpiresAt) {
             lembreteAutomatico_('OF-' + itemId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8), 'Renovar Open Finance · ' + banco + ' (' + nomePessoa_(c.pessoa) + ')',
               'Sistema', new Date(item.consentExpiresAt),

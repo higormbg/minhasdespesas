@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## API e arquivador · 06/12/2026
+
+- **E-mail do dia 1:** o checklist de prints e extratos lista só o que ainda é manual (contas fora do Open Finance e os investimentos que ele não traz), em vez de todas as contas.
+- **Open Finance:** o nome do banco nos lembretes de renovação e na hora da última sincronização vem da aba Contas ("C6 Bank", "Amazon"), não do nome técnico que o banco manda ("C6 BANK", "OUTROS"); o app acha a hora certa de cada conta.
+- **Resumo da importação:** traz nome e ID de cada conta ainda sem vínculo.
+
 ## 1.20.1 · 05/12/2026
 
 - **Número do ajuste:** Mais › Sobre e a tela de login mostram o "ajuste nº", que soma 1 a cada mudança publicada no repositório (contagem de commits), para acompanhar quanto o app já mudou. A versão (1.20.1) continua sendo usada para atualizar o app no celular.
