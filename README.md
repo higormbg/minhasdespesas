@@ -44,8 +44,11 @@ web/                 Interface publicada no GitHub Pages
   js/rentabilidade.js  Rentabilidade da carteira
 api/                 Código do Apps Script (implantado via clasp ou colado no editor)
 tools/arquivador/    Apps Script separado que arquiva os extratos processados no Drive
+tools/testes/        Testes automáticos (cálculos do app e regras da API) com dados fictícios
+tools/checks/        Checagem de tamanho, velocidade e dados sensíveis no repositório
+tools/lint/          Checagem de código (ESLint com versão travada)
 docs/                Arquitetura (fluxograma e organograma) e operação
-.github/workflows/   Deploy do `web/` no Pages e do Apps Script (clasp)
+.github/workflows/   Deploy do `web/` no Pages e do Apps Script (clasp), testes e checagens
 ```
 
 ## Rodar localmente
@@ -56,6 +59,22 @@ python3 -m http.server 8080 --directory web
 ```
 
 Sem build e sem dependências de terceiros em tempo de execução.
+
+## Testes e checagens
+
+Rodam sozinhos no GitHub a cada mudança; o app e a API só são publicados se os testes passarem.
+Usam só dados fictícios (nunca a planilha real).
+
+```bash
+node --import ./tools/testes/registrar.mjs --test 'tools/testes/*.test.mjs'   # testes
+node tools/checks/verificar.mjs                                               # tamanho, velocidade e dados sensíveis
+npm ci --prefix tools/lint && tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.mjs web tools api
+```
+
+Os testes conferem, entre outros: resumo do mês, usos e categorias contra uma soma feita do zero;
+fatura em que cai cada compra no cartão; patrimônio; ida e volta dos lançamentos entre API e app;
+edição e rateio (validações e bloqueio de fórmula); faturas e pagamentos do Open Finance;
+remoção de nome, CPF, CNPJ e conta das descrições; e a sessão (assinatura, validade e revogação).
 
 ## Modos
 

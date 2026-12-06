@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.20.2 · 06/12/2026
+
+- **Testes automáticos:** 38 testes com dados fictícios conferem os cálculos do app (resumo do mês, usos, categorias, faturas do cartão, patrimônio, análise) e as regras da API (edição e rateio, Open Finance, privacidade das descrições, sessão). Rodam no GitHub a cada mudança e o app e a API só são publicados se passarem.
+- **Checagem de código** (ESLint) no GitHub, com versão travada.
+- **GitHub Actions** presas a versões exatas (SHA) e sem guardar credencial no checkout.
+- Sem mudança visível no app.
+
 ## API e arquivador · 06/12/2026
 
 - **E-mail do dia 1:** o checklist de prints e extratos lista só o que ainda é manual (contas fora do Open Finance e os investimentos que ele não traz), em vez de todas as contas.
