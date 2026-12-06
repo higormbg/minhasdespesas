@@ -93,7 +93,13 @@ const conteudo = [
   [/[A-Za-z0-9._%+-]+@(?!anthropic\.com|exemplo\.com|example\.com)[A-Za-z0-9.-]+\.[a-z]{2,}/, 'endereço de e-mail'],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'chave privada'],
   [/(SESSION_SECRET|CLIENT_SECRET|api[_-]?key)\s*[:=]\s*['"][A-Za-z0-9_\-]{16,}/i, 'segredo no código'],
-  [/ghp_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z_\-]{35}|ya29\.[0-9A-Za-z_\-]+|1\/\/0[0-9A-Za-z_\-]{30,}/, 'token de acesso'],
+  [/gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AIza[0-9A-Za-z_\-]{35}|ya29\.[0-9A-Za-z_\-]+|1\/\/0[0-9A-Za-z_\-]{30,}|GOCSPX-[A-Za-z0-9_\-]{20,}/, 'token de acesso'],
+  // Padrões genéricos (o plano gratuito do GitHub só reconhece tokens de serviços conhecidos).
+  [/\b(PLUGGY_[A-Z]+_SECRET|[A-Za-z]*(?:secret|senha|password|passwd|token))\b['"]?\s*[:=]\s*['"][^'"\s]{12,}['"]/i, 'segredo no código'],
+  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i, 'identificador (UUID) de conta ou credencial'],
+  // CPF e CNPJ (os exemplos clássicos de teste, 123.456.789-09 e 12.345.678/0001-90, são permitidos).
+  [/\b(?!123\.456\.789-09)\d{3}\.\d{3}\.\d{3}-\d{2}\b/, 'CPF'],
+  [/\b(?!12\.345\.678\/0001-90)\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/, 'CNPJ'],
 ];
 let achados = 0;
 rastreados.forEach((f) => {
