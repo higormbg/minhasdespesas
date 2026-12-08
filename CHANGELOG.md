@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.20.4 · 08/12/2026
+
+- **Rosca:** a fatia "Outras" também abre os lançamentos, só das categorias que ela junta (com o filtro "Outras categorias" no topo). No centro, o percentual e o link ficam em linhas separadas e o nome longo quebra em duas linhas, sem cortar.
+
 ## 1.20.3 · 08/12/2026
 
 - **Rosca das categorias tocável:** as fatias maiores mostram o percentual em cima. Tocar numa cor destaca a fatia e mostra no centro o nome da categoria, o valor e o percentual; um segundo toque (ou o link "ver lançamentos") abre a categoria. Tocar no miolo volta ao total.

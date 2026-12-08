@@ -511,8 +511,9 @@ a { color: var(--accent); }
 .donut-center strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Rosca tocável: percentual em cima das fatias maiores; a fatia tocada se destaca e o centro mostra o que é. */
 .donut-center { pointer-events: none; padding: 0 44px; }
-.donut-center .dc-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 112px; }
-.donut-center .dc-a { pointer-events: auto; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; margin-top: 2px; padding: 4px 0; }
+.donut-center .dc-l { overflow: hidden; max-width: 120px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.donut-center .dc-p { font-size: 12px; font-style: normal; font-weight: 600; color: var(--muted); }
+.donut-center .dc-a { pointer-events: auto; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; padding: 4px 0; }
 .donut-center .dc-dica { font-size: 11px; font-style: normal; color: var(--muted); margin-top: 2px; }
 .donut-wrap.has-sel .dc-dica { display: none; }
 .donut-seg { cursor: pointer; transition: opacity .15s, stroke-width .15s; -webkit-tap-highlight-color: transparent; }

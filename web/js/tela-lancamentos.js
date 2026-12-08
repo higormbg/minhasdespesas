@@ -1,11 +1,11 @@
 // Tela Lançamentos: a lista filtrada, destino de todo número que leva aos lançamentos.
 
-import { api } from './api.js?v=1.20.3';
-import { esc, fmtMoney, fmtDate, applyDims } from './ui.js?v=1.20.3';
+import { api } from './api.js?v=1.20.4';
+import { esc, fmtMoney, fmtDate, applyDims } from './ui.js?v=1.20.4';
 import {
   parseRoute, USOS, prefSet, state, renderTopbar, mount, card, lancHref, fmtDay, TIPOS_SEG, registrarAcoes,
-} from './nucleo.js?v=1.20.3';
-import { txItem } from './blocos.js?v=1.20.3';
+} from './nucleo.js?v=1.20.4';
+import { txItem } from './blocos.js?v=1.20.4';
 
 let lancCtx = null; // filtros da tela aberta, para a busca não recarregar tudo
 
@@ -35,9 +35,11 @@ export async function viewLancamentos(param) {
   const contas = [...new Set(base.map((t) => t.a).concat(filtros.conta || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const tipoSeg = `<nav class="seg" aria-label="Tipo">${TIPOS_SEG.map(([v, l]) => `<a href="${com('tipo', v)}" class="${(filtros.tipo || '') === v ? 'is-active' : ''}" ${(filtros.tipo || '') === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
   const chipX = (rot, href, aria) => `<a class="chip is-active chip-x" href="${href}" aria-label="${esc(aria)}">${esc(rot)}<span aria-hidden="true">×</span></a>`;
-  const semMeta = () => { const o = { ...atuais }; delete o.cats; delete o.meta; return lancHref(o); };
+  const semMeta = () => { const o = { ...atuais }; delete o.cats; delete o.meta; delete o.grupo; return lancHref(o); };
+  // Grupo de categorias: de uma meta ("Meta: Lazer") ou da fatia "Outras" da rosca ("Outras categorias").
+  const rotGrupo = p.get('grupo') || `Meta: ${p.get('meta') || (filtros.cats || []).join(', ')}`;
   const chips = [
-    filtros.cats ? chipX(`Meta: ${p.get('meta') || filtros.cats.join(', ')}`, semMeta(), 'Remover filtro da meta') : '',
+    filtros.cats ? chipX(rotGrupo, semMeta(), `Remover filtro: ${rotGrupo}`) : '',
     filtros.dia ? chipX(fmtDate(filtros.dia), com('dia', ''), `Remover filtro do dia ${fmtDate(filtros.dia)}`) : '',
   ].join('');
   const dia = chips ? `<div class="chips chips-filtros">${chips}</div>` : '';

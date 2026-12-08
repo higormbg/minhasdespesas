@@ -1,8 +1,8 @@
 // Tela Novo lançamento (manual).
 
-import { api } from './api.js?v=1.20.3';
-import { esc, isHidden, toast, parseValor } from './ui.js?v=1.20.3';
-import { USOS, state, renderTopbar, mount, lancHref, registrarAcoes } from './nucleo.js?v=1.20.3';
+import { api } from './api.js?v=1.20.4';
+import { esc, isHidden, toast, parseValor } from './ui.js?v=1.20.4';
+import { USOS, state, renderTopbar, mount, lancHref, registrarAcoes } from './nucleo.js?v=1.20.4';
 
 
 const novo = { tipo: 'Despesa', uso: 'Comum' };
