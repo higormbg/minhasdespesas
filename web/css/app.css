@@ -503,12 +503,24 @@ a { color: var(--accent); }
 
 /* Rosca de categorias */
 .donut-wrap { display: grid; place-items: center; position: relative; margin: 4px 0 12px; }
-.donut { width: 200px; height: 200px; transform: rotate(-90deg); }
+.donut { width: 200px; height: 200px; overflow: visible; }
 .donut circle { fill: none; stroke-width: 22; }
 .donut .track { stroke: var(--surface-2); }
 .donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 .donut-center span { font-size: 12px; color: var(--muted); font-weight: 600; }
 .donut-center strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Rosca tocável: percentual em cima das fatias maiores; a fatia tocada se destaca e o centro mostra o que é. */
+.donut-center { pointer-events: none; padding: 0 44px; }
+.donut-center .dc-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 112px; }
+.donut-center .dc-a { pointer-events: auto; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; margin-top: 2px; padding: 4px 0; }
+.donut-center .dc-dica { font-size: 11px; font-style: normal; color: var(--muted); margin-top: 2px; }
+.donut-wrap.has-sel .dc-dica { display: none; }
+.donut-seg { cursor: pointer; transition: opacity .15s, stroke-width .15s; -webkit-tap-highlight-color: transparent; }
+.donut-wrap.has-sel .donut-seg { opacity: .35; }
+.donut-wrap.has-sel .donut-seg.is-sel { opacity: 1; stroke-width: 28; }
+.donut-pct { font-size: 10px; font-weight: 700; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none;
+  paint-order: stroke; stroke: rgba(0, 0, 0, .45); stroke-width: 2.5px; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .donut-seg { transition: none; } }
 .c0 { stroke: var(--c0); background: var(--c0); } .c1 { stroke: var(--c1); background: var(--c1); }
 .c2 { stroke: var(--c2); background: var(--c2); } .c3 { stroke: var(--c3); background: var(--c3); }
 .c4 { stroke: var(--c4); background: var(--c4); } .c5 { stroke: var(--c5); background: var(--c5); }
