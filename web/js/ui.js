@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.20.2';
+import { CONFIG } from './config.js?v=1.20.3';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -128,21 +128,65 @@ export function dayBars(days, { highlight } = {}) {
 }
 
 // Rosca (participação de cada categoria). Segmentos via stroke-dasharray; cores por classe (CSP sem inline).
+// Com `nome` nas partes, cada fatia fica tocável (o centro mostra nome, valor e % e o segundo toque
+// abre os lançamentos) e as fatias de 7% ou mais mostram o percentual em cima delas.
 export function donut(parts, { total, label = 'Total' } = {}) {
   const sum = total ?? parts.reduce((s, p) => s + p.valor, 0);
   const r = 80;
   const C = 2 * Math.PI * r;
+  const toque = parts.some((p) => p.nome);
   let off = 0;
+  let textos = '';
   const segs = parts.map((p, i) => {
-    const len = sum ? (p.valor / sum) * C : 0;
+    const frac = sum ? p.valor / sum : 0;
+    const len = frac * C;
     const gap = parts.length > 1 ? Math.min(2, len / 3) : 0;
-    const el = `<circle class="c${p.cor ?? i % 10}" r="${r}" cx="100" cy="100" stroke-dasharray="${Math.max(len - gap, 0).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;
+    const dados = toque ? ` data-action="donut-sel" data-i="${i}" data-nome="${esc(p.nome || '')}" data-valor="${esc(fmtMoney(p.valor))}" data-pct="${esc(fmtPct(frac))}"${p.href ? ` data-href="${esc(p.href)}"` : ''}` : '';
+    const el = `<circle class="c${p.cor ?? i % 10}${toque ? ' donut-seg' : ''}" r="${r}" cx="100" cy="100" stroke-dasharray="${Math.max(len - gap, 0).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"${dados}/>`;
+    if (toque && frac >= 0.07) {
+      // Meio da fatia, começando no topo e girando no sentido horário.
+      const ang = ((off + len / 2) / C) * 2 * Math.PI - Math.PI / 2;
+      textos += `<text class="donut-pct" x="${(100 + r * Math.cos(ang)).toFixed(1)}" y="${(100 + r * Math.sin(ang)).toFixed(1)}">${esc(fmtPct(frac))}</text>`;
+    }
     off += len;
     return el;
   }).join('');
-  return `<div class="donut-wrap"><svg class="donut" viewBox="0 0 200 200" role="img" aria-label="Participação por categoria">
-    <circle class="track" r="${r}" cx="100" cy="100"/>${segs}</svg>
-    <div class="donut-center"><span>${esc(label)}</span><strong>${fmtMoney(sum)}</strong></div></div>`;
+  const resumo = toque ? parts.filter((p) => p.nome).map((p) => `${p.nome} ${fmtPct(sum ? p.valor / sum : 0)}`).join(', ') : '';
+  return `<div class="donut-wrap${toque ? ' is-toque' : ''}" data-l="${esc(label)}" data-v="${esc(fmtMoney(sum))}">
+    <svg class="donut" viewBox="0 0 200 200"${toque ? ' data-action="donut-limpa"' : ''} role="img" aria-label="Participação por categoria${resumo ? `: ${esc(resumo)}` : ''}">
+    <g transform="rotate(-90 100 100)"><circle class="track" r="${r}" cx="100" cy="100"/>${segs}</g>${textos}</svg>
+    <div class="donut-center"><span class="dc-l">${esc(label)}</span><strong class="dc-v">${fmtMoney(sum)}</strong>${toque ? '<a class="dc-a" hidden></a><em class="dc-dica">Toque numa cor</em>' : ''}</div></div>`;
+}
+
+/** Toque numa fatia da rosca: 1º toque destaca e mostra no centro; 2º abre os lançamentos. */
+export function donutSel(seg) {
+  const wrap = seg.closest('.donut-wrap');
+  if (!wrap) return;
+  const atual = wrap.querySelector('.donut-seg.is-sel');
+  if (atual === seg) {
+    if (seg.dataset.href) location.hash = seg.dataset.href.replace(/^#/, '');
+    return;
+  }
+  if (atual) atual.classList.remove('is-sel');
+  seg.classList.add('is-sel');
+  wrap.classList.add('has-sel');
+  wrap.querySelector('.dc-l').textContent = seg.dataset.nome;
+  wrap.querySelector('.dc-v').textContent = seg.dataset.valor;
+  const a = wrap.querySelector('.dc-a');
+  a.textContent = seg.dataset.href ? `${seg.dataset.pct} · ver lançamentos ›` : seg.dataset.pct;
+  if (seg.dataset.href) a.setAttribute('href', seg.dataset.href); else a.removeAttribute('href');
+  a.hidden = false;
+}
+
+/** Toque fora das fatias (no miolo da rosca): volta ao total. */
+export function donutLimpa(wrap) {
+  const atual = wrap.querySelector('.donut-seg.is-sel');
+  if (!atual) return;
+  atual.classList.remove('is-sel');
+  wrap.classList.remove('has-sel');
+  wrap.querySelector('.dc-l').textContent = wrap.dataset.l;
+  wrap.querySelector('.dc-v').textContent = wrap.dataset.v;
+  wrap.querySelector('.dc-a').hidden = true;
 }
 
 // Entradas x Saídas: duas colunas por mês. Com href, cada mês vira link.

@@ -1,13 +1,13 @@
 // Tela Relatórios: categorias, metas, balanço, por dia e o detalhe de uma categoria.
 
-import { api } from './api.js?v=1.20.2';
+import { api } from './api.js?v=1.20.3';
 import {
   esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, vBars, dayBars, stacked, donut, gBars, fmtNum,
-} from './ui.js?v=1.20.2';
-import { porque } from './porque.js?v=1.20.2';
-import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.20.2';
-import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.20.2';
-import { periodoHtml } from './relatorio-ano.js?v=1.20.2';
+} from './ui.js?v=1.20.3';
+import { porque } from './porque.js?v=1.20.3';
+import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.20.3';
+import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.20.3';
+import { periodoHtml } from './relatorio-ano.js?v=1.20.3';
 
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },
@@ -69,7 +69,7 @@ function categoriasHtml(cats, tipo = 'Despesa', abat = 0) {
       <span class="cat-val"><span>${porque(fmtMoney(c.total), async () => explicar('categoria', c, { d: await api.dataset(), month: state.month, uso: state.uso, tipo, total, links: { cat: href(c) } }))}</span><em>${fmtPct(c.total / total)}${delta}</em></span>${icon('right')}</a></li>`;
   };
   return `${seg}${card(`${nomeTipo} · ${fmtMonth(state.month)}`,
-    donut(partes.map((p) => ({ valor: p.total, cor: p.cor })), { total, label: nomeTipo })
+    donut(partes.map((p) => ({ valor: p.total, cor: p.cor, nome: p.outras ? `Outras (${resto.length})` : p.categoria, href: p.outras ? null : href(p) })), { total, label: nomeTipo })
     + `<div class="list-tools">${ordemCatSel(true)}</div><ul class="cat-list">${lista.map(linha).join('')}</ul>`
     + (abat >= 0.5 ? abatLinha(abat, total - abat) : ''),
     `<a class="link" href="${lancHref({ tipo })}">Lançamentos</a>`)}

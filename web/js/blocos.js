@@ -1,14 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.20.2';
+import { api } from './api.js?v=1.20.3';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
-} from './ui.js?v=1.20.2';
-import { porque } from './porque.js?v=1.20.2';
+  donutSel, donutLimpa,
+} from './ui.js?v=1.20.3';
+import { porque } from './porque.js?v=1.20.3';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.20.2';
+} from './nucleo.js?v=1.20.3';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -305,10 +306,12 @@ registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.20.2').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.20.3').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
+  'donut-sel': (el) => donutSel(el),
+  'donut-limpa': (el) => donutLimpa(el.closest('.donut-wrap')),
 });
 registrarAcoes('change', {
   'cat-ordem': (el) => { state.catOrdem = el.value; prefSet('md_ordem_cat', el.value); redesenhar(); },

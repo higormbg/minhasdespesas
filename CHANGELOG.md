@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.20.3 · 08/12/2026
+
+- **Rosca das categorias tocável:** as fatias maiores mostram o percentual em cima. Tocar numa cor destaca a fatia e mostra no centro o nome da categoria, o valor e o percentual; um segundo toque (ou o link "ver lançamentos") abre a categoria. Tocar no miolo volta ao total.
+
 ## 1.20.2 · 06/12/2026
 
 - **Testes automáticos:** 38 testes com dados fictícios conferem os cálculos do app (resumo do mês, usos, categorias, faturas do cartão, patrimônio, análise) e as regras da API (edição e rateio, Open Finance, privacidade das descrições, sessão). Rodam no GitHub a cada mudança e o app e a API só são publicados se passarem.

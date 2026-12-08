@@ -1,15 +1,15 @@
 // Casco do app: login, bloqueio, roteador (carrega cada tela sob demanda) e eventos globais.
 // As telas ficam em tela-*.js; o que é compartilhado, em nucleo.js e blocos.js.
 
-import { CONFIG } from './config.js?v=1.20.2';
-import { api } from './api.js?v=1.20.2';
-import { lock } from './lock.js?v=1.20.2';
-import { esc, icon, toast, setHidden } from './ui.js?v=1.20.2';
-import { ligarPorque } from './porque.js?v=1.20.2';
+import { CONFIG } from './config.js?v=1.20.3';
+import { api } from './api.js?v=1.20.3';
+import { lock } from './lock.js?v=1.20.3';
+import { esc, icon, toast, setHidden } from './ui.js?v=1.20.3';
+import { ligarPorque } from './porque.js?v=1.20.3';
 import {
   parseRoute, PRIVACY_KEY, prefSet, hojeLocal, state, $view, $topbar, $tabbar, renderTopbar, mount, card, skeleton, registrarAcoes, acaoDe, nav,
-} from './nucleo.js?v=1.20.2';
-import { iniciarVersao } from './versao.js?v=1.20.2';
+} from './nucleo.js?v=1.20.3';
+import { iniciarVersao } from './versao.js?v=1.20.3';
 
 // Plataforma: o layout vem do CSS (tamanho da tela e tipo de toque). Estas classes só ajustam
 // detalhes do iPhone/iPad (Safari) e do app instalado na tela de início.
@@ -98,14 +98,14 @@ function initGoogleSignIn() {
 // ---------- Telas (cada uma num arquivo, carregada na primeira vez que abre) ----------
 
 const TELAS = {
-  inicio: () => import('./tela-inicio.js?v=1.20.2'),
-  relatorios: () => import('./tela-relatorios.js?v=1.20.2'),
-  lancamentos: () => import('./tela-lancamentos.js?v=1.20.2'),
-  investimentos: () => import('./tela-investimentos.js?v=1.20.2'),
-  previsto: () => import('./tela-previsto.js?v=1.20.2'),
-  analise: () => import('./tela-analise.js?v=1.20.2'),
-  novo: () => import('./tela-novo.js?v=1.20.2'),
-  mais: () => import('./tela-mais.js?v=1.20.2'),
+  inicio: () => import('./tela-inicio.js?v=1.20.3'),
+  relatorios: () => import('./tela-relatorios.js?v=1.20.3'),
+  lancamentos: () => import('./tela-lancamentos.js?v=1.20.3'),
+  investimentos: () => import('./tela-investimentos.js?v=1.20.3'),
+  previsto: () => import('./tela-previsto.js?v=1.20.3'),
+  analise: () => import('./tela-analise.js?v=1.20.3'),
+  novo: () => import('./tela-novo.js?v=1.20.3'),
+  mais: () => import('./tela-mais.js?v=1.20.3'),
 };
 
 /** Depois da primeira tela, baixa as outras em segundo plano: trocar de aba fica instantâneo. */

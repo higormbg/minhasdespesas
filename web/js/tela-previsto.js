@@ -1,14 +1,14 @@
 // Tela Previsto: fechamento do mês, patrimônio projetado e os itens dos próximos 12 meses.
 
-import { api } from './api.js?v=1.20.2';
+import { api } from './api.js?v=1.20.3';
 import {
   esc, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, vBars, fmtNum, fmtInt,
-} from './ui.js?v=1.20.2';
-import { porque, pqAttrs } from './porque.js?v=1.20.2';
+} from './ui.js?v=1.20.3';
+import { porque, pqAttrs } from './porque.js?v=1.20.3';
 import {
   state, renderTopbar, mount, card, WEEKDAYS, TIPOS_SEG, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.20.2';
-import { patrimonioTotal } from './blocos.js?v=1.20.2';
+} from './nucleo.js?v=1.20.3';
+import { patrimonioTotal } from './blocos.js?v=1.20.3';
 
 // Salário, adiantamento e 13º: quando o dia cai no fim de semana, a empresa paga na sexta antes.
 const PAGAMENTO_SALARIO = /sal[áa]rio|adiantamento|13º|d[ée]cimo/i;
