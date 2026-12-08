@@ -1,13 +1,13 @@
 // Tela Relatórios: categorias, metas, balanço, por dia e o detalhe de uma categoria.
 
-import { api } from './api.js?v=1.20.3';
+import { api } from './api.js?v=1.20.4';
 import {
   esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, vBars, dayBars, stacked, donut, gBars, fmtNum,
-} from './ui.js?v=1.20.3';
-import { porque } from './porque.js?v=1.20.3';
-import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.20.3';
-import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.20.3';
-import { periodoHtml } from './relatorio-ano.js?v=1.20.3';
+} from './ui.js?v=1.20.4';
+import { porque } from './porque.js?v=1.20.4';
+import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.20.4';
+import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.20.4';
+import { periodoHtml } from './relatorio-ano.js?v=1.20.4';
 
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },
@@ -60,6 +60,8 @@ function categoriasHtml(cats, tipo = 'Despesa', abat = 0) {
   const partes = resto.length ? [...top, { categoria: 'Outras', total: resto.reduce((s, c) => s + c.total, 0), cor: 8, outras: true }] : top;
   const lista = ordenarCats(cats.map((c) => ({ ...c, nome: c.categoria })), (c) => c.total, (c) => c.variacao);
   const href = (c) => (rec ? lancHref({ tipo: 'Receita', cat: c.categoria }) : `#/gastos/${encodeURIComponent(c.categoria)}`);
+  // "Outras" junta as categorias menores: abre os lançamentos só delas.
+  const outrasHref = resto.length ? lancHref({ tipo, cats: resto.map((c) => c.categoria).join(';'), grupo: `Outras ${rec ? 'receitas' : 'categorias'} (${resto.length})` }) : null;
   const linha = (c) => {
     const alta = rec ? c.variacao < -0.1 : c.variacao > 0.1;
     const baixa = rec ? c.variacao > 0.1 : c.variacao < -0.1;
@@ -69,7 +71,7 @@ function categoriasHtml(cats, tipo = 'Despesa', abat = 0) {
       <span class="cat-val"><span>${porque(fmtMoney(c.total), async () => explicar('categoria', c, { d: await api.dataset(), month: state.month, uso: state.uso, tipo, total, links: { cat: href(c) } }))}</span><em>${fmtPct(c.total / total)}${delta}</em></span>${icon('right')}</a></li>`;
   };
   return `${seg}${card(`${nomeTipo} · ${fmtMonth(state.month)}`,
-    donut(partes.map((p) => ({ valor: p.total, cor: p.cor, nome: p.outras ? `Outras (${resto.length})` : p.categoria, href: p.outras ? null : href(p) })), { total, label: nomeTipo })
+    donut(partes.map((p) => ({ valor: p.total, cor: p.cor, nome: p.outras ? `Outras (${resto.length})` : p.categoria, href: p.outras ? outrasHref : href(p) })), { total, label: nomeTipo })
     + `<div class="list-tools">${ordemCatSel(true)}</div><ul class="cat-list">${lista.map(linha).join('')}</ul>`
     + (abat >= 0.5 ? abatLinha(abat, total - abat) : ''),
     `<a class="link" href="${lancHref({ tipo })}">Lançamentos</a>`)}

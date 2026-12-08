@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.20.3';
+import { CONFIG } from './config.js?v=1.20.4';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -155,7 +155,7 @@ export function donut(parts, { total, label = 'Total' } = {}) {
   return `<div class="donut-wrap${toque ? ' is-toque' : ''}" data-l="${esc(label)}" data-v="${esc(fmtMoney(sum))}">
     <svg class="donut" viewBox="0 0 200 200"${toque ? ' data-action="donut-limpa"' : ''} role="img" aria-label="Participação por categoria${resumo ? `: ${esc(resumo)}` : ''}">
     <g transform="rotate(-90 100 100)"><circle class="track" r="${r}" cx="100" cy="100"/>${segs}</g>${textos}</svg>
-    <div class="donut-center"><span class="dc-l">${esc(label)}</span><strong class="dc-v">${fmtMoney(sum)}</strong>${toque ? '<a class="dc-a" hidden></a><em class="dc-dica">Toque numa cor</em>' : ''}</div></div>`;
+    <div class="donut-center"><span class="dc-l">${esc(label)}</span><strong class="dc-v">${fmtMoney(sum)}</strong>${toque ? '<em class="dc-p" hidden></em><a class="dc-a" hidden>ver lançamentos ›</a><em class="dc-dica">Toque numa cor</em>' : ''}</div></div>`;
 }
 
 /** Toque numa fatia da rosca: 1º toque destaca e mostra no centro; 2º abre os lançamentos. */
@@ -172,10 +172,12 @@ export function donutSel(seg) {
   wrap.classList.add('has-sel');
   wrap.querySelector('.dc-l').textContent = seg.dataset.nome;
   wrap.querySelector('.dc-v').textContent = seg.dataset.valor;
+  const p = wrap.querySelector('.dc-p');
+  p.textContent = seg.dataset.pct;
+  p.hidden = false;
   const a = wrap.querySelector('.dc-a');
-  a.textContent = seg.dataset.href ? `${seg.dataset.pct} · ver lançamentos ›` : seg.dataset.pct;
   if (seg.dataset.href) a.setAttribute('href', seg.dataset.href); else a.removeAttribute('href');
-  a.hidden = false;
+  a.hidden = !seg.dataset.href;
 }
 
 /** Toque fora das fatias (no miolo da rosca): volta ao total. */
@@ -186,6 +188,7 @@ export function donutLimpa(wrap) {
   wrap.classList.remove('has-sel');
   wrap.querySelector('.dc-l').textContent = wrap.dataset.l;
   wrap.querySelector('.dc-v').textContent = wrap.dataset.v;
+  wrap.querySelector('.dc-p').hidden = true;
   wrap.querySelector('.dc-a').hidden = true;
 }
 
