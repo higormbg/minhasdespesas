@@ -6,7 +6,7 @@ Apps Script separado da API que cuida das rotinas no Google Drive:
 |---|---|---|
 | `arquivarProcessados` | de hora em hora | Renomeia (`AAAA-MM_Conta_tipo_periodo.ext`) e move para `02 - Processados/AAAA-MM` os arquivos marcados como `Processado` na aba **Arquivos** |
 | `backupMensal` | dia 1, 3h | Copia a planilha para `03 - Backups` (uma cópia por mês; nada é apagado) |
-| `verificarLembretes` | todo dia, 8h | No dia 1, e-mail com o resumo do mês que fechou (receitas, despesas, aporte x meta, maiores gastos, contas do mês, patrimônio, insights) e o checklist dos extratos. 365 dias depois da última troca do `SESSION_SECRET`, e-mail + aviso no app |
+| `verificarLembretes` | todo dia, 8h | No dia 1, e-mail com o resumo do mês que fechou (receitas, despesas, aporte x meta, maiores gastos, contas do mês, patrimônio, insights) e o checklist dos extratos. 365 dias depois da última troca do `SESSION_SECRET`, e-mail + aviso no app. Todo dia, os avisos de `Avisos.gs`: conta, fatura ou lembrete vencendo em até 2 dias, no dia e no dia seguinte (se ainda não aparece como pago), e meta do mês que passou de 90% e de 100%. Um e-mail só por dia, só quando há aviso novo; liga e desliga em Parametros › "Avisos diários por e-mail" (Sim/Não) |
 
 ## Por que um projeto separado
 

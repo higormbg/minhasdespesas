@@ -12,7 +12,7 @@
  *   backupMensal         (dia 1, de madrugada) copia a planilha para 03 - Backups.
  *   verificarLembretes   (todo dia, 8h) no dia 1, e-mail com o resumo do mês que fechou e o
  *                        checklist dos extratos; 365 dias depois da última troca do SESSION_SECRET,
- *                        e-mail + aviso no app.
+ *                        e-mail + aviso no app; e os avisos diários de contas e metas (Avisos.gs).
  *   Envio manual         Parametros › "Enviar resumo agora" = Sim: o próximo arquivarProcessados
  *                        (de hora em hora) manda o resumo do mês corrente e grava o resultado na célula.
  *
@@ -186,6 +186,9 @@ function verificarLembretes() {
       props.setProperty(marcaMes, '1');
     }
   }
+
+  // Contas vencendo e metas perto do limite (Avisos.gs). Falha aqui não atrapalha o resto.
+  try { avisosDiarios_(ss, tz, hoje, props); } catch (e) { console.warn('Avisos diários: ' + e); }
 }
 
 /** Valor da aba Parametros pelo começo do nome na coluna D. */

@@ -1,15 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.20.5';
+import { api } from './api.js?v=1.21.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
   donutSel, donutLimpa,
-} from './ui.js?v=1.20.5';
-import { porque } from './porque.js?v=1.20.5';
+} from './ui.js?v=1.21.0';
+import { porque } from './porque.js?v=1.21.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.20.5';
+} from './nucleo.js?v=1.21.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -306,7 +306,7 @@ registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.20.5').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.21.0').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
@@ -328,4 +328,50 @@ async function marcarLembrete(el, feito) {
     toast(e.message || 'Não foi possível salvar.');
     api.reload().catch(() => {});
   }
+}
+
+// ---------- Objetivos ----------
+
+const STATUS_OBJ = {
+  atingido: ['st-dentro', 'Atingido'], andamento: ['st-obj', ''], vencido: ['st-acima', 'Prazo passou'],
+  'sem-prazo': ['st-obj', 'Sem data'], 'sem-alvo': ['st-obj', 'Sem valor alvo'],
+};
+
+function objetivoRow(o, { compacto }) {
+  const [cls, rot] = STATUS_OBJ[o.status] || STATUS_OBJ['sem-prazo'];
+  const pct = o.pct != null ? Math.min(o.pct, 1) * 100 : 0;
+  const ate = o.data ? fmtMonthShort(o.data.slice(0, 7)) : '';
+  const partes = [];
+  if (o.status === 'andamento') partes.push(`Faltam ${fmtMoney(o.falta)} · guardar ${fmtMoney(o.porMes)} por mês até ${ate}`);
+  else if (o.status === 'vencido') partes.push(`faltam ${fmtMoney(o.falta)} (era para ${ate})`);
+  else if (o.status === 'sem-prazo') partes.push(`faltam ${fmtMoney(o.falta)}`);
+  else if (o.status === 'atingido' && ate) partes.push(`meta para ${ate}`);
+  if (o.preso > 0.004) partes.push(`${fmtMoney(o.preso)} só libera depois de ${ate}`);
+  const sub = `${rot ? `<span class="meta-st">${esc(rot)}</span>${partes.length ? ' · ' : ''}` : ''}${esc(partes.join(' · '))}`;
+  const valor = porque(`${fmtMoney(o.guardado)}${o.alvo ? ` <em>de ${fmtMoney(o.alvo)}</em>` : ''}`, () => explicar('objetivo', o));
+  const detalhe = !compacto && o.investimentos.length
+    ? `<details class="more obj-inv"><summary><span class="sub">${o.investimentos.length} ${o.investimentos.length === 1 ? 'aplicação' : 'aplicações'}${o.aParte ? ` + ${fmtMoney(o.aParte)} à parte` : ''}</span></summary>
+      <ul class="list">${o.investimentos.map((i) => `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao || '')}${i.vencimento ? ` · vence ${fmtDate(i.vencimento)}` : i.liquidez ? ` · ${esc(i.liquidez)}` : ''}</span></div><span class="row-value">${fmtMoney(i.saldo)}</span></li>`).join('')}</ul></details>`
+    : '';
+  const tag = compacto ? 'a' : 'div';
+  return `<li><${tag} class="meta-row ${cls}"${compacto ? ' href="#/investimentos"' : ''}>
+    <div class="meta-top"><strong>${esc(o.nome)}</strong><span class="meta-val">${valor}</span></div>
+    ${o.alvo ? `<div class="meta-bar" role="img" aria-label="${esc(o.nome)}: ${isHidden() ? 'valor oculto' : `${Math.round((o.pct || 0) * 100)}% do objetivo`}"><i data-w="${pct.toFixed(1)}"></i></div>` : ''}
+    <span class="meta-sub">${sub}</span></${tag}>${detalhe}</li>`;
+}
+
+/**
+ * Objetivos com barra de progresso. No Início, versão curta (toque abre Investimentos); em
+ * Investimentos, com as aplicações de cada objetivo e, sem objetivos, como cadastrar.
+ */
+export function objetivosCard(lista, { compacto = false } = {}) {
+  if (!lista.length) {
+    return compacto ? '' : card('Objetivos', '<p class="muted">Cadastre na aba Objetivos da planilha: nome, valor alvo e data (opcional). Depois marque as aplicações de cada um na coluna Objetivo da aba Investimentos, com o mesmo nome. Ou peça ao Claude.</p>');
+  }
+  const ordem = { vencido: 0, andamento: 1, 'sem-prazo': 2, 'sem-alvo': 3, atingido: 4 };
+  const xs = [...lista].sort((a, b) => ordem[a.status] - ordem[b.status] || (a.data || '9999').localeCompare(b.data || '9999'));
+  const porMes = xs.reduce((s, o) => s + (o.porMes || 0), 0);
+  const resumo = porMes > 0.004 ? `<p class="lead-txt">Para chegar em todos no prazo: ${porque(`<b>${fmtMoney(porMes)}</b> por mês`, () => explicar('objetivosMes', xs))}</p>` : '';
+  return card('Objetivos', `${resumo}<ul class="meta-list">${xs.map((o) => objetivoRow(o, { compacto })).join('')}</ul>`,
+    compacto ? '<a class="link" href="#/investimentos">Ver aplicações</a>' : '');
 }

@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.20.5';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.20.5';
+import { CONFIG } from './config.js?v=1.21.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.21.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -157,6 +157,7 @@ function demoDataset(mock) {
     reimbursements: mock.REIMBURSEMENTS,
     insights: mock.INSIGHTS,
     lembretes: mock.LEMBRETES || [],
+    objetivos: mock.OBJETIVOS || [],
   };
 }
 
@@ -250,7 +251,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.20.5'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.21.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -640,6 +641,48 @@ function bills(d, today, dias) {
     .sort((a, b) => a.data.localeCompare(b.data) || (b.valor || 0) - (a.valor || 0));
 }
 
+// ---------- Objetivos (viagem, reserva, troca de carro) ----------
+
+/**
+ * Meses de depósito até a data alvo, contando o mês de hoje: de 09/12 até 30/06 são 7
+ * (dezembro a junho); até 01/06 são 6, porque junho já não dá tempo. Data que passou: 0.
+ */
+export function mesesAte(today, data) {
+  const [y, m, d] = today.split('-').map(Number);
+  const [ty, tm, td] = data.split('-').map(Number);
+  return Math.max(0, (ty - y) * 12 + (tm - m) + (td >= d ? 1 : 0));
+}
+
+/**
+ * Cada objetivo com o que já foi guardado: saldo dos investimentos marcados com o mesmo nome na
+ * coluna Objetivo (sem diferença de maiúsculas) + "Guardado à parte". Com data, quanto guardar
+ * por mês até lá; e quanto está em aplicação que só libera depois da data alvo.
+ */
+export function objetivosDe(d, today) {
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  const itens = d.investments?.itens || [];
+  return (d.objetivos || []).map((o) => {
+    const ligados = itens.filter((i) => norm(i.objetivo) === norm(o.nome) && (i.saldo || 0) > 0)
+      .sort((a, b) => (b.saldo || 0) - (a.saldo || 0));
+    const investido = ligados.reduce((s, i) => s + (i.saldo || 0), 0);
+    const guardado = investido + (o.aParte || 0);
+    const falta = o.alvo > 0 ? Math.max(0, o.alvo - guardado) : 0;
+    const meses = o.data ? mesesAte(today, o.data) : null;
+    let status = 'sem-prazo';
+    if (o.alvo > 0 && falta < 0.005) status = 'atingido';
+    else if (!o.alvo) status = 'sem-alvo';
+    else if (o.data) status = meses > 0 ? 'andamento' : 'vencido';
+    const presos = o.data ? ligados.filter((i) => i.vencimento && i.vencimento > o.data && /vencimento/i.test(i.liquidez || '')) : [];
+    return {
+      ...o, investido, guardado, falta, meses, status,
+      pct: o.alvo > 0 ? guardado / o.alvo : null,
+      porMes: status === 'andamento' ? falta / meses : null,
+      preso: presos.reduce((s, i) => s + (i.saldo || 0), 0),
+      investimentos: ligados.map((i) => ({ produto: i.produto, instituicao: i.plataforma || i.instituicao, saldo: i.saldo, vencimento: i.vencimento, liquidez: i.liquidez })),
+    };
+  });
+}
+
 // ---------- Dinheiro livre para investir ----------
 
 const TIPOS_CAIXA = new Set(['Conta corrente', 'Dinheiro']);
@@ -929,6 +972,8 @@ export const api = {
 
   /** Lembretes com a situação em relação a hoje. */
   async lembretes(today) { return lembretes(await load(), today); },
+  /** Objetivos com o quanto já foi guardado e quanto guardar por mês até a data. */
+  async objetivos(today) { return objetivosDe(await load(), today); },
 
   /** "Já fiz" / "Desfazer": a data pula para o próximo ciclo na hora e a planilha confirma. */
   async markLembrete(l, feito = true, today = new Date().toISOString().slice(0, 10)) {

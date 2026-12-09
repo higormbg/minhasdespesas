@@ -31,7 +31,7 @@ web/                 Interface publicada no GitHub Pages
   js/mock-data.js    Dados fictícios do protótipo
   js/app.js          Casco: login, bloqueio, roteador e eventos globais
   js/nucleo.js       Estado, topo, montagem da tela e central de ações
-  js/blocos.js       Peças usadas em mais de uma tela (saldos, metas, lembretes)
+  js/blocos.js       Peças usadas em mais de uma tela (saldos, metas, objetivos, lembretes)
   js/tela-*.js       Uma tela por arquivo, carregada só quando abre
   js/relatorio-ano.js  Relatórios › Ano (período inteiro)
   js/porque.js       "Por que esse número?" (folha que explica cada valor)

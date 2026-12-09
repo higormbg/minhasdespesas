@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.20.5';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.20.5';
+import { txDoMes, naoRenda } from './api.js?v=1.21.0';
+import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.21.0';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');
@@ -550,5 +550,40 @@ export function lancamento(t, { links }) {
     fonte: 'Aba Lancamentos da planilha (Open Finance, extrato, print ou lançamento manual).',
     notas: ['Categoria, descrição ou uso errado? Toque no lápis ao lado do valor para corrigir.'],
     link: links && links.conta ? { href: links.conta, rotulo: 'Ver os lançamentos desta conta' } : null,
+  };
+}
+
+// ---------- Objetivos ----------
+
+export function objetivo(o) {
+  const ate = o.data ? fmtDate(o.data) : null;
+  return {
+    titulo: o.nome, valor: fmtMoney(o.guardado),
+    oque: o.alvo
+      ? `Quanto já está guardado para este objetivo${ate ? `, que vai até ${ate}` : ''}: ${Math.round((o.pct || 0) * 100)}% de ${fmtMoney(o.alvo)}.`
+      : 'Quanto já está guardado para este objetivo (ainda sem valor alvo).',
+    passos: [
+      ...o.investimentos.map((i) => ({ rot: i.produto, sub: i.instituicao || '', v: i.saldo })),
+      ...(o.aParte ? [{ rot: 'Guardado à parte', sub: 'fora da carteira', v: o.aParte }] : []),
+      { rot: 'Guardado', v: o.guardado, total: true },
+      ...(o.alvo ? [{ rot: 'Falta', v: o.falta }] : []),
+    ],
+    fonte: 'Aba Objetivos (valor alvo, data e guardado à parte) e aba Investimentos (saldo das aplicações com este nome na coluna Objetivo).',
+    notas: [
+      o.porMes ? `${fmtMoney(o.falta)} em ${o.meses} ${o.meses === 1 ? 'mês' : 'meses'} (contando este) = ${fmtMoney(o.porMes)} por mês, sem contar o rendimento, que ajuda.` : '',
+      o.preso > 0.004 ? `${fmtMoney(o.preso)} estão em aplicações que só vencem depois da data alvo: ou espera, ou vende antes pelo preço do dia.` : '',
+    ].filter(Boolean),
+  };
+}
+
+export function objetivosMes(lista) {
+  const xs = lista.filter((o) => o.porMes);
+  const total = xs.reduce((s, o) => s + o.porMes, 0);
+  return {
+    titulo: 'Objetivos', valor: fmtMoney(total),
+    oque: 'Quanto guardar por mês para chegar a todos os objetivos com data no prazo.',
+    passos: [...xs.map((o) => ({ rot: o.nome, sub: `faltam ${fmtMoney(o.falta)} em ${o.meses} ${o.meses === 1 ? 'mês' : 'meses'}`, v: o.porMes })), { rot: 'Por mês', v: total, total: true }],
+    fonte: 'Aba Objetivos e aba Investimentos.',
+    notas: ['Conta sem rendimento: com o dinheiro aplicado, o valor necessário fica um pouco menor.'],
   };
 }
