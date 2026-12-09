@@ -368,7 +368,11 @@ function dadosDoResumo_(ss, mes) {
     .map(function (a) { return { nome: a['Item'], valor: num_(a['Valor por ano']), mes: num_(a['Mes (vence)']) }; });
   var provisao = anuais.reduce(function (s, a) { return s + num_(a['Valor por ano']); }, 0) / 12;
 
-  var insights = linhas_(ss, 'Insights').filter(function (i) { return i['Titulo'] && i['Ativo'] !== 'Não'; }).slice(0, 3);
+  var hojeIso = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var insights = linhas_(ss, 'Insights').filter(function (i) {
+    var ate = i['Vale ate'] instanceof Date ? Utilities.formatDate(i['Vale ate'], tz, 'yyyy-MM-dd') : '';
+    return i['Titulo'] && i['Ativo'] !== 'Não' && (!ate || ate >= hojeIso);
+  }).slice(0, 3);
   // Checklist do mês: só o que ainda é manual. Conta com ID Open Finance chega sozinha, e as contas
   // de aplicação de um banco que já está no Open Finance também (os investimentos vêm na posição).
   var noOF = {};

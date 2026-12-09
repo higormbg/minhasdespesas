@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.13.0'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.13.1'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -307,9 +307,18 @@ function handleObjetivos_() {
   });
 }
 
+/**
+ * Insights ativos. Coluna "Vale ate" (opcional): depois dessa data o insight some sozinho; a rotina
+ * reescreve os insights no dia 1 de cada mês com base no mês que fechou.
+ */
 function handleInsights_() {
   if (!temAba_('Insights')) return [];
-  return rows_('Insights').filter(function (r) { return r['Ativo'] !== 'Não' && r['Titulo']; }).map(function (r) {
+  var hoje = iso_(new Date());
+  return rows_('Insights').filter(function (r) {
+    if (r['Ativo'] === 'Não' || !r['Titulo']) return false;
+    var ate = r['Vale ate'] instanceof Date ? iso_(r['Vale ate']) : '';
+    return !ate || ate >= hoje;
+  }).map(function (r) {
     return { tipo: str_(r['Tipo']), titulo: str_(r['Titulo']), texto: str_(r['Texto']), valor: numOrNull_(r['Valor']) };
   });
 }
