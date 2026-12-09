@@ -370,7 +370,7 @@ function dadosDoResumo_(ss, mes) {
 
   var hojeIso = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var insights = linhas_(ss, 'Insights').filter(function (i) {
-    var ate = i['Vale ate'] instanceof Date ? Utilities.formatDate(i['Vale ate'], tz, 'yyyy-MM-dd') : '';
+    var ate = isoDe_(i['Vale ate'], tz); // Avisos.gs: data ou texto dd/mm/aaaa
     return i['Titulo'] && i['Ativo'] !== 'Não' && (!ate || ate >= hojeIso);
   }).slice(0, 3);
   // Checklist do mês: só o que ainda é manual. Conta com ID Open Finance chega sozinha, e as contas

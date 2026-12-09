@@ -13,10 +13,12 @@ test('insight vencido ou desativado não vai para o app; sem data continua', () 
     [dia(-40), 'previsao', 'Venceu', 't', 3, 'Sim', dia(-1)],
     [dia(-40), 'vazamento', 'Sem validade', 't', 4, 'Sim', ''],
     [dia(-40), 'vazamento', 'Desativado', 't', 5, 'Não', dia(30)],
+    [dia(-40), 'economia', 'Texto vencido', 't', 6, 'Sim', '01/01/2020'],
+    [dia(-40), 'economia', 'Texto futuro', 't', 7, 'Sim', '31/12/2099'],
   ];
   const g = carregarGs(['Data.gs'], {
     prop_: () => 'id',
     SpreadsheetApp: { openById: () => ({ getSheetByName: () => ({ getDataRange: () => ({ getValues: () => aba.map((r) => [...r]) }) }) }) },
   });
-  assert.deepEqual(g.handleInsights_().map((i) => i.titulo), ['Vale ainda', 'Vence hoje', 'Sem validade']);
+  assert.deepEqual(g.handleInsights_().map((i) => i.titulo), ['Vale ainda', 'Vence hoje', 'Sem validade', 'Texto futuro']);
 });
