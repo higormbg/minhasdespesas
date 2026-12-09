@@ -65,6 +65,9 @@ function handleTxCreate_(p, email) {
   lock.waitLock(10000);
   var linha;
   try {
+    // Confere de novo já com a trava: um reenvio que chegou enquanto o primeiro gravava esperou
+    // aqui e não pode gravar a segunda cópia.
+    if (cache.get('nonce:' + nonce)) return { ok: true, duplicado: true };
     var sh = sheet_('Lancamentos');
     var ultima = sh.getLastRow();
     linha = ultima + 1;
@@ -83,11 +86,11 @@ function handleTxCreate_(p, email) {
     var par = sheet_('Parametros').getRange('E10');
     par.setValue(Number(par.getValue() || 0) + 1);
     CacheService.getScriptCache().remove(VERSION_CACHE_KEY);
+    cache.put('nonce:' + nonce, '1', 600);
   } finally {
     lock.releaseLock();
   }
 
-  cache.put('nonce:' + nonce, '1', 600);
   audit_(email, 'tx.create', 'Lancamentos', 'linha ' + linha, '',
     tipo + ' ' + valor.toFixed(2) + ' · ' + descricao + ' · ' + categoria + ' · ' + conta + ' · ' + uso);
   return { ok: true, linha: linha };

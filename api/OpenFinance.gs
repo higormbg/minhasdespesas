@@ -514,10 +514,13 @@ function importarOpenFinance() {
     }
 
     if (novos.length) {
-      sh.getRange(sh.getLastRow() + 1, 1, novos.length, IMP_CABECALHO.length).setValues(novos);
-      sh.getRange(2, 2, sh.getLastRow() - 1, 1).setNumberFormat('dd/MM/yyyy');
-      sh.getRange(2, 8, sh.getLastRow() - 1, 2).setNumberFormat('dd/MM/yyyy');
-      sh.getRange(2, 4, sh.getLastRow() - 1, 1).setNumberFormat('#,##0.00');
+      // Formata só as linhas novas: reformatar a coluna inteira a cada rodada fica mais lento
+      // conforme a aba cresce e aproxima a importação do limite de tempo do Apps Script.
+      var primeira = sh.getLastRow() + 1;
+      sh.getRange(primeira, 1, novos.length, IMP_CABECALHO.length).setValues(novos);
+      sh.getRange(primeira, 2, novos.length, 1).setNumberFormat('dd/MM/yyyy');
+      sh.getRange(primeira, 8, novos.length, 2).setNumberFormat('dd/MM/yyyy');
+      sh.getRange(primeira, 4, novos.length, 1).setNumberFormat('#,##0.00');
     }
     if (usarDesde) props.setProperty('PLUGGY_DESDE_FEITO', desde);
     var faltam = Object.keys(semConta).length;

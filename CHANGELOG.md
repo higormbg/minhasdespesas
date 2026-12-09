@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.20.5 · 09/12/2026
+
+- **Sinal ruim:** as chamadas ao servidor têm tempo-limite (25 s; 45 s para baixar os dados). Em vez de ficar em "Salvando…" para sempre, o app avisa que o servidor não respondeu, e a página de erro do Google vira uma mensagem clara.
+- **Salvar de novo sem duplicar:** se o envio de um lançamento falhar e você tocar em Salvar de novo com os mesmos dados, a API reconhece o envio e não grava duas vezes, mesmo que a primeira tentativa tenha chegado no meio da segunda.
+- **Open Finance:** a importação formata só as linhas novas da aba de importados, não a coluna inteira a cada rodada; fica mais rápida conforme a aba cresce.
+- 5 testes novos (43 no total).
+
 ## 1.20.4 · 08/12/2026
 
 - **Rosca:** a fatia "Outras" também abre os lançamentos, só das categorias que ela junta (com o filtro "Outras categorias" no topo). No centro, o percentual e o link ficam em linhas separadas e o nome longo quebra em duas linhas, sem cortar.
