@@ -1,0 +1,22 @@
+// Insights com validade (api/Data.gs): o que passou da coluna "Vale ate" some do app.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { carregarGs } from './gas.mjs';
+
+const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(12, 0, 0, 0); return d; };
+
+test('insight vencido ou desativado não vai para o app; sem data continua', () => {
+  const aba = [
+    ['Data', 'Tipo', 'Titulo', 'Texto', 'Valor', 'Ativo', 'Vale ate'],
+    [dia(-10), 'economia', 'Vale ainda', 't', 1, 'Sim', dia(5)],
+    [dia(-10), 'economia', 'Vence hoje', 't', 2, 'Sim', dia(0)],
+    [dia(-40), 'previsao', 'Venceu', 't', 3, 'Sim', dia(-1)],
+    [dia(-40), 'vazamento', 'Sem validade', 't', 4, 'Sim', ''],
+    [dia(-40), 'vazamento', 'Desativado', 't', 5, 'Não', dia(30)],
+  ];
+  const g = carregarGs(['Data.gs'], {
+    prop_: () => 'id',
+    SpreadsheetApp: { openById: () => ({ getSheetByName: () => ({ getDataRange: () => ({ getValues: () => aba.map((r) => [...r]) }) }) }) },
+  });
+  assert.deepEqual(g.handleInsights_().map((i) => i.titulo), ['Vale ainda', 'Vence hoje', 'Sem validade']);
+});

@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## API e arquivador · 09/12/2026
+
+- **Insights com validade:** coluna nova "Vale ate" na aba Insights. Depois dessa data, o insight some do app e do e-mail do dia 1. A rotina reescreve os insights todo dia 1 com base no mês que fechou.
+
 ## 1.22.0 · 09/12/2026
 
 - **Início executivo:** no topo, o painel de hoje com:
