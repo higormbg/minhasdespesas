@@ -1,15 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.21.0';
+import { api } from './api.js?v=1.22.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
   donutSel, donutLimpa,
-} from './ui.js?v=1.21.0';
-import { porque } from './porque.js?v=1.21.0';
+} from './ui.js?v=1.22.0';
+import { porque } from './porque.js?v=1.22.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.21.0';
+} from './nucleo.js?v=1.22.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -194,7 +194,7 @@ export function metasCard(r, month, { compacto = false } = {}) {
     ${semDono.length ? card('Falta marcar de quem foi', `<ul class="meta-list">${semDono.map(row).join('')}</ul>`) : ''}
     ${anuaisCard(r, month)}
     ${foraCats.length ? card(`Fora das metas · ${fmtMoney(r.fora)}`, `<ul class="list">${foraCats.map(([c, v]) => `<li><a class="row row-link" href="${lancHref({ cat: c, tipo: 'Despesa' })}"><span>${esc(c)}</span><span class="row-value">${fmtMoney(v)}</span></a></li>`).join('')}</ul>`) : ''}
-    <p class="fine">${comoConta} A chave "Cartão pela data de" no topo troca entre os dois jeitos. Reembolsos do mês: ${fmtMoney(r.reembolsos)}. Para mudar um valor, edite a aba Metas da planilha (ou me peça).</p>`;
+    <p class="fine">${comoConta} A chave "Cartão pela data de", no topo de Relatórios, troca entre os dois jeitos. Reembolsos do mês: ${fmtMoney(r.reembolsos)}. Para mudar um valor, edite a aba Metas da planilha (ou me peça).</p>`;
 }
 
 export function insightItem(i) {
@@ -306,7 +306,7 @@ registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.21.0').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.22.0').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
@@ -374,4 +374,40 @@ export function objetivosCard(lista, { compacto = false } = {}) {
   const resumo = porMes > 0.004 ? `<p class="lead-txt">Para chegar em todos no prazo: ${porque(`<b>${fmtMoney(porMes)}</b> por mês`, () => explicar('objetivosMes', xs))}</p>` : '';
   return card('Objetivos', `${resumo}<ul class="meta-list">${xs.map((o) => objetivoRow(o, { compacto })).join('')}</ul>`,
     compacto ? '<a class="link" href="#/investimentos">Ver aplicações</a>' : '');
+}
+
+// ---------- Aporte do mês ----------
+
+/**
+ * Aporte do mês (Relatórios › Metas): sobra da renda do trabalho contra a meta de aporte. No mês
+ * atual ou futuro, soma o que ainda está previsto (prevMes: itens do Previsto que faltam).
+ */
+export function aporteCard(a, month, prevMes) {
+  if (!a || !a.meta) return '';
+  const atualOuFuturo = month >= state.today.slice(0, 7);
+  // Mês atual ou futuro: soma o que ainda está previsto (salário, contas fixas), sem o dia a dia.
+  const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
+  const sobraFim = a.sobra + falta;
+  const base = atualOuFuturo && prevMes ? sobraFim : a.sobra;
+  const pct = Math.max(0, Math.min(base / a.meta, 1)) * 100;
+  const st = base >= a.meta ? 'dentro' : base > 0 ? 'atencao' : 'acima';
+  const rot = base >= a.meta ? 'Meta batida' : base > 0 ? `Faltam ${fmtMoney(a.meta - base)}` : 'Gastou mais do que ganhou';
+  const rotFim = month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
+  const linhas = [
+    `Renda ${fmtMoney(a.renda)} − despesas ${fmtMoney(a.despesas)} = <b class="${a.sobra >= 0 ? 'pos' : 'neg'}">${fmtMoney(a.sobra)}</b>${atualOuFuturo && prevMes ? ` · ${rotFim}: <b class="${sobraFim >= 0 ? 'pos' : 'neg'}">${fmtMoney(sobraFim)}</b>` : ''}`,
+    a.aplicado != null ? `Aplicado nos investimentos no mês: <b>${fmtMoney(a.aplicado)}</b>` : null,
+  ].filter(Boolean);
+  return card(`Aporte · ${fmtMonth(month)}`, `<ul class="meta-list"><li><div class="meta-row st-${st}">
+      <div class="meta-top"><strong>Sobra para investir</strong><span class="meta-val">${porque(`${fmtMoney(base)} <em>de ${fmtMoney(a.meta)}</em>`, () => explicar('aporte', a, { month, pend: atualOuFuturo && prevMes ? prevMes.itens : null, links: pqLinks() }))}</span></div>
+      <div class="meta-bar" role="img" aria-label="${isHidden() ? 'Meta de aporte, valor oculto' : `${Math.round(pct)}% da meta de aporte`}"><i data-w="${pct.toFixed(1)}"></i></div>
+      <span class="meta-sub"><span class="meta-st">${esc(rot)}</span></span></div></li></ul>
+    <p class="fine">${linhas.join('<br>')}</p>
+    <p class="fine">Sobra = salários e outras receitas (sem rendimentos dos investimentos) menos as despesas do mês. Meta em Parametros › Meta de aporte mensal.</p>`);
+}
+
+/** Itens do Previsto que ainda faltam no mês (sem faturas, só o que não saiu no extrato). */
+export function pendentesDoMes(forecast, month) {
+  if (state.uso !== 'Todos' || month < state.today.slice(0, 7)) return null;
+  const f = forecast.find((x) => x.mes === month);
+  return f ? { ...f, itens: f.itens.filter((i) => !i.fatura && (!i.status || i.status === 'Previsto')) } : null;
 }

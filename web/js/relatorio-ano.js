@@ -1,12 +1,12 @@
 // Relatórios › Ano: o período inteiro (ano, semestre ou 12 meses), um mês compensando o outro.
 
-import { txDoMes } from './api.js?v=1.21.0';
+import { txDoMes } from './api.js?v=1.22.0';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonthShort, fmtDate, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.21.0';
-import { porque } from './porque.js?v=1.21.0';
-import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.21.0';
-import { abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.21.0';
+} from './ui.js?v=1.22.0';
+import { porque } from './porque.js?v=1.22.0';
+import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.22.0';
+import { abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.22.0';
 
 /** Opções de período: cada ano com dados, seus semestres (quando diferem do ano) e os últimos 12 meses. */
 function periodos(months, today) {

@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.21.0';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.21.0';
+import { txDoMes, naoRenda } from './api.js?v=1.22.0';
+import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.22.0';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');
@@ -29,8 +29,8 @@ function maiores(xs, n, sinal, rotulo) {
 const fonteLanc = (n, m, extra = '') => `Aba Lancamentos da planilha: ${plural(n, 'lançamento', 'lançamentos')} de ${mesTxt(m)}${extra}. Chegam pelo Open Finance (XP e Mercado Pago, 6h, 12h e 18h) e pelos extratos e prints que o Claude processa.`;
 
 const notaVisao = (visao) => (visao === 'compra'
-  ? 'Compras no cartão contam no dia da compra (chave "Cartão pela data de" no topo).'
-  : 'Compras no cartão contam no mês em que a fatura vence (chave "Cartão pela data de" no topo).');
+  ? 'Compras no cartão contam no dia da compra (chave "Cartão pela data de" no topo de Relatórios).'
+  : 'Compras no cartão contam no mês em que a fatura vence (chave "Cartão pela data de" no topo de Relatórios).');
 
 // ---------- Mês: receitas, despesas, saldo, poupança ----------
 
@@ -585,5 +585,15 @@ export function objetivosMes(lista) {
     passos: [...xs.map((o) => ({ rot: o.nome, sub: `faltam ${fmtMoney(o.falta)} em ${o.meses} ${o.meses === 1 ? 'mês' : 'meses'}`, v: o.porMes })), { rot: 'Por mês', v: total, total: true }],
     fonte: 'Aba Objetivos e aba Investimentos.',
     notas: ['Conta sem rendimento: com o dinheiro aplicado, o valor necessário fica um pouco menor.'],
+  };
+}
+
+// ---------- Lista simples (painel do Início) ----------
+
+export function lista(titulo, oque, passos, total, fonte) {
+  return {
+    titulo, valor: fmtMoney(total), oque,
+    passos: passos.length ? [...passos, { rot: 'Total', v: total, total: true }] : [{ rot: 'Nada até agora', v: 0 }],
+    fonte,
   };
 }

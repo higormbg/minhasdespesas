@@ -1,14 +1,16 @@
-// Tela Início: a pagar, lembretes, resumo do mês, aporte, metas, dinheiro livre, patrimônio e saldos.
+// Tela Início, do executivo para o detalhe: painel de hoje (saldo nas contas, gasto de hoje, sobra
+// prevista do mês, patrimônio), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
+// (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.21.0';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.21.0';
-import { porque } from './porque.js?v=1.21.0';
+import { api } from './api.js?v=1.22.0';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.22.0';
+import { porque } from './porque.js?v=1.22.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.21.0';
+} from './nucleo.js?v=1.22.0';
 import {
-  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, insightItem, setOF, txItem,
-} from './blocos.js?v=1.21.0';
+  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, setOF, txItem,
+} from './blocos.js?v=1.22.0';
 
 const billsByKey = new Map();
 
@@ -65,26 +67,39 @@ function saldosCard(accounts) {
   return corpo ? card('Saldos', corpo, '<a class="link" href="#/mais/contas">Detalhes</a>') : '';
 }
 
-function patrimonioCard(p, accounts, invest) {
-  const pq = (parte, html) => porque(html, () => explicar('patrimonio', parte, { accounts, invest, p, links: pqLinks() }));
-  return `<a class="card networth" href="#/investimentos">
-    <span class="networth-label">Patrimônio</span>
-    <strong class="networth-total">${pq('total', fmtMoney(p.total))}</strong>
-    <dl class="networth-grid">
-      <div><dt>Investimentos</dt><dd>${pq('investido', fmtMoney(p.investido))}</dd></div>
-      <div><dt>Em contas</dt><dd>${pq('contas', fmtMoney(p.emConta))}</dd></div>
-      <div><dt>Faturas abertas</dt><dd class="${p.faturas < 0 ? 'neg' : ''}">${pq('faturas', fmtMoney(p.faturas))}</dd></div>
-    </dl>
-    <span class="fine">Só saldos conferidos nos extratos.</span>
-  </a>`;
+/**
+ * Painel do topo, o essencial de hoje: dinheiro nas contas correntes, gasto de hoje (o que já
+ * chegou pelo Open Finance ou pelo app), quanto deve sobrar no mês e o patrimônio. Cada valor
+ * abre a explicação; cada bloco leva ao detalhe.
+ */
+function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf }) {
+  const txHoje = d.tx.filter((t) => t.d === state.today && t.t === 'Despesa');
+  const gastoHoje = -txHoje.reduce((s, t) => s + t.v, 0);
+  const pat = patrimonioTotal(accounts, invest);
+  const caixa = livre ? livre.caixa : null;
+  const fim = sum.saldo + falta;
+  const cel = (href, rot, valor, sub, cls = '') => `<a class="pn" href="${href}"><span class="pn-rot">${rot}</span><strong class="pn-val ${cls}">${valor}</strong>${sub ? `<em class="pn-sub">${sub}</em>` : ''}</a>`;
+  const dia = `${WEEKDAYS[new Date(`${state.today}T12:00:00Z`).getUTCDay()]} ${fmtDate(state.today).slice(0, 5)}`;
+  return `<section class="card painel"><header class="card-head"><h2>Hoje · ${esc(dia)}</h2></header><div class="painel-grid">
+    ${caixa != null ? cel('#/mais/contas', 'Nas contas agora', porque(fmtMoney(caixa), () => explicar('lista', 'Nas contas agora',
+    'Saldo das contas correntes e da carteira, pelo último saldo que chegou de cada banco. Ficam de fora Wise e Avenue, vales e aplicações.',
+    livre.contas.map((c) => ({ rot: c.nome, v: c.saldo })), caixa, 'Aba Contas (saldo conferido pelo Open Finance ou pelos extratos).')), 'contas correntes', caixa < 0 ? 'neg' : '') : ''}
+    ${cel(lancHref({ mes: state.today.slice(0, 7), dia: state.today, tipo: 'Despesa' }), 'Gasto hoje', porque(fmtMoney(gastoHoje), () => explicar('lista', 'Gasto hoje',
+    'Despesas com a data de hoje que já chegaram. O Open Finance traz as compras três vezes por dia: uma compra de agora pode levar algumas horas para aparecer.',
+    txHoje.map((t) => ({ rot: maskDesc(t.s, t.c || 'Despesa'), sub: t.a, v: -t.v })), gastoHoje, 'Aba Lancamentos (data de hoje).')), `no mês: ${fmtMoney(sum.despesas)}`)}
+    ${cel(falta ? '#/previsto' : lancHref({}), falta ? 'Deve sobrar no mês' : 'Sobra do mês', falta ? pf('saldo', fmtMoney(fim)) : pk('saldo', fmtMoney(sum.saldo)),
+    falta && prevMes ? `até hoje: ${fmtMoney(sum.saldo)}` : 'receitas − despesas', (falta ? fim : sum.saldo) >= 0 ? 'pos' : 'neg')}
+    ${cel('#/investimentos', 'Patrimônio', porque(fmtMoney(pat.total), () => explicar('patrimonio', 'total', { accounts, invest, p: pat, links: pqLinks() })), `investido ${fmtMoney(pat.investido)}`)}
+  </div></section>`;
 }
 
 export async function viewHome() {
-  renderTopbar({ monthPicker: true });
-  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte, livre, revisar, objetivos] = await Promise.all([
+  // A chave Pagamento/Compra fica em Relatórios, Previsto e Análise; aqui vale a escolhida lá.
+  renderTopbar({ monthPicker: true, visao: false });
+  const [sum, lembs, , accounts, invest, contas, forecast, metas, livre, revisar, objetivos, d] = await Promise.all([
     api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then(setOF),
-    api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
-    api.metas(state.month), api.aporte(state.month), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today),
+    api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
+    api.metas(state.month), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today), api.dataset(),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
@@ -115,19 +130,18 @@ export async function viewHome() {
     if (b) b.lembrete = l;
     return !b;
   });
-  const ins = insights.slice(0, 2).map(insightItem).join('');
+  const hoje = state.uso === 'Todos' && state.month === state.today.slice(0, 7);
   mount(`
+    ${hoje ? painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf }) : ''}
     ${aPagarCard(contas)}
     ${revisarCard(revisar)}
     ${lembretesCard(lembsSoltos)}
+    <h2 class="sec-title">${esc(fmtMonth(state.month))}</h2>
     ${kpis}
-    ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
     ${state.uso === 'Todos' ? objetivosCard(objetivos, { compacto: true }) : ''}
-    ${state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? livreCard(livre) : ''}
-    ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest), accounts, invest) : ''}
     ${saldosCard(accounts)}
-    ${ins ? card('Insights', `<ul class="insights">${ins}</ul>`, `<a class="link" href="#/mais/insights">Ver todos</a>`) : ''}
+    ${hoje ? livreCard(livre) : ''}
   `);
   if (prefGet('md_dica_porque') !== '1') { prefSet('md_dica_porque', '1'); toast('Novo: toque em qualquer valor para ver o que é e de onde vem.'); }
 }
@@ -171,29 +185,6 @@ function livreCard(L) {
       ${linha(`Previsto em ${dm(L.horizonte)}`, L.final)}
     </ul></details>
     <p class="fine">Conta só conta corrente e carteira; ficam de fora Wise e Avenue, vales e aplicações. O colchão muda em Parametros › Colchão nas contas. É uma conta sobre os dados da planilha, não recomendação de investimento.</p>`);
-}
-
-function aporteCard(a, month, prevMes) {
-  if (!a || !a.meta) return '';
-  const atualOuFuturo = month >= state.today.slice(0, 7);
-  // Mês atual ou futuro: soma o que ainda está previsto (salário, contas fixas), sem o dia a dia.
-  const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
-  const sobraFim = a.sobra + falta;
-  const base = atualOuFuturo && prevMes ? sobraFim : a.sobra;
-  const pct = Math.max(0, Math.min(base / a.meta, 1)) * 100;
-  const st = base >= a.meta ? 'dentro' : base > 0 ? 'atencao' : 'acima';
-  const rot = base >= a.meta ? 'Meta batida' : base > 0 ? `Faltam ${fmtMoney(a.meta - base)}` : 'Gastou mais do que ganhou';
-  const rotFim = month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
-  const linhas = [
-    `Renda ${fmtMoney(a.renda)} − despesas ${fmtMoney(a.despesas)} = <b class="${a.sobra >= 0 ? 'pos' : 'neg'}">${fmtMoney(a.sobra)}</b>${atualOuFuturo && prevMes ? ` · ${rotFim}: <b class="${sobraFim >= 0 ? 'pos' : 'neg'}">${fmtMoney(sobraFim)}</b>` : ''}`,
-    a.aplicado != null ? `Aplicado nos investimentos no mês: <b>${fmtMoney(a.aplicado)}</b>` : null,
-  ].filter(Boolean);
-  return card(`Aporte · ${fmtMonth(month)}`, `<ul class="meta-list"><li><div class="meta-row st-${st}">
-      <div class="meta-top"><strong>Sobra para investir</strong><span class="meta-val">${porque(`${fmtMoney(base)} <em>de ${fmtMoney(a.meta)}</em>`, () => explicar('aporte', a, { month, pend: atualOuFuturo && prevMes ? prevMes.itens : null, links: pqLinks() }))}</span></div>
-      <div class="meta-bar" role="img" aria-label="${isHidden() ? 'Meta de aporte, valor oculto' : `${Math.round(pct)}% da meta de aporte`}"><i data-w="${pct.toFixed(1)}"></i></div>
-      <span class="meta-sub"><span class="meta-st">${esc(rot)}</span></span></div></li></ul>
-    <p class="fine">${linhas.join('<br>')}</p>
-    <p class="fine">Sobra = salários e outras receitas (sem rendimentos dos investimentos) menos as despesas do mês. Meta em Parametros › Meta de aporte mensal.</p>`);
 }
 
 registrarAcoes('click', { pagar: (el) => marcarPago(el, true), despagar: (el) => marcarPago(el, false) });

@@ -1,10 +1,10 @@
 // Núcleo compartilhado pelas telas: estado, preferências, topo, montagem da tela, links e a
 // central de ações (cada tela registra os botões dela; o app.js só despacha o evento).
 
-import { CONFIG } from './config.js?v=1.21.0';
-import { api } from './api.js?v=1.21.0';
-import { esc, fmtMonthShort, icon, applyDims, setHidden } from './ui.js?v=1.21.0';
-import { podarPorque } from './porque.js?v=1.21.0';
+import { CONFIG } from './config.js?v=1.22.0';
+import { api } from './api.js?v=1.22.0';
+import { esc, fmtMonthShort, icon, applyDims, setHidden } from './ui.js?v=1.22.0';
+import { podarPorque } from './porque.js?v=1.22.0';
 
 export function parseRoute() {
   const [route = 'inicio', ...rest] = location.hash.replace(/^#\/?/, '').split('/');
@@ -64,7 +64,7 @@ export function renderTopbar({ title, back, monthPicker, usoChips, visao }) {
       </div>
     </div>
     ${monthPicker || usoChips ? `<div class="chips" role="group" aria-label="Filtrar por uso">${USOS.map((u) => `<button class="chip ${state.uso === u ? 'is-active' : ''}" data-action="uso" data-value="${esc(u)}" aria-pressed="${state.uso === u}">${esc(u)}</button>`).join('')}</div>` : ''}
-    ${monthPicker || usoChips || visao ? visaoToggle() : ''}`;
+    ${(monthPicker || usoChips || visao) && visao !== false ? visaoToggle() : ''}`;
 }
 
 /** Chave das datas do cartão: pelo vencimento da fatura (padrão) ou pelo dia da compra. */
@@ -124,4 +124,4 @@ export const nav = { route: null };
 export const redesenhar = () => nav.route({ keepScroll: true });
 
 /** Explicação de um número, carregada só no primeiro toque (explica.js não pesa na abertura). */
-export const explicar = (nome, ...args) => import('./explica.js?v=1.21.0').then((m) => m[nome](...args));
+export const explicar = (nome, ...args) => import('./explica.js?v=1.22.0').then((m) => m[nome](...args));

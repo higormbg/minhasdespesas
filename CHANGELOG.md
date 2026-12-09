@@ -3,6 +3,21 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.22.0 · 09/12/2026
+
+- **Início executivo:** no topo, o painel de hoje com:
+  - o que há nas contas correntes agora;
+  - o gasto de hoje (e o do mês);
+  - quanto deve sobrar no mês, contando o que ainda está previsto;
+  - o patrimônio.
+
+  Depois vem o que pede atenção (a pagar, revisar, lembretes) e, abaixo, o mês: receitas e despesas, metas, objetivos, saldos de cada conta e dinheiro livre para investir.
+- **Saiu do Início:**
+  - **Insights:** continuam em Mais › Insights.
+  - **Card grande do patrimônio:** virou uma linha no painel; o detalhe abre ao tocar.
+  - **Aporte do mês:** foi para Relatórios › Metas.
+  - **Chave "Cartão pela data de":** fica em Relatórios, Previsto e Análise. A escolha vale para o app todo.
+
 ## 1.21.0 · 09/12/2026
 
 - **Objetivos:** aba nova Objetivos na planilha (nome, valor alvo, data e guardado à parte). O app soma o saldo das aplicações com o mesmo nome na coluna Objetivo da aba Investimentos e mostra a barra de progresso, quanto falta e quanto guardar por mês até a data. Também avisa quando parte do dinheiro está numa aplicação que só vence depois da data alvo. Aparece no Início (versão curta) e em Investir (com as aplicações de cada objetivo). Tocar no valor mostra a conta.
