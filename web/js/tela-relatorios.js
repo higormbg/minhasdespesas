@@ -1,13 +1,13 @@
 // Tela Relatórios: categorias, metas, balanço, por dia e o detalhe de uma categoria.
 
-import { api } from './api.js?v=1.21.0';
+import { api } from './api.js?v=1.22.0';
 import {
   esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, vBars, dayBars, stacked, donut, gBars, fmtNum,
-} from './ui.js?v=1.21.0';
-import { porque } from './porque.js?v=1.21.0';
-import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.21.0';
-import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.21.0';
-import { periodoHtml } from './relatorio-ano.js?v=1.21.0';
+} from './ui.js?v=1.22.0';
+import { porque } from './porque.js?v=1.22.0';
+import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.22.0';
+import { metasCard, aporteCard, pendentesDoMes, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.22.0';
+import { periodoHtml } from './relatorio-ano.js?v=1.22.0';
 
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },
@@ -31,8 +31,11 @@ export async function viewRelatorios(param) {
   renderTopbar({ title: 'Relatórios', monthPicker: true });
   if (cur === 'balanco') return mount(segBar(cur) + await balancoHtml());
   if (cur === 'metas') {
-    const html = metasCard(await api.metas(state.month), state.month);
-    return mount(segBar(cur) + (html || card('Metas', '<p class="muted">Nenhuma meta cadastrada. Crie na aba Metas da planilha (ou me peça).</p>')));
+    const [metas, aporte, forecast] = await Promise.all([api.metas(state.month), api.aporte(state.month), api.forecast()]);
+    const html = metasCard(metas, state.month);
+    const prev = pendentesDoMes(forecast, state.month);
+    return mount(segBar(cur) + aporteCard(aporte, state.month, prev && prev.itens.length ? prev : null)
+      + (html || card('Metas', '<p class="muted">Nenhuma meta cadastrada. Crie na aba Metas da planilha (ou me peça).</p>')));
   }
   if (cur === 'diario') {
     const dd = await api.daily(state.month, state.uso, state.today);
