@@ -784,6 +784,12 @@ body.has-fab .view { padding-bottom: 88px; }
 .st-atencao .meta-st { color: var(--warn); }
 .st-acima .meta-st { color: var(--out); }
 
+/* Objetivos: mesma barra das metas, em azul enquanto anda; verde quando chega. */
+.st-obj .meta-bar i { background: var(--accent); }
+.st-obj .meta-st { color: var(--muted); }
+.obj-inv { margin: -4px 0 6px; }
+.obj-inv summary { padding: 4px 0; font-weight: 500; }
+
 /* Listas longas (Lançamentos): o navegador só desenha as linhas que aparecem na tela. */
 #lanc-result .list > li { content-visibility: auto; contain-intrinsic-size: auto 64px; }
 

@@ -19,7 +19,7 @@ flowchart TD
   subgraph Google[Google privado]
     S[(Planilha<br/>Lançamentos, Contas, Previsto,<br/>Investimentos, Parametros,<br/>Insights, Auditoria)]
     A[API Apps Script<br/>login, lista de acesso,<br/>snapshot com cache]
-    R[Arquivador Apps Script<br/>arquiva, backup, lembretes]
+    R[Arquivador Apps Script<br/>arquiva, backup, lembretes,<br/>avisos diários por e-mail]
   end
   subgraph GitHub[GitHub público]
     G[Repositório<br/>web/ e api/]

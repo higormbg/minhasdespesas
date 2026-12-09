@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.12.5'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.13.0'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -287,6 +287,26 @@ function handleMetas_() {
     .sort(function (a, b) { return (a.ordem == null ? 999 : a.ordem) - (b.ordem == null ? 999 : b.ordem); });
 }
 
+/**
+ * Objetivos (aba Objetivos): viagem, reserva, troca de carro. O app soma o que já foi guardado
+ * pelos investimentos com o mesmo nome na coluna Objetivo da aba Investimentos, mais o
+ * "Guardado à parte" (dinheiro fora da carteira). Sem a aba, lista vazia.
+ * Colunas: Objetivo, Valor alvo, Data alvo, Guardado à parte, Ativo, Observacao.
+ */
+function handleObjetivos_() {
+  if (!temAba_('Objetivos')) return [];
+  return rows_('Objetivos').filter(function (r) {
+    var ativo = str_(r['Ativo']).trim().toLowerCase();
+    return str_(r['Objetivo']).trim() && ativo !== 'não' && ativo !== 'nao';
+  }).map(function (r) {
+    return {
+      nome: str_(r['Objetivo']).trim(), alvo: num_(r['Valor alvo']),
+      data: r['Data alvo'] instanceof Date ? iso_(r['Data alvo']) : null,
+      aParte: num_(r['Guardado à parte']), obs: str_(r['Observacao']),
+    };
+  });
+}
+
 function handleInsights_() {
   if (!temAba_('Insights')) return [];
   return rows_('Insights').filter(function (r) { return r['Ativo'] !== 'Não' && r['Titulo']; }).map(function (r) {
@@ -414,6 +434,7 @@ function buildSnapshot_() {
     lembretes: handleLembretes_(),
     faturas: faturasOpenFinance_(),
     aportes: handleAportes_(),
+    objetivos: handleObjetivos_(),
   };
 }
 

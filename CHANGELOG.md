@@ -3,6 +3,17 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.21.0 · 09/12/2026
+
+- **Objetivos:** aba nova Objetivos na planilha (nome, valor alvo, data e guardado à parte). O app soma o saldo das aplicações com o mesmo nome na coluna Objetivo da aba Investimentos e mostra a barra de progresso, quanto falta e quanto guardar por mês até a data. Também avisa quando parte do dinheiro está numa aplicação que só vence depois da data alvo. Aparece no Início (versão curta) e em Investir (com as aplicações de cada objetivo). Tocar no valor mostra a conta.
+- **Avisos diários por e-mail:** todo dia às 8h, um e-mail só quando há algo novo:
+  - conta do Previsto, fatura de cartão ou lembrete vencendo em até 2 dias;
+  - o mesmo item no dia do vencimento e, se ainda não aparece como pago, no dia seguinte;
+  - meta do mês que passou de 90% e de 100%.
+
+  Cada aviso sai uma vez só. Liga e desliga em Parametros › "Avisos diários por e-mail".
+- 10 testes novos (53 no total).
+
 ## 1.20.5 · 09/12/2026
 
 - **Sinal ruim:** as chamadas ao servidor têm tempo-limite (25 s; 45 s para baixar os dados). Em vez de ficar em "Salvando…" para sempre, o app avisa que o servidor não respondeu, e a página de erro do Google vira uma mensagem clara.

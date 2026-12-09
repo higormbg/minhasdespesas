@@ -1,14 +1,14 @@
 // Tela Início: a pagar, lembretes, resumo do mês, aporte, metas, dinheiro livre, patrimônio e saldos.
 
-import { api } from './api.js?v=1.20.5';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.20.5';
-import { porque } from './porque.js?v=1.20.5';
+import { api } from './api.js?v=1.21.0';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.21.0';
+import { porque } from './porque.js?v=1.21.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.20.5';
+} from './nucleo.js?v=1.21.0';
 import {
-  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, insightItem, setOF, txItem,
-} from './blocos.js?v=1.20.5';
+  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, insightItem, setOF, txItem,
+} from './blocos.js?v=1.21.0';
 
 const billsByKey = new Map();
 
@@ -81,10 +81,10 @@ function patrimonioCard(p, accounts, invest) {
 
 export async function viewHome() {
   renderTopbar({ monthPicker: true });
-  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte, livre, revisar] = await Promise.all([
+  const [sum, lembs, , insights, accounts, invest, contas, forecast, metas, aporte, livre, revisar, objetivos] = await Promise.all([
     api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then(setOF),
     api.insights(), api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
-    api.metas(state.month), api.aporte(state.month), api.dinheiroLivre(state.today), api.aRevisar(),
+    api.metas(state.month), api.aporte(state.month), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
@@ -123,6 +123,7 @@ export async function viewHome() {
     ${kpis}
     ${aporteCard(aporte, state.month, falta && prevMes ? prevMes : null)}
     ${metasCard(metas, state.month, { compacto: true })}
+    ${state.uso === 'Todos' ? objetivosCard(objetivos, { compacto: true }) : ''}
     ${state.uso === 'Todos' && state.month === state.today.slice(0, 7) ? livreCard(livre) : ''}
     ${state.uso === 'Todos' ? patrimonioCard(patrimonioTotal(accounts, invest), accounts, invest) : ''}
     ${saldosCard(accounts)}

@@ -1,13 +1,14 @@
 // Tela Investir: carteira, alertas, vencimentos, rentabilidade e liquidez.
 
-import { api } from './api.js?v=1.20.5';
+import { api } from './api.js?v=1.21.0';
 import {
   esc, fmtMoney, fmtPct, fmtMonthShort, fmtDate, daysBetween, vBars, stacked, badge, bankAvatar,
-} from './ui.js?v=1.20.5';
-import { prazoResgate } from './analise.js?v=1.20.5';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.20.5';
-import { porque } from './porque.js?v=1.20.5';
-import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.20.5';
+} from './ui.js?v=1.21.0';
+import { prazoResgate } from './analise.js?v=1.21.0';
+import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.21.0';
+import { porque } from './porque.js?v=1.21.0';
+import { objetivosCard } from './blocos.js?v=1.21.0';
+import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.21.0';
 
 function liquidezHtml(itens) {
   const valor = (i) => (i.liquidoHoje != null ? i.liquidoHoje : i.saldo || 0);
@@ -92,7 +93,7 @@ export async function viewInvestimentos(param) {
     const { itens } = await api.investments();
     return mount(investSeg('liquidez') + liquidezHtml(itens));
   }
-  const inv = await api.investments();
+  const [inv, objetivos] = await Promise.all([api.investments(), api.objetivos(state.today)]);
   const { itens: raw, patrimonio } = inv;
   const rent = calcularRentabilidade(inv, state.today);
   const itens = [...raw].sort((a, b) => (b.saldo || 0) - (a.saldo || 0));
@@ -112,6 +113,7 @@ export async function viewInvestimentos(param) {
     ${card('Agenda de vencimentos · 90 dias', agenda.length
       ? `<ul class="list">${agenda.map((i) => { const d = daysBetween(state.today, i.vencimento); return `<li class="row"><div><strong>${esc(i.produto)}</strong><span class="sub">${esc(i.instituicao)} · ${fmtDate(i.vencimento)} · ${fmtMoney(i.saldo)}</span></div>${badge(d < 0 ? 'Vencido' : d === 0 ? 'Hoje' : `${d} dias`, d <= 30 ? 'bad' : 'warn')}</li>`; }).join('')}</ul>`
       : '<p class="muted">Nada vence nos próximos 90 dias.</p>')}
+    ${objetivosCard(objetivos)}
     ${evolucaoCard(patrimonio, itens.length)}
     ${rentabilidadeCard(rent, { card, modo: state.rentModo })}
     ${porBancoCard(itens, total)}

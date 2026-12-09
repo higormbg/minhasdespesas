@@ -133,3 +133,10 @@ export const LEMBRETES = [
   { id: 'L03', item: 'Seguro do carro', tipo: 'Seguro', vence: '2027-08-19', repete: 12, avisar: 30, valor: 2400, como: 'Cotar antes de renovar.', feitoEm: null, feitoPor: '', anterior: null },
   { id: 'L04', item: 'Trocar a chave de segurança do app', tipo: 'Sistema', vence: '2027-11-27', repete: 12, avisar: 30, valor: null, como: 'Gerar a chave nova no projeto da API.', feitoEm: null, feitoPor: '', anterior: null },
 ];
+
+// Objetivos (aba Objetivos): o guardado vem dos investimentos com o mesmo nome na coluna Objetivo.
+export const OBJETIVOS = [
+  { nome: 'Viagem', alvo: 30000, data: '2027-07-31', aParte: 0, obs: 'Férias de julho' },
+  { nome: 'Reserva de emergência', alvo: 40000, data: null, aParte: 2000, obs: '' },
+  { nome: 'Troca de carro', alvo: 60000, data: '2028-12-31', aParte: 0, obs: '' },
+];
