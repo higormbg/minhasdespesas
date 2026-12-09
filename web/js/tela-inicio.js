@@ -1,14 +1,14 @@
 // Tela Início: a pagar, lembretes, resumo do mês, aporte, metas, dinheiro livre, patrimônio e saldos.
 
-import { api } from './api.js?v=1.20.4';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.20.4';
-import { porque } from './porque.js?v=1.20.4';
+import { api } from './api.js?v=1.20.5';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.20.5';
+import { porque } from './porque.js?v=1.20.5';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.20.4';
+} from './nucleo.js?v=1.20.5';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, insightItem, setOF, txItem,
-} from './blocos.js?v=1.20.4';
+} from './blocos.js?v=1.20.5';
 
 const billsByKey = new Map();
 

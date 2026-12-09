@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.20.4';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.20.4';
+import { CONFIG } from './config.js?v=1.20.5';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.20.5';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -75,17 +75,63 @@ function clearLocal() {
 }
 if (!DEMO && storageGet(SESSION_KEY) && !sessionValid()) clearLocal();
 
+// Tempo-limite das chamadas: o Apps Script "frio" leva alguns segundos para acordar, e montar o
+// snapshot do zero leva mais. Sem limite, sinal ruim deixava o "Salvando…" girando para sempre.
+const TEMPO_LIMITE_MS = { 'data.snapshot': 45000 };
+const TEMPO_LIMITE_PADRAO_MS = 25000;
+
+function erroRede(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+/** Lê a resposta da API. Erro do Google (página HTML, cota, servidor fora) vira mensagem clara. */
+export function lerResposta(status, texto) {
+  try {
+    const data = JSON.parse(texto);
+    if (data && typeof data === 'object') return data;
+  } catch { /* não era JSON */ }
+  throw erroRede('BAD_RESPONSE', status >= 500 || status === 429
+    ? 'O servidor do Google está ocupado. Tente de novo em instantes.'
+    : 'Resposta inesperada do servidor. Tente de novo em instantes.');
+}
+
+// Código do envio de um lançamento novo. Se o envio falhou (tempo esgotado, sem rede) e a pessoa
+// toca em Salvar de novo com os mesmos dados, vai o mesmo código: se a primeira tentativa chegou
+// a gravar, a API reconhece e não grava duas vezes. Dados diferentes geram código novo.
+let envioPendente = null;
+export function nonceDoEnvio(input, agora = Date.now()) {
+  const chave = JSON.stringify(input);
+  if (envioPendente && envioPendente.chave === chave && agora - envioPendente.em < 9 * 60 * 1000) return envioPendente.nonce;
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
+  envioPendente = { chave, nonce, em: agora };
+  return nonce;
+}
+
 async function request(action, params = {}) {
   if (!CONFIG.API_URL) throw new Error('API_URL não configurada.');
   const body = JSON.stringify({ action, params, session: storageGet(SESSION_KEY) });
-  // text/plain evita o preflight de CORS, que o Apps Script não trata.
-  const res = await fetch(CONFIG.API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body,
-    redirect: 'follow',
-  });
-  const data = await res.json();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TEMPO_LIMITE_MS[action] || TEMPO_LIMITE_PADRAO_MS);
+  let data;
+  try {
+    // text/plain evita o preflight de CORS, que o Apps Script não trata.
+    const res = await fetch(CONFIG.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body,
+      redirect: 'follow',
+      signal: ctrl.signal,
+    });
+    data = lerResposta(res.status, await res.text());
+  } catch (e) {
+    if (e.code === 'BAD_RESPONSE') throw e;
+    if (e.name === 'AbortError') throw erroRede('TIMEOUT', 'O servidor não respondeu a tempo. Confira a conexão e tente de novo.');
+    throw erroRede('OFFLINE', 'Sem conexão com o servidor. Confira a internet e tente de novo.');
+  } finally {
+    clearTimeout(timer);
+  }
   // Sessão renovada pela API (faltando poucos dias para vencer): guarda a nova.
   if (data.ok && typeof data.session === 'string' && data.session.length < 2048) storageSet(SESSION_KEY, data.session);
   if (!data.ok) {
@@ -204,7 +250,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.20.4'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.20.5'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -964,7 +1010,7 @@ export const api = {
 
   /** Grava um lançamento manual (API valida tudo de novo) e baixa os dados atualizados. */
   async createTx(input) {
-    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const nonce = nonceDoEnvio(input);
     if (DEMO) {
       const d = await load();
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
@@ -976,6 +1022,7 @@ export const api = {
       return { ok: true };
     }
     const res = await request('tx.create', { ...input, nonce });
+    envioPendente = null;
     // Mostra na hora (sem esperar a planilha remontar o snapshot) e confirma em segundo plano.
     if (dataset && Array.isArray(dataset.tx)) {
       const v = input.tipo === 'Despesa' ? -input.valor : input.valor;
