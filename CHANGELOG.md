@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.22.1 · 10/12/2026
+
+- **Painel do Início:** "Gasto hoje", que quase sempre ficava zerado porque o Open Finance traz as compras com atraso, virou **"Gasto até hoje"**: as despesas do mês pela data da compra até hoje.
+  - Embaixo aparece quanto foi gasto no mesmo período do mês passado; o valor fica em vermelho se o mês atual estiver mais de 10% acima.
+  - Ao tocar, mostra o gasto por categoria.
+- O patrimônio de 7 dígitos não corta mais no painel.
+
 ## API e arquivador · 09/12/2026
 
 - **Insights com validade:** coluna nova "Vale ate" na aba Insights. Depois dessa data, o insight some do app e do e-mail do dia 1. A rotina reescreve os insights todo dia 1 com base no mês que fechou.
