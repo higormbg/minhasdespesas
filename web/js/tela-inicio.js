@@ -2,15 +2,15 @@
 // prevista do mês, patrimônio), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.22.0';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast } from './ui.js?v=1.22.0';
-import { porque } from './porque.js?v=1.22.0';
+import { api } from './api.js?v=1.22.1';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.22.1';
+import { porque } from './porque.js?v=1.22.1';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.22.0';
+} from './nucleo.js?v=1.22.1';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, setOF, txItem,
-} from './blocos.js?v=1.22.0';
+} from './blocos.js?v=1.22.1';
 
 const billsByKey = new Map();
 
@@ -68,13 +68,26 @@ function saldosCard(accounts) {
 }
 
 /**
- * Painel do topo, o essencial de hoje: dinheiro nas contas correntes, gasto de hoje (o que já
- * chegou pelo Open Finance ou pelo app), quanto deve sobrar no mês e o patrimônio. Cada valor
- * abre a explicação; cada bloco leva ao detalhe.
+ * Painel do topo, o essencial de hoje: dinheiro nas contas correntes, gasto do mês até hoje (pela
+ * data da compra, comparado com o mesmo período do mês passado), quanto deve sobrar no mês e o
+ * patrimônio. Cada valor abre a explicação; cada bloco leva ao detalhe.
  */
 function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf }) {
-  const txHoje = d.tx.filter((t) => t.d === state.today && t.t === 'Despesa');
-  const gastoHoje = -txHoje.reduce((s, t) => s + t.v, 0);
+  // Gasto do mês até hoje, pela data da compra (o Open Finance traz as compras com atraso, então
+  // "gasto de hoje" quase sempre ficava zerado). Compara com o mesmo pedaço do mês passado.
+  const mes = state.today.slice(0, 7);
+  const diaHoje = Number(state.today.slice(8, 10));
+  const mesAnt = shiftMonth(mes, -1);
+  const ateAnt = `${mesAnt}-${String(Math.min(diaHoje, diasNoMes(mesAnt))).padStart(2, '0')}`;
+  const desp = (t) => t.t === 'Despesa';
+  const txMes = d.tx.filter((t) => desp(t) && t.d.startsWith(mes) && t.d <= state.today);
+  const gasto = -txMes.reduce((s, t) => s + t.v, 0);
+  const gastoAnt = -d.tx.filter((t) => desp(t) && t.d.startsWith(mesAnt) && t.d <= ateAnt).reduce((s, t) => s + t.v, 0);
+  const porCat = {};
+  txMes.forEach((t) => { porCat[t.c || 'Sem categoria'] = (porCat[t.c || 'Sem categoria'] || 0) - t.v; });
+  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+  const passosCat = [...cats.slice(0, 8).map(([c, v]) => ({ rot: c, v })),
+    ...(cats.length > 8 ? [{ rot: `Outras (${cats.length - 8})`, v: cats.slice(8).reduce((s, [, v]) => s + v, 0) }] : [])];
   const pat = patrimonioTotal(accounts, invest);
   const caixa = livre ? livre.caixa : null;
   const fim = sum.saldo + falta;
@@ -84,12 +97,12 @@ function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf })
     ${caixa != null ? cel('#/mais/contas', 'Nas contas agora', porque(fmtMoney(caixa), () => explicar('lista', 'Nas contas agora',
     'Saldo das contas correntes e da carteira, pelo último saldo que chegou de cada banco. Ficam de fora Wise e Avenue, vales e aplicações.',
     livre.contas.map((c) => ({ rot: c.nome, v: c.saldo })), caixa, 'Aba Contas (saldo conferido pelo Open Finance ou pelos extratos).')), 'contas correntes', caixa < 0 ? 'neg' : '') : ''}
-    ${cel(lancHref({ mes: state.today.slice(0, 7), dia: state.today, tipo: 'Despesa' }), 'Gasto hoje', porque(fmtMoney(gastoHoje), () => explicar('lista', 'Gasto hoje',
-    'Despesas com a data de hoje que já chegaram. O Open Finance traz as compras três vezes por dia: uma compra de agora pode levar algumas horas para aparecer.',
-    txHoje.map((t) => ({ rot: maskDesc(t.s, t.c || 'Despesa'), sub: t.a, v: -t.v })), gastoHoje, 'Aba Lancamentos (data de hoje).')), `no mês: ${fmtMoney(sum.despesas)}`)}
+    ${cel(lancHref({ mes, tipo: 'Despesa' }), 'Gasto até hoje', porque(fmtMoney(gasto), () => explicar('lista', `Gasto até hoje (${fmtDate(state.today).slice(0, 5)})`,
+    `Despesas de ${fmtMonth(mes)} com data de compra até hoje, por categoria. É o que já foi gasto, mesmo que a fatura do cartão vença depois. Compras dos últimos dias podem levar até 2 dias para chegar pelo Open Finance. No mesmo período do mês passado (até ${fmtDate(ateAnt).slice(0, 5)}): ${fmtMoney(gastoAnt)}.`,
+    passosCat, gasto, 'Aba Lancamentos (despesas pela data da compra).')), gastoAnt > 0 ? `até ${fmtDate(ateAnt).slice(0, 5)}: ${fmtMoney(gastoAnt)}` : '', gastoAnt > 0 && gasto > gastoAnt * 1.1 ? 'neg' : '')}
     ${cel(falta ? '#/previsto' : lancHref({}), falta ? 'Deve sobrar no mês' : 'Sobra do mês', falta ? pf('saldo', fmtMoney(fim)) : pk('saldo', fmtMoney(sum.saldo)),
     falta && prevMes ? `até hoje: ${fmtMoney(sum.saldo)}` : 'receitas − despesas', (falta ? fim : sum.saldo) >= 0 ? 'pos' : 'neg')}
-    ${cel('#/investimentos', 'Patrimônio', porque(fmtMoney(pat.total), () => explicar('patrimonio', 'total', { accounts, invest, p: pat, links: pqLinks() })), `investido ${fmtMoney(pat.investido)}`)}
+    ${cel('#/investimentos', 'Patrimônio', porque(fmtMoney(pat.total), () => explicar('patrimonio', 'total', { accounts, invest, p: pat, links: pqLinks() })), `investido ${fmtMoney(pat.investido)}`, Math.abs(pat.total) >= 1e6 ? 'pn-longo' : '')}
   </div></section>`;
 }
 
