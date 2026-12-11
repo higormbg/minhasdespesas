@@ -3,7 +3,8 @@
 // antes disso, estimado pelas taxas contratadas da carteira de hoje (linha tracejada).
 // Desde a aplicação: quanto cada investimento rendeu contra o CDI e o IPCA do mesmo período.
 
-import { esc, fmtMoneyShort, fmtMonthShort, diasNoMes, shiftMonth, isHidden } from './ui.js?v=1.22.1';
+import { esc, fmtMoney, fmtMoneyShort, fmtCompact, fmtMonth, fmtMonthShort, diasNoMes, shiftMonth, isHidden } from './ui.js?v=1.23.0';
+import { pqAttrs } from './porque.js?v=1.23.0';
 
 const pct2 = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct0 = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
@@ -184,4 +185,103 @@ export function rentabilidadeCard(a, { card, modo = 'mes' }) {
     ${fora.length ? `<p class="fine">Fora da conta (pagam juros ou amortizam, então o saldo de hoje não mostra tudo o que já rendeu): ${fora.map((p) => esc(p.produto)).join(', ')}.</p>` : ''}</details>` : '';
 
   return card('Carteira x CDI x inflação', `${desde}${seg}${grafico(a, modo)}${legenda}${resumo}${tabela}${listaProd}<p class="fine">${nota}</p>`);
+}
+
+
+// ---------- Rendimentos por mês, em R$ ----------
+// Dois jeitos de render: o que paga no caminho (cupom de COE e CRA, juros de debênture, FII,
+// rendimento da conta) cai na conta corrente; o resto (CDB, LCI, Tesouro sem juros, fundos)
+// fica rendendo dentro da aplicação e entra na planilha no dia 1 do mês seguinte.
+
+const PAGA_EM_CONTA = /cupom|com juros|^(CRA|CRI|Deb[êe]nture|FII)\b|LCP Renda|Soberano Renda/i;
+
+/**
+ * Quanto as aplicações que rendem no patrimônio devem render no mês atual, pelas taxas
+ * contratadas e pelo último CDI e IPCA mensais publicados. Fica de fora o que paga no caminho
+ * (isso aparece quando cai na conta) e cripto.
+ */
+export function estimativaRendimentoMes(inv, today) {
+  const indices = [...(inv?.indices || [])].reverse();
+  const idx = indices.find((x) => x.cdi != null && x.ipca != null) || indices.find((x) => x.cdi != null);
+  if (!idx) return null;
+  const itens = [];
+  (inv.itens || []).forEach((i) => {
+    if (!((i.saldo || 0) > 0) || i.classe === 'Cripto' || PAGA_EM_CONTA.test(i.produto || '')) return;
+    const r = taxaMes(i, idx);
+    if (r != null) itens.push({ rot: i.produto, sub: i.plataforma || i.instituicao || '', v: i.saldo * r });
+  });
+  const mes = itens.reduce((t, i) => t + i.v, 0);
+  const dia = Number(today.slice(8, 10));
+  return { mes, ateHoje: (mes * dia) / diasNoMes(today.slice(0, 7)), itens: itens.sort((a, b) => b.v - a.v), base: idx.mes };
+}
+
+function explicaMes(l, est, explicar) {
+  const passos = l.contas.map((c) => ({ rot: c.nome, sub: c.naConta ? 'caiu na conta' : 'rendeu na aplicação', v: c.v }));
+  let oque = `Rendimentos lançados em ${fmtMonth(l.mes)}: ${fmtMoney(l.conta)} caíram na conta (cupons, FII, juros, rendimento da conta) e ${fmtMoney(l.aplic)} renderam dentro das aplicações.`;
+  let total = l.total;
+  if (l.atual && est) {
+    passos.push({ rot: 'Aplicações (estimado, mês todo)', sub: `pelas taxas contratadas; entra no dia 1`, v: est.mes });
+    total += est.mes;
+    oque = `Em ${fmtMonth(l.mes)}, até agora, ${fmtMoney(l.conta)} caíram na conta. O que rende dentro das aplicações só entra no dia 1 do mês que vem: pelas taxas contratadas e pelo CDI e IPCA de ${fmtMonthShort(est.base)}, devem ser uns ${fmtMoney(est.mes)} no mês (${fmtMoney(est.ateHoje)} até hoje). Maiores: ${est.itens.slice(0, 3).map((i) => `${i.rot} ${fmtMoney(i.v)}`).join(', ')}.`;
+  }
+  if (l.parcial) oque += ' Mês parcial: parte do que rendeu nas aplicações entrou como ajuste de saldo na ligação de um banco ao Open Finance.';
+  return explicar('lista', `Rendimentos · ${fmtMonth(l.mes)}`, oque, passos, total, 'Aba Lancamentos (categoria Rendimentos) e, no mês atual, aba Investimentos (taxas) com o CDI e o IPCA do Banco Central.');
+}
+
+/** Barras empilhadas: nas aplicações (embaixo), na conta (em cima) e o estimado do mês atual (hachurado). */
+function barrasRendimento(L, est, media, explicar) {
+  const W = 340, H = 190, esq = 40, dir = 6, topo = 10, base = 22;
+  const alt = (l) => Math.max(0, l.aplic) + Math.max(0, l.conta) + (l.atual && est ? est.mes : 0);
+  const max = Math.max(1, ...L.map(alt), media || 0) * 1.08;
+  const y = (v) => topo + (1 - v / max) * (H - topo - base);
+  const passo = (W - esq - dir) / L.length;
+  const larg = Math.min(18, passo * 0.62);
+  const ticks = [0, max / 2, max * (1 / 1.08)].map((v) => Math.round(v / 100) * 100);
+  const grade = ticks.map((t) => `<line class="rc-grid" x1="${esq}" x2="${W - dir}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}"></line>${isHidden() ? '' : `<text class="rc-tick" x="${esq - 4}" y="${(y(t) + 3).toFixed(1)}" text-anchor="end">${esc(fmtCompact(t))}</text>`}`).join('');
+  const barras = L.map((l, k) => {
+    const x = esq + k * passo + (passo - larg) / 2;
+    const seg = [];
+    let acc = 0;
+    const bloco = (v, cls) => {
+      if (!(v > 0)) return;
+      const y1 = y(acc + v), y0 = y(acc);
+      // 2px de folga entre os pedaços da mesma barra.
+      const h = Math.max(1, y0 - y1 - (acc > 0 ? 2 : 0));
+      seg.push(`<rect class="${cls}" x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${larg.toFixed(1)}" height="${h.toFixed(1)}" rx="3"></rect>`);
+      acc += v;
+    };
+    bloco(l.aplic, 'rd-aplic');
+    bloco(l.conta, 'rd-conta');
+    if (l.atual && est) bloco(est.mes, 'rd-est');
+    const rot = L.length > 8 && (L.length - 1 - k) % 2 ? '' : `<text class="rc-lab" x="${(x + larg / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(fmtMonthShort(l.mes).slice(0, 3))}${l.parcial ? '*' : ''}</text>`;
+    const valor = l.total + (l.atual && est ? est.mes : 0);
+    // Área de toque da coluna inteira, maior que a barra.
+    return `<g class="rd-col${l.atual ? ' is-atual' : ''}" ${pqAttrs(() => explicaMes(l, est, explicar))} aria-label="${esc(fmtMonth(l.mes))}: ${esc(fmtMoney(valor))}">
+      <rect class="rd-hit" x="${(esq + k * passo).toFixed(1)}" y="${topo}" width="${passo.toFixed(1)}" height="${H - topo - base}"></rect>${seg.join('')}${rot}</g>`;
+  }).join('');
+  const linhaMedia = media > 0 ? `<line class="rd-media" x1="${esq}" x2="${W - dir}" y1="${y(media).toFixed(1)}" y2="${y(media).toFixed(1)}"></line>` : '';
+  return `<svg class="rentchart rdchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rendimentos por mês em reais, nas aplicações e na conta">
+    <defs><pattern id="rd-hachura" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="rd-hach-fundo" width="6" height="6"></rect><line class="rd-hach" x1="0" y1="0" x2="0" y2="6"></line></pattern></defs>
+    ${grade}${barras}${linhaMedia}</svg>`;
+}
+
+/**
+ * Card "Rendimentos por mês": quanto o dinheiro rendeu em R$, sem contar aportes e resgates,
+ * separado entre o que caiu na conta e o que rendeu dentro das aplicações.
+ */
+export function rendimentosCard(L, est, { card, explicar }) {
+  if (!L.some((l) => l.total) && !est) return '';
+  const completos = L.filter((l) => !l.atual && !l.parcial && l.total > 0);
+  const media = completos.length ? completos.reduce((t, l) => t + l.total, 0) / completos.length : 0;
+  const atual = L[L.length - 1];
+  const lead = media
+    ? `<p class="lead-txt">Média de <strong>${fmtMoney(media)}</strong> por mês nos últimos ${completos.length} meses, uns ${fmtMoney(media / 30)} por dia.</p>`
+    : '';
+  const agora = atual && atual.atual
+    ? `<p class="fine rd-agora">Em ${esc(fmtMonth(atual.mes))}: ${fmtMoney(atual.conta)} já caíram na conta${est ? `; nas aplicações, devem render uns ${fmtMoney(est.mes)} no mês (entram na planilha no dia 1)` : ''}.</p>`
+    : '';
+  const legenda = `<div class="legend-inline rc-legend rd-legend"><span><i class="rd-sw rd-aplic"></i>Rendeu na aplicação</span><span><i class="rd-sw rd-conta"></i>Caiu na conta</span>${est ? '<span><i class="rd-sw rd-est"></i>Estimado</span>' : ''}${media ? '<span><i class="rd-sw rd-media"></i>Média</span>' : ''}</div>`;
+  const parcial = L.some((l) => l.parcial) ? '* Mês parcial: parte do rendimento das aplicações entrou como ajuste de saldo na ligação de um banco ao Open Finance. ' : '';
+  return card('Rendimentos por mês', `${lead}${barrasRendimento(L, est, media, explicar)}${legenda}${agora}
+    <p class="fine">Caiu na conta: cupons de COE, CRA e debêntures, FII, juros do fundo e o rendimento das contas. Rendeu na aplicação: CDB, LCI, Tesouro, fundos e cofrinhos, que só aumentam o saldo. Não conta aportes nem resgates. ${parcial}Toque numa barra para ver de onde veio.</p>`);
 }

@@ -2,9 +2,9 @@
 // sai versão nova, o app descobre sozinho (ao abrir, ao voltar para ele e a cada 30 min) e mostra
 // a barra "Atualizar"; o toque baixa a versão nova e recarrega, sem fechar e abrir o app.
 
-import { CONFIG } from './config.js?v=1.22.1';
-import { toast } from './ui.js?v=1.22.1';
-import { registrarAcoes } from './nucleo.js?v=1.22.1';
+import { CONFIG } from './config.js?v=1.23.0';
+import { toast } from './ui.js?v=1.23.0';
+import { registrarAcoes } from './nucleo.js?v=1.23.0';
 
 /** Versão publicada no site, lida do sw.js direto do servidor (o ?t= fura o cache da CDN). */
 async function versaoPublicada() {

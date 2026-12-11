@@ -991,3 +991,20 @@ html.pq-aberto { overflow: hidden; }
 .pn-val.pn-longo { font-size: 17px; letter-spacing: -.01em; }
 .pn-sub { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sec-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 4px 6px; }
+
+/* Rendimentos por mês (Investir): aplicação embaixo, conta em cima, estimado hachurado. */
+.rdchart .rd-hit { fill: transparent; }
+.rdchart .rd-col { cursor: pointer; outline: none; }
+.rdchart .rd-col:focus-visible .rd-hit, .rdchart .rd-col:hover .rd-hit { fill: var(--surface-2); }
+.rdchart .rd-aplic { fill: var(--c0); }
+.rdchart .rd-conta { fill: var(--c1); }
+.rdchart .rd-est { fill: url(#rd-hachura); stroke: var(--c0); stroke-width: 1; }
+.rdchart .rd-hach { stroke: var(--c0); stroke-width: 2; }
+.rdchart .rd-hach-fundo { fill: var(--surface); }
+.rdchart .rd-media { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
+.rd-legend .rd-sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.rd-legend .rd-sw.rd-aplic { background: var(--c0); }
+.rd-legend .rd-sw.rd-conta { background: var(--c1); }
+.rd-legend .rd-sw.rd-est { background: repeating-linear-gradient(45deg, var(--c0) 0 2px, transparent 2px 5px); border: 1px solid var(--c0); }
+.rd-legend .rd-sw.rd-media { width: 14px; height: 0; border-top: 1px dashed var(--text); border-radius: 0; opacity: .7; }
+.rd-agora { margin-top: 6px; }
