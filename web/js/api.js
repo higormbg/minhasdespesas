@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.23.0';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.23.0';
+import { CONFIG } from './config.js?v=1.23.1';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.23.1';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -251,7 +251,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.23.0'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.23.1'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -942,6 +942,8 @@ export const api = {
   async insights() { return (await load()).insights; },
   /** Snapshot inteiro (somente leitura), para a aba Análise. */
   async dataset() { return atual(); },
+  /** Os dados sempre pela data da compra, qualquer que seja a chave Pagamento/Compra. */
+  async datasetCompra() { return load(); },
   /** 'pagamento' (vencimento da fatura) ou 'compra' (dia da compra). */
   visao() { return visao; },
   setVisao(v) {

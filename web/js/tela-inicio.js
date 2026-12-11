@@ -2,15 +2,15 @@
 // prevista do mês, patrimônio), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.23.0';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.23.0';
-import { porque } from './porque.js?v=1.23.0';
+import { api } from './api.js?v=1.23.1';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.23.1';
+import { porque } from './porque.js?v=1.23.1';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.23.0';
+} from './nucleo.js?v=1.23.1';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, setOF, txItem,
-} from './blocos.js?v=1.23.0';
+} from './blocos.js?v=1.23.1';
 
 const billsByKey = new Map();
 
@@ -112,7 +112,7 @@ export async function viewHome() {
   const [sum, lembs, , accounts, invest, contas, forecast, metas, livre, revisar, objetivos, d] = await Promise.all([
     api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then(setOF),
     api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
-    api.metas(state.month), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today), api.dataset(),
+    api.metas(state.month), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today), api.datasetCompra(),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)

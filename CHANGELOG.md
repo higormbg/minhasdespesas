@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.23.1 · 11/12/2026
+
+- **Painel do Início, "Gasto até hoje":** agora é sempre pela data da compra, como diz a explicação. Antes ele seguia a chave Pagamento/Compra dos Relatórios e, em Pagamento, somava as faturas que venceram no mês (por exemplo, a fatura da XP de 01/12, com compras de novembro). A comparação com o mês passado segue a mesma regra.
+
 ## 1.23.0 · 10/12/2026
 
 - **Rendimentos por mês (Investir):** gráfico novo, em R$, com quanto o dinheiro rendeu em cada um dos últimos 12 meses, sem contar aportes e resgates. Cada barra se divide em duas partes:
