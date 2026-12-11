@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.22.1';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.22.1';
+import { CONFIG } from './config.js?v=1.23.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.23.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -251,7 +251,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.22.1'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.23.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -641,6 +641,42 @@ function bills(d, today, dias) {
     .sort((a, b) => a.data.localeCompare(b.data) || (b.valor || 0) - (a.valor || 0));
 }
 
+// ---------- Rendimentos por mês (R$) ----------
+
+// Rendimento lançado numa conta do dia a dia "caiu na conta" (cupom, FII, rendimento da conta);
+// nas contas de investimento e FGTS, é o que ficou rendendo nas aplicações.
+const TIPOS_NA_CONTA = ['Conta corrente', 'Conta internacional', 'Dinheiro', 'Benefício'];
+
+/**
+ * Rendimentos lançados (categoria Rendimentos) por mês, separados em "na conta" e "nas
+ * aplicações", com o detalhe por conta. Os das aplicações entram no dia 1 do mês seguinte, então
+ * o mês atual ainda não os tem (a tela completa com uma estimativa). Mês com ajuste de saldo de
+ * rendimentos acumulados (carga inicial de um banco) fica marcado como parcial.
+ */
+export function rendimentosMensais(d, today, n = 12) {
+  const tipo = Object.fromEntries((d.accounts || []).map((a) => [a.nome, a.tipo]));
+  const mesAtual = today.slice(0, 7);
+  const meses = Array.from({ length: n }, (_, k) => shiftMonth(mesAtual, k - n + 1));
+  const porMes = Object.fromEntries(meses.map((m) => [m, { mes: m, conta: 0, aplic: 0, contas: {}, parcial: false }]));
+  d.tx.forEach((t) => {
+    const l = porMes[t.d.slice(0, 7)];
+    if (!l) return;
+    if (t.c === 'Rendimentos' && t.t === 'Receita') {
+      const naConta = TIPOS_NA_CONTA.includes(tipo[t.a]);
+      if (naConta) l.conta += t.v; else l.aplic += t.v;
+      const k = t.a || '—';
+      l.contas[k] = l.contas[k] || { nome: k, v: 0, naConta };
+      l.contas[k].v += t.v;
+    } else if (t.c === 'Saldo inicial' && /rendimento/i.test(t.s || '')) {
+      l.parcial = true;
+    }
+  });
+  return meses.map((m) => {
+    const l = porMes[m];
+    return { ...l, total: l.conta + l.aplic, atual: m === mesAtual, contas: Object.values(l.contas).sort((a, b) => b.v - a.v) };
+  });
+}
+
 // ---------- Objetivos (viagem, reserva, troca de carro) ----------
 
 /**
@@ -972,6 +1008,8 @@ export const api = {
 
   /** Lembretes com a situação em relação a hoje. */
   async lembretes(today) { return lembretes(await load(), today); },
+  /** Rendimentos lançados por mês (últimos 12), na conta e nas aplicações. */
+  async rendimentos(today) { return rendimentosMensais(await load(), today); },
   /** Objetivos com o quanto já foi guardado e quanto guardar por mês até a data. */
   async objetivos(today) { return objetivosDe(await load(), today); },
 

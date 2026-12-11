@@ -1,14 +1,14 @@
-// Tela Investir: carteira, alertas, vencimentos, rentabilidade e liquidez.
+// Tela Investir: carteira, alertas, vencimentos, rendimentos por mês, rentabilidade e liquidez.
 
-import { api } from './api.js?v=1.22.1';
+import { api } from './api.js?v=1.23.0';
 import {
   esc, fmtMoney, fmtPct, fmtMonthShort, fmtDate, daysBetween, vBars, stacked, badge, bankAvatar,
-} from './ui.js?v=1.22.1';
-import { prazoResgate } from './analise.js?v=1.22.1';
-import { calcularRentabilidade, rentabilidadeCard } from './rentabilidade.js?v=1.22.1';
-import { porque } from './porque.js?v=1.22.1';
-import { objetivosCard } from './blocos.js?v=1.22.1';
-import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.22.1';
+} from './ui.js?v=1.23.0';
+import { prazoResgate } from './analise.js?v=1.23.0';
+import { calcularRentabilidade, rentabilidadeCard, rendimentosCard, estimativaRendimentoMes } from './rentabilidade.js?v=1.23.0';
+import { porque } from './porque.js?v=1.23.0';
+import { objetivosCard } from './blocos.js?v=1.23.0';
+import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.23.0';
 
 function liquidezHtml(itens) {
   const valor = (i) => (i.liquidoHoje != null ? i.liquidoHoje : i.saldo || 0);
@@ -93,7 +93,7 @@ export async function viewInvestimentos(param) {
     const { itens } = await api.investments();
     return mount(investSeg('liquidez') + liquidezHtml(itens));
   }
-  const [inv, objetivos] = await Promise.all([api.investments(), api.objetivos(state.today)]);
+  const [inv, objetivos, rendMes] = await Promise.all([api.investments(), api.objetivos(state.today), api.rendimentos(state.today)]);
   const { itens: raw, patrimonio } = inv;
   const rent = calcularRentabilidade(inv, state.today);
   const itens = [...raw].sort((a, b) => (b.saldo || 0) - (a.saldo || 0));
@@ -115,6 +115,7 @@ export async function viewInvestimentos(param) {
       : '<p class="muted">Nada vence nos próximos 90 dias.</p>')}
     ${objetivosCard(objetivos)}
     ${evolucaoCard(patrimonio, itens.length)}
+    ${rendimentosCard(rendMes, estimativaRendimentoMes(inv, state.today), { card, explicar })}
     ${rentabilidadeCard(rent, { card, modo: state.rentModo })}
     ${porBancoCard(itens, total)}
     ${card(`Carteira · ${filtrados(itens).length}${state.invPlat ? ` · ${esc(state.invPlat)}` : ''}`, itens.length ? `<ul class="invest-list">${filtrados(itens).map(investItem).join('')}</ul>` : '<p class="muted">A carteira é preenchida a partir das posições exportadas de cada banco.</p>')}

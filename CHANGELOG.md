@@ -3,6 +3,15 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.23.0 · 10/12/2026
+
+- **Rendimentos por mês (Investir):** gráfico novo, em R$, com quanto o dinheiro rendeu em cada um dos últimos 12 meses, sem contar aportes e resgates. Cada barra se divide em duas partes:
+  - **Caiu na conta:** cupons de COE, CRA e debêntures, FII, juros do fundo e rendimento das contas.
+  - **Rendeu na aplicação:** CDB, LCI, Tesouro, fundos e cofrinhos, que só aumentam o saldo.
+
+  No mês atual, a parte das aplicações, que só entra na planilha no dia 1, aparece estimada pelas taxas contratadas, hachurada. A linha tracejada é a média dos meses completos, e a frase de cima diz quanto isso dá por dia. Ao tocar numa barra, aparece de que conta veio cada valor.
+- 2 testes novos (56 no total).
+
 ## 1.22.1 · 10/12/2026
 
 - **Painel do Início:** "Gasto hoje", que quase sempre ficava zerado porque o Open Finance traz as compras com atraso, virou **"Gasto até hoje"**: as despesas do mês pela data da compra até hoje.

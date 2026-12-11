@@ -2,15 +2,15 @@
 // prevista do mês, patrimônio), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.22.1';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.22.1';
-import { porque } from './porque.js?v=1.22.1';
+import { api } from './api.js?v=1.23.0';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.23.0';
+import { porque } from './porque.js?v=1.23.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.22.1';
+} from './nucleo.js?v=1.23.0';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, setOF, txItem,
-} from './blocos.js?v=1.22.1';
+} from './blocos.js?v=1.23.0';
 
 const billsByKey = new Map();
 
