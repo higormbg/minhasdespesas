@@ -31,6 +31,11 @@ function handlers_() {
   'tx.split': handleTxSplit_,
   'pay.mark': handlePayMark_,
   'lembrete.feito': handleLembreteMark_,
+  // Notificações no celular (Push.gs): chave pública, ligar e desligar neste aparelho, teste.
+  'push.chave': handlePushChave_,
+  'push.assinar': handlePushAssinar_,
+  'push.cancelar': handlePushCancelar_,
+  'push.teste': handlePushTeste_,
   };
 }
 

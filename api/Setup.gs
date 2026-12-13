@@ -33,6 +33,8 @@ function revokeAllSessions() {
 /** Mantém o cache do snapshot sempre pronto: abrir o app fica rápido mesmo depois de uma carga nova. */
 function warmCache() {
   handleSnapshot_({ fmt: 2 });
+  // Notificação do termômetro do dia (Push.gs), depois que a rotina escreve a frase.
+  try { avisarTermometro_(); } catch (e) { console.warn('Aviso do termômetro: ' + e); }
 }
 
 /** Rodar uma vez no editor: cria o gatilho que aquece o cache a cada 30 minutos. */

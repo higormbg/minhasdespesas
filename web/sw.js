@@ -2,7 +2,7 @@
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
 // Mantenha igual a CONFIG.VERSION (js/config.js). Mudar este valor publica uma versão nova.
-const VERSION = 'md-1.24.0';
+const VERSION = 'md-1.25.0';
 const SHELL = [
   './',
   './index.html',
@@ -83,4 +83,27 @@ self.addEventListener('fetch', (event) => {
     if (cached) return cached;
     return fetch(event.request);
   }));
+});
+
+// Aviso do termômetro (Web Push). A notificação chega sem conteúdo, de propósito: nenhum valor
+// passa pelo serviço de push da Apple/Google. O texto é fixo e os detalhes aparecem no app.
+self.addEventListener('push', (event) => {
+  event.waitUntil(self.registration.showNotification('Minhas Despesas', {
+    body: 'O termômetro do casal mudou. Toque para ver.',
+    icon: './assets/icons/icon-192.png',
+    badge: './assets/icons/icon-192.png',
+    tag: 'termometro',
+    data: { url: './#/inicio' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const alvo = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const aberta = janelas.find((c) => c.url.startsWith(self.registration.scope));
+    if (aberta) { await aberta.focus(); if ('navigate' in aberta) await aberta.navigate(alvo).catch(() => {}); return; }
+    await self.clients.openWindow(alvo);
+  })());
 });

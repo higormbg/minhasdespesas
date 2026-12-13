@@ -30,3 +30,15 @@ test('app: termômetro do dia vem da aba Insights e some quando vence', async ()
   const todos = await api.insights('2026-11-20');
   assert.ok(todos.length >= 2);
 });
+
+test('app: selo "novo" no termômetro só quando muda, e não na primeira vez do aparelho', async () => {
+  const { termoNovo } = await import('../../web/js/blocos.js');
+  const m = new Map();
+  const store = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) };
+  const a = { ate: '2026-12-12', titulo: '😱 Presentes estourou' };
+  assert.equal(termoNovo(a, store), false, 'primeira vez');
+  assert.equal(termoNovo(a, store), false, 'já visto');
+  assert.equal(termoNovo({ ...a, titulo: '💀 Presentes piorou' }, store), true, 'mudou');
+  assert.equal(termoNovo({ ...a, titulo: '💀 Presentes piorou' }, store), false, 'visto agora');
+  assert.equal(termoNovo(a, { getItem() { throw new Error('x'); } }), false, 'sem storage');
+});

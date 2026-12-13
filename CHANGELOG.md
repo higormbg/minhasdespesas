@@ -3,6 +3,13 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.25.0 · 13/12/2026
+
+- **Aviso do termômetro no celular:** em **Mais › Avisos no celular**, cada um ativa no seu iPhone (app aberto pelo ícone da Tela de Início, iOS 16.4 ou mais novo). Chega uma notificação quando o termômetro muda de carinha ou de recomendação (Pix, cartão, tanto faz ou segurar) e no dia 1. A notificação não traz valores: o texto é fixo e os detalhes aparecem ao abrir o app. Dá para mandar um teste e desligar.
+- **Selo "novo"** no termômetro do Início quando a frase mudou desde a última vez que o aparelho a mostrou.
+- API 1.14.0: envio padrão Web Push (VAPID, assinatura ES256 feita no próprio Apps Script, sem biblioteca externa). As chaves e os aparelhos ficam só nas propriedades do script. Conferência a cada 30 minutos, junto com o aquecimento do cache, entre 7h e 22h.
+- 6 testes novos (63 no total), incluindo a assinatura conferida contra a implementação de referência do Node.
+
 ## 1.24.0 · 12/12/2026
 
 - **Termômetro do casal no Início:** a frase do dia com a carinha (😎 🙂 😬 😟 😱 💀), que a rotina escreve todo dia na aba Insights, agora aparece logo abaixo do painel de hoje. Ao tocar, abre as metas do mês. Ela não aparecia porque os insights tinham saído do Início na 1.22.0.
