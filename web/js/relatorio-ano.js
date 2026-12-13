@@ -1,12 +1,40 @@
 // Relatórios › Ano: o período inteiro (ano, semestre ou 12 meses), um mês compensando o outro.
 
-import { txDoMes } from './api.js?v=1.25.0';
+import { txDoMes } from './api.js?v=1.25.1';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonthShort, fmtDate, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.25.0';
-import { porque } from './porque.js?v=1.25.0';
-import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.25.0';
-import { abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.25.0';
+} from './ui.js?v=1.25.1';
+import { porque } from './porque.js?v=1.25.1';
+import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.25.1';
+
+// Listas de categorias (Relatórios e relatório do período).
+/** Linha de fechamento das categorias: reembolsos recebidos abatem o gasto. */
+export function abatLinha(abat, liquido) {
+  return `<div class="abat"><span>Reembolsos recebidos</span><span class="pos">−${fmtMoney(abat)}</span></div>
+    <div class="abat abat-total"><span>Gasto líquido</span><strong>${fmtMoney(liquido)}</strong></div>`;
+}
+
+/** Despesas | Receitas (links) e o seletor de ordem das listas de categorias. */
+export function tipoCatSeg(tipo, href) {
+  return `<nav class="seg seg-sub" aria-label="Despesas ou receitas">${[['Despesa', 'Despesas'], ['Receita', 'Receitas']].map(([v, l]) => `<a href="${href(v)}" class="${tipo === v ? 'is-active' : ''}" ${tipo === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+}
+
+export function ordemCatSel(comVariacao) {
+  const ops = [['valor', 'Maior valor'], ['nome', 'Nome (A–Z)'], ...(comVariacao ? [['variacao', 'Maior alta']] : [])];
+  const cur = ops.some(([v]) => v === state.catOrdem) ? state.catOrdem : 'valor';
+  return `<select class="sel sel-mini" data-action="cat-ordem" aria-label="Ordenar categorias">${ops.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+}
+
+/** Ordena mantendo a cor de cada categoria (a cor segue a categoria, não a posição). */
+export function ordenarCats(lista, valor, variacao) {
+  const cor = new Map([...lista].sort((a, b) => valor(b) - valor(a)).map((c, i) => [c, i < 8 ? i : 9]));
+  const ord = state.catOrdem;
+  const out = [...lista];
+  if (ord === 'nome') out.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  else if (ord === 'variacao' && variacao) out.sort((a, b) => (variacao(b) ?? -Infinity) - (variacao(a) ?? -Infinity) || valor(b) - valor(a));
+  else out.sort((a, b) => valor(b) - valor(a));
+  return out.map((c) => ({ ...c, cor: cor.get(c) }));
+}
 
 /** Opções de período: cada ano com dados, seus semestres (quando diferem do ano) e os últimos 12 meses. */
 function periodos(months, today) {

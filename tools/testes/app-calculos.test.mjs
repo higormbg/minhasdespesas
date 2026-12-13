@@ -69,6 +69,22 @@ test('visão por vencimento da fatura só muda a data, nunca o valor total', asy
   igual(soma(porPagamento.tx), soma(d.tx));
 });
 
+test('Início força o vencimento: mesmo com "Compra" escolhido, resumo e metas saem por pagamento', async () => {
+  api.setVisao('pagamento');
+  const porPagamento = await api.dataset();
+  const m = porPagamento.months.find((x) => porPagamento.tx.some((t) => t.dc && t.d.startsWith(x)));
+  const pag = await api.summary(m, 'Todos');
+  const metasPag = await api.metas(m);
+  api.setVisao('compra');
+  assert.ok(m, 'há compras de cartão que mudam de mês');
+  assert.equal(api.visao(), 'compra');
+  igual((await api.summary(m, 'Todos', 'pagamento')).despesas, pag.despesas);
+  const metasForcadas = await api.metas(m, 'pagamento');
+  assert.equal(metasForcadas.visao, 'pagamento');
+  assert.deepEqual(metasForcadas.itens.map((i) => centavos(i.gasto)), metasPag.itens.map((i) => centavos(i.gasto)));
+  assert.notEqual(centavos((await api.summary(m, 'Todos')).despesas), centavos(pag.despesas), 'a chave Compra continua valendo fora do Início');
+});
+
 test('compra no cartão cai na fatura certa (fechamento e vencimento)', () => {
   const xp = { diaFechamento: 23, diaVencimento: 1 };
   assert.equal(vencimentoDaCompra('2026-12-22', xp), '2027-01-01');
