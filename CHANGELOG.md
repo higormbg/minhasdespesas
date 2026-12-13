@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.24.0 · 12/12/2026
+
+- **Termômetro do casal no Início:** a frase do dia com a carinha (😎 🙂 😬 😟 😱 💀), que a rotina escreve todo dia na aba Insights, agora aparece logo abaixo do painel de hoje. Ao tocar, abre as metas do mês. Ela não aparecia porque os insights tinham saído do Início na 1.22.0.
+- Os insights trazem a validade ("Vale ate") para o app: o que venceu some sozinho, inclusive o termômetro de ontem, mesmo antes de os dados mudarem.
+
 ## 1.23.1 · 11/12/2026
 
 - **Painel do Início, "Gasto até hoje":** agora é sempre pela data da compra, como diz a explicação. Antes ele seguia a chave Pagamento/Compra dos Relatórios e, em Pagamento, somava as faturas que venceram no mês (por exemplo, a fatura da XP de 01/12, com compras de novembro). A comparação com o mês passado segue a mesma regra.

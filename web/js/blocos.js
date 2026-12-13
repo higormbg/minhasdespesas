@@ -1,15 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.23.1';
+import { api } from './api.js?v=1.24.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
   donutSel, donutLimpa,
-} from './ui.js?v=1.23.1';
-import { porque } from './porque.js?v=1.23.1';
+} from './ui.js?v=1.24.0';
+import { porque } from './porque.js?v=1.24.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.23.1';
+} from './nucleo.js?v=1.24.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -198,7 +198,7 @@ export function metasCard(r, month, { compacto = false } = {}) {
 }
 
 export function insightItem(i) {
-  const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão' }[i.tipo] || 'Insight';
+  const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão', termometro: 'Termômetro do dia' }[i.tipo] || 'Insight';
   return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(i.texto))}</p></div></li>`;
 }
 
@@ -306,7 +306,7 @@ registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.23.1').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.24.0').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
@@ -410,4 +410,21 @@ export function pendentesDoMes(forecast, month) {
   if (state.uso !== 'Todos' || month < state.today.slice(0, 7)) return null;
   const f = forecast.find((x) => x.mes === month);
   return f ? { ...f, itens: f.itens.filter((i) => !i.fatura && (!i.status || i.status === 'Previsto')) } : null;
+}
+
+// ---------- Termômetro do casal ----------
+
+/**
+ * A frase do dia sobre o ritmo das metas, com a carinha (😎 🙂 😬 😟 😱 💀). A rotina escreve uma
+ * por dia na aba Insights; o toque leva às metas do mês.
+ */
+export function termometroCard(t) {
+  if (!t) return '';
+  const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*/u.exec(t.titulo || '');
+  const face = m ? m[1] : '🌡️';
+  const titulo = m ? t.titulo.slice(m[0].length) : t.titulo;
+  return `<section class="card termo"><a class="termo-in" href="#/relatorios/metas" aria-label="Termômetro do dia: ${esc(titulo)}">
+    <span class="termo-face" aria-hidden="true">${esc(face)}</span>
+    <div class="termo-txt"><span class="insight-tag">Termômetro do dia</span><strong>${esc(maskText(titulo))}</strong>
+    <p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(t.texto))}</p></div></a></section>`;
 }

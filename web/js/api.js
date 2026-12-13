@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.23.1';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.23.1';
+import { CONFIG } from './config.js?v=1.24.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.24.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -251,7 +251,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.23.1'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.24.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -939,7 +939,10 @@ export const api = {
   },
   /** Metas do mês, na visão escolhida (pagamento da fatura ou dia da compra). */
   async metas(month) { return { ...metasDoMes(await atual(), month), visao }; },
-  async insights() { return (await load()).insights; },
+  /** Insights ativos; com `today`, sem os que já venceram (o termômetro vale só no dia). */
+  async insights(today) { return (await load()).insights.filter((i) => !today || !i.ate || i.ate >= today); },
+  /** A frase do dia do termômetro do casal (a rotina escreve na aba Insights), se houver. */
+  async termometro(today) { return (await this.insights(today)).find((i) => i.tipo === 'termometro') || null; },
   /** Snapshot inteiro (somente leitura), para a aba Análise. */
   async dataset() { return atual(); },
   /** Os dados sempre pela data da compra, qualquer que seja a chave Pagamento/Compra. */
