@@ -2,11 +2,11 @@
 
 import { api } from './api.js?v=1.24.0';
 import {
-  esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, vBars, dayBars, stacked, donut, gBars, fmtNum,
+  esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, vBars, dayBars, stacked, donut, gBars, fmtNum, isHidden,
 } from './ui.js?v=1.24.0';
 import { porque } from './porque.js?v=1.24.0';
-import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar } from './nucleo.js?v=1.24.0';
-import { metasCard, aporteCard, pendentesDoMes, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.24.0';
+import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar, pqLinks } from './nucleo.js?v=1.24.0';
+import { metasCard, txItem, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './blocos.js?v=1.24.0';
 import { periodoHtml } from './relatorio-ano.js?v=1.24.0';
 
 const SEGS = [
@@ -183,4 +183,40 @@ export async function viewCategoria(cat) {
     ${card(`Lançamentos · ${fmtMonth(state.month)}`, d.lancamentos.length
       ? `<ul class="list">${d.lancamentos.map((t) => `<li class="row"><div><strong>${esc(maskDesc(t.descricao))}</strong><span class="sub">${fmtDate(t.data)} · ${esc(t.contaNome)} · ${esc(t.uso)}</span></div><span class="row-value">${fmtMoney(-t.valor)}</span></li>`).join('')}</ul>`
       : '<p class="muted">Nenhum lançamento neste mês.</p>')}`);
+}
+
+// ---------- Aporte do mês ----------
+
+/**
+ * Aporte do mês (Relatórios › Metas): sobra da renda do trabalho contra a meta de aporte. No mês
+ * atual ou futuro, soma o que ainda está previsto (prevMes: itens do Previsto que faltam).
+ */
+function aporteCard(a, month, prevMes) {
+  if (!a || !a.meta) return '';
+  const atualOuFuturo = month >= state.today.slice(0, 7);
+  // Mês atual ou futuro: soma o que ainda está previsto (salário, contas fixas), sem o dia a dia.
+  const falta = prevMes ? prevMes.itens.reduce((s, i) => s + i.valor, 0) : 0;
+  const sobraFim = a.sobra + falta;
+  const base = atualOuFuturo && prevMes ? sobraFim : a.sobra;
+  const pct = Math.max(0, Math.min(base / a.meta, 1)) * 100;
+  const st = base >= a.meta ? 'dentro' : base > 0 ? 'atencao' : 'acima';
+  const rot = base >= a.meta ? 'Meta batida' : base > 0 ? `Faltam ${fmtMoney(a.meta - base)}` : 'Gastou mais do que ganhou';
+  const rotFim = month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
+  const linhas = [
+    `Renda ${fmtMoney(a.renda)} − despesas ${fmtMoney(a.despesas)} = <b class="${a.sobra >= 0 ? 'pos' : 'neg'}">${fmtMoney(a.sobra)}</b>${atualOuFuturo && prevMes ? ` · ${rotFim}: <b class="${sobraFim >= 0 ? 'pos' : 'neg'}">${fmtMoney(sobraFim)}</b>` : ''}`,
+    a.aplicado != null ? `Aplicado nos investimentos no mês: <b>${fmtMoney(a.aplicado)}</b>` : null,
+  ].filter(Boolean);
+  return card(`Aporte · ${fmtMonth(month)}`, `<ul class="meta-list"><li><div class="meta-row st-${st}">
+      <div class="meta-top"><strong>Sobra para investir</strong><span class="meta-val">${porque(`${fmtMoney(base)} <em>de ${fmtMoney(a.meta)}</em>`, () => explicar('aporte', a, { month, pend: atualOuFuturo && prevMes ? prevMes.itens : null, links: pqLinks() }))}</span></div>
+      <div class="meta-bar" role="img" aria-label="${isHidden() ? 'Meta de aporte, valor oculto' : `${Math.round(pct)}% da meta de aporte`}"><i data-w="${pct.toFixed(1)}"></i></div>
+      <span class="meta-sub"><span class="meta-st">${esc(rot)}</span></span></div></li></ul>
+    <p class="fine">${linhas.join('<br>')}</p>
+    <p class="fine">Sobra = salários e outras receitas (sem rendimentos dos investimentos) menos as despesas do mês. Meta em Parametros › Meta de aporte mensal.</p>`);
+}
+
+/** Itens do Previsto que ainda faltam no mês (sem faturas, só o que não saiu no extrato). */
+function pendentesDoMes(forecast, month) {
+  if (state.uso !== 'Todos' || month < state.today.slice(0, 7)) return null;
+  const f = forecast.find((x) => x.mes === month);
+  return f ? { ...f, itens: f.itens.filter((i) => !i.fatura && (!i.status || i.status === 'Previsto')) } : null;
 }
