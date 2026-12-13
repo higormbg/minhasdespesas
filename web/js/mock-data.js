@@ -120,6 +120,7 @@ export const REIMBURSEMENTS = [
 ];
 
 export const INSIGHTS = [
+  { tipo: 'termometro', titulo: '😬 Restaurantes acima do ritmo: R$ 520 de R$ 600', texto: 'O ritmo até hoje era R$ 380: são R$ 140 a mais. Ontem ninguém pediu delivery 👏 Até o fim do mês, delivery só no fim de semana.', valor: 140, ate: null },
   { tipo: 'economia', titulo: 'Restaurantes subiu 26%', texto: 'Novembro ficou R$ 165 acima da média dos 3 meses anteriores, quase tudo em delivery de uso comum.', valor: 165 },
   { tipo: 'dinheiro-parado', titulo: 'R$ 12.400 parados em conta corrente', texto: 'O saldo do Banco Gama está acima da reserva do mês. Em uma aplicação de liquidez diária a 100% do CDI, renderia cerca de R$ 120 por mês.', valor: 120 },
   { tipo: 'vencimento', titulo: 'CDB vence em 18 dias', texto: 'CDB 120% CDI vence em 15/12. Vale decidir antes onde reaplicar os R$ 21.900.', valor: null },

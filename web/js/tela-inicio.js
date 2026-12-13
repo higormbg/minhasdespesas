@@ -1,16 +1,16 @@
-// Tela Início, do executivo para o detalhe: painel de hoje (saldo nas contas, gasto de hoje, sobra
-// prevista do mês, patrimônio), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
+// Tela Início, do executivo para o detalhe: painel de hoje (saldo nas contas, gasto até hoje, sobra
+// prevista do mês, patrimônio), o termômetro do casal (a frase do dia com carinha), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.23.1';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.23.1';
-import { porque } from './porque.js?v=1.23.1';
+import { api } from './api.js?v=1.24.0';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.24.0';
+import { porque } from './porque.js?v=1.24.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.23.1';
+} from './nucleo.js?v=1.24.0';
 import {
-  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, setOF, txItem,
-} from './blocos.js?v=1.23.1';
+  patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, termometroCard, setOF, txItem,
+} from './blocos.js?v=1.24.0';
 
 const billsByKey = new Map();
 
@@ -109,10 +109,11 @@ function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf })
 export async function viewHome() {
   // A chave Pagamento/Compra fica em Relatórios, Previsto e Análise; aqui vale a escolhida lá.
   renderTopbar({ monthPicker: true, visao: false });
-  const [sum, lembs, , accounts, invest, contas, forecast, metas, livre, revisar, objetivos, d] = await Promise.all([
+  const [sum, lembs, , accounts, invest, contas, forecast, metas, livre, revisar, objetivos, d, termo] = await Promise.all([
     api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then(setOF),
     api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
     api.metas(state.month), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today), api.datasetCompra(),
+    api.termometro(state.today),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
   // (Em meses futuros, na visão por pagamento, já há faturas de cartão; o salário só vem no Previsto.)
@@ -146,6 +147,7 @@ export async function viewHome() {
   const hoje = state.uso === 'Todos' && state.month === state.today.slice(0, 7);
   mount(`
     ${hoje ? painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf }) : ''}
+    ${hoje ? termometroCard(termo) : ''}
     ${aPagarCard(contas)}
     ${revisarCard(revisar)}
     ${lembretesCard(lembsSoltos)}

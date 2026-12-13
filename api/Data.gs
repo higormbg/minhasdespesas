@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.13.1'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.13.2'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -314,13 +314,17 @@ function handleObjetivos_() {
 function handleInsights_() {
   if (!temAba_('Insights')) return [];
   var hoje = iso_(new Date());
+  var ateDe = function (r) {
+    var v = r['Vale ate'], m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str_(v).trim());
+    return v instanceof Date ? iso_(v) : m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+  };
   return rows_('Insights').filter(function (r) {
     if (r['Ativo'] === 'Não' || !r['Titulo']) return false;
-    var v = r['Vale ate'], m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(str_(v).trim());
-    var ate = v instanceof Date ? iso_(v) : m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+    var ate = ateDe(r);
     return !ate || ate >= hoje;
   }).map(function (r) {
-    return { tipo: str_(r['Tipo']), titulo: str_(r['Titulo']), texto: str_(r['Texto']), valor: numOrNull_(r['Valor']) };
+    // "ate" vai junto: o app esconde sozinho o que venceu (o termômetro do casal vale só no dia).
+    return { tipo: str_(r['Tipo']), titulo: str_(r['Titulo']), texto: str_(r['Texto']), valor: numOrNull_(r['Valor']), ate: ateDe(r) || null };
   });
 }
 

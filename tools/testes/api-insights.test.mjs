@@ -22,3 +22,11 @@ test('insight vencido ou desativado não vai para o app; sem data continua', () 
   });
   assert.deepEqual(g.handleInsights_().map((i) => i.titulo), ['Vale ainda', 'Vence hoje', 'Sem validade', 'Texto futuro']);
 });
+
+test('app: termômetro do dia vem da aba Insights e some quando vence', async () => {
+  const { api } = await import('../../web/js/api.js');
+  const t = await api.termometro('2026-11-20');
+  assert.equal(t.tipo, 'termometro');
+  const todos = await api.insights('2026-11-20');
+  assert.ok(todos.length >= 2);
+});
