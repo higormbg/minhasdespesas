@@ -1,14 +1,20 @@
 // Tela Mais: lembretes, reembolsos, contas, insights, segurança (Face ID) e sobre.
 
-import { CONFIG } from './config.js?v=1.25.0';
-import { api } from './api.js?v=1.25.0';
-import { lock } from './lock.js?v=1.25.0';
-import { esc, fmtMoney, maskDesc, fmtDate, icon, badge, toast } from './ui.js?v=1.25.0';
-import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.25.0';
+import { CONFIG } from './config.js?v=1.25.1';
+import { api } from './api.js?v=1.25.1';
+import { lock } from './lock.js?v=1.25.1';
+import { esc, fmtMoney, maskDesc, maskText, isHidden, fmtDate, icon, badge, toast } from './ui.js?v=1.25.1';
+import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.25.1';
 import {
-  lembretesById, lembreteLinha, GRUPOS_SALDO, GRUPO_INVEST, grupoSaldos, linhaOpenFinance, insightItem, setOF,
-} from './blocos.js?v=1.25.0';
-import { conferirVersao } from './versao.js?v=1.25.0';
+  lembretesById, lembreteLinha, GRUPOS_SALDO, GRUPO_INVEST, grupoSaldos, linhaOpenFinance, setOF,
+} from './blocos.js?v=1.25.1';
+import { conferirVersao } from './versao.js?v=1.25.1';
+
+function insightItem(i) {
+  const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão', termometro: 'Termômetro do dia' }[i.tipo] || 'Insight';
+  return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(i.texto))}</p></div></li>`;
+}
+
 
 export async function viewMais(section) {
   if (section === 'insights') {

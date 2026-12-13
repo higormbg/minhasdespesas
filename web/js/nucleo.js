@@ -1,10 +1,10 @@
 // Núcleo compartilhado pelas telas: estado, preferências, topo, montagem da tela, links e a
 // central de ações (cada tela registra os botões dela; o app.js só despacha o evento).
 
-import { CONFIG } from './config.js?v=1.25.0';
-import { api } from './api.js?v=1.25.0';
-import { esc, fmtMonthShort, icon, applyDims, setHidden } from './ui.js?v=1.25.0';
-import { podarPorque } from './porque.js?v=1.25.0';
+import { CONFIG } from './config.js?v=1.25.1';
+import { api } from './api.js?v=1.25.1';
+import { esc, fmtMonthShort, icon, applyDims, setHidden } from './ui.js?v=1.25.1';
+import { podarPorque } from './porque.js?v=1.25.1';
 
 export function parseRoute() {
   const [route = 'inicio', ...rest] = location.hash.replace(/^#\/?/, '').split('/');
@@ -95,7 +95,7 @@ export const pqLinks = (extra = {}) => ({
   previsto: '#/previsto', contas: '#/mais/contas', investimentos: '#/investimentos', metas: '#/relatorios/metas', ...extra,
 });
 
-export const pqMes = async (month = state.month) => ({ d: await api.dataset(), month, uso: state.uso, visao: api.visao(), links: pqLinks() });
+export const pqMes = async (month = state.month, v) => ({ d: await api.dataset(v), month, uso: state.uso, visao: v || api.visao(), links: pqLinks() });
 
 export const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -124,4 +124,4 @@ export const nav = { route: null };
 export const redesenhar = () => nav.route({ keepScroll: true });
 
 /** Explicação de um número, carregada só no primeiro toque (explica.js não pesa na abertura). */
-export const explicar = (nome, ...args) => import('./explica.js?v=1.25.0').then((m) => m[nome](...args));
+export const explicar = (nome, ...args) => import('./explica.js?v=1.25.1').then((m) => m[nome](...args));

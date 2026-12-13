@@ -2,15 +2,15 @@
 // prevista do mês, patrimônio), o termômetro do casal (a frase do dia com carinha), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.25.0';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.25.0';
-import { porque } from './porque.js?v=1.25.0';
+import { api } from './api.js?v=1.25.1';
+import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.25.1';
+import { porque } from './porque.js?v=1.25.1';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.25.0';
+} from './nucleo.js?v=1.25.1';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, termometroCard, setOF, txItem,
-} from './blocos.js?v=1.25.0';
+} from './blocos.js?v=1.25.1';
 
 const billsByKey = new Map();
 
@@ -107,12 +107,15 @@ function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf })
 }
 
 export async function viewHome() {
-  // A chave Pagamento/Compra fica em Relatórios, Previsto e Análise; aqui vale a escolhida lá.
+  // O Início mostra o mês como sai do caixa: compra no cartão conta no vencimento da fatura,
+  // não importa o dia em que a fatura foi paga (pagar antes é transferência, não despesa).
+  // A chave Pagamento/Compra de Relatórios não muda o Início. Só o "Gasto até hoje" é pela compra.
   renderTopbar({ monthPicker: true, visao: false });
+  const V = 'pagamento';
   const [sum, lembs, , accounts, invest, contas, forecast, metas, livre, revisar, objetivos, d, termo] = await Promise.all([
-    api.summary(state.month, state.uso), api.lembretes(state.today), api.openFinance().then(setOF),
-    api.accounts(), api.investments(), api.bills(state.today), api.forecast(),
-    api.metas(state.month), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today), api.datasetCompra(),
+    api.summary(state.month, state.uso, V), api.lembretes(state.today), api.openFinance().then(setOF),
+    api.accounts(), api.investments(), api.bills(state.today), api.forecast(V),
+    api.metas(state.month, V), api.dinheiroLivre(state.today), api.aRevisar(), api.objetivos(state.today), api.datasetCompra(),
     api.termometro(state.today),
   ]);
   // Mês corrente ou futuro com entradas/saídas ainda previstas: mostra como o mês deve fechar.
@@ -128,7 +131,7 @@ export async function viewHome() {
   const taxaFim = falta && recFim > 0 ? (recFim - despFim) / recFim : null;
   // Mês futuro: o Previsto tem contas fixas, parcelas e salários, mas não o gasto do dia a dia.
   const rotFim = state.month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
-  const pk = (tipo, html) => porque(html, async () => explicar('mes', tipo, await pqMes()));
+  const pk = (tipo, html) => porque(html, async () => explicar('mes', tipo, await pqMes(state.month, V)));
   const pf = (tipo, html) => porque(html, () => explicar('mesFim', tipo, { sum, pend: prevMes.itens, month: state.month, futuro: state.month > state.today.slice(0, 7), links: pqLinks() }));
   const kpis = `<div class="kpis">
     <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${pk('receitas', fmtMoney(sum.receitas))}</strong>${falta && recFim !== sum.receitas ? `<em class="kpi-hint">${rotFim}: <b class="pos">${pf('receitas', fmtMoney(recFim))}</b></em>` : ''}</a>
@@ -152,6 +155,7 @@ export async function viewHome() {
     ${revisarCard(revisar)}
     ${lembretesCard(lembsSoltos)}
     <h2 class="sec-title">${esc(fmtMonth(state.month))}</h2>
+    <p class="fine sec-nota">Cartão pelo vencimento da fatura, mesmo se paga antes.</p>
     ${kpis}
     ${metasCard(metas, state.month, { compacto: true })}
     ${state.uso === 'Todos' ? objetivosCard(objetivos, { compacto: true }) : ''}

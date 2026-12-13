@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.25.1 · 13/12/2026
+
+- **Início sempre pelo vencimento da fatura:** receitas, despesas, saldo do mês, metas e "Deve sobrar no mês" contam a compra no cartão no mês em que a fatura vence. Antes, o Início seguia a chave Pagamento/Compra marcada em Relatórios, que não aparece no Início: com "Compra", a fatura que vence em 01/12 ficava em novembro. A chave continua valendo em Relatórios, Lançamentos, Previsto e Análise. O "Gasto até hoje" segue pela data da compra.
+- Pagar a fatura antes do vencimento não muda nada: o pagamento é transferência, e as compras ficam no mês do vencimento.
+- Os cartões da demonstração ganharam dia de fechamento e vencimento. 1 teste novo (64 no total).
+
 ## 1.25.0 · 13/12/2026
 
 - **Aviso do termômetro no celular:** em **Mais › Avisos no celular**, cada um ativa no seu iPhone (app aberto pelo ícone da Tela de Início, iOS 16.4 ou mais novo). Chega uma notificação quando o termômetro muda de carinha ou de recomendação (Pix, cartão, tanto faz ou segurar) e no dia 1. A notificação não traz valores: o texto é fixo e os detalhes aparecem ao abrir o app. Dá para mandar um teste e desligar.

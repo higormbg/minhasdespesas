@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.25.0';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.25.0';
+import { CONFIG } from './config.js?v=1.25.1';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.25.1';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -251,7 +251,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.25.0'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.25.1'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -289,8 +289,8 @@ export function vencimentoDaCompra(iso, cartao) {
 }
 
 /** Os mesmos dados, com as compras de cartão (e as parcelas previstas) no mês do vencimento. */
-function naVisao(d) {
-  if (visao === 'compra' || !d) return d;
+function naVisao(d, v = visao) {
+  if (v === 'compra' || !d) return d;
   let x = derivados.get(d);
   if (x) return x;
   const cartoes = Object.fromEntries((d.accounts || []).filter((a) => a.tipo === 'Cartão de crédito' && a.diaVencimento).map((a) => [a.nome, a]));
@@ -338,7 +338,7 @@ function naVisao(d) {
   derivados.set(d, x);
   return x;
 }
-async function atual() { return naVisao(await load()); }
+async function atual(v = visao) { return naVisao(await load(), v); }
 
 // ---------- Cálculos locais ----------
 
@@ -920,7 +920,8 @@ export const api = {
     const months = d.months.includes(mesHoje) ? d.months : [...d.months, mesHoje].sort();
     return { months, current: mesHoje };
   },
-  async summary(month, uso) { return summary(await atual(), month, uso); },
+  /** `v` força a visão ('pagamento' ou 'compra'); sem ele, vale a chave escolhida em Relatórios. */
+  async summary(month, uso, v) { return summary(await atual(v), month, uso); },
   async categories(month, uso, tipo) { return categories(await atual(), month, uso, tipo); },
   async usoSplit(month) { return usoSplit(await atual(), month); },
   async categoryDetail(cat, month, uso) { return categoryDetail(await atual(), cat, month, uso); },
@@ -930,7 +931,7 @@ export const api = {
   async transactions(filters) { return transactions(await atual(), filters); },
   async daily(month, uso, today) { return daily(await atual(), month, uso, today); },
   async investments() { return (await load()).investments; },
-  async forecast() { return (await atual()).forecast; },
+  async forecast(v) { return (await atual(v)).forecast; },
   async reimbursements() { return (await load()).reimbursements; },
   /**
    * Aporte do mês: quanto sobrou da renda (sem rendimentos e venda de imóvel) depois das
@@ -944,13 +945,13 @@ export const api = {
     return { month, renda, despesas: s.despesas, sobra: renda - s.despesas, aplicado, meta: d.perfil?.aposentadoria?.metaAporte || null };
   },
   /** Metas do mês, na visão escolhida (pagamento da fatura ou dia da compra). */
-  async metas(month) { return { ...metasDoMes(await atual(), month), visao }; },
+  async metas(month, v) { return { ...metasDoMes(await atual(v), month), visao: v || visao }; },
   /** Insights ativos; com `today`, sem os que já venceram (o termômetro vale só no dia). */
   async insights(today) { return (await load()).insights.filter((i) => !today || !i.ate || i.ate >= today); },
   /** A frase do dia do termômetro do casal (a rotina escreve na aba Insights), se houver. */
   async termometro(today) { return (await this.insights(today)).find((i) => i.tipo === 'termometro') || null; },
   /** Snapshot inteiro (somente leitura), para a aba Análise. */
-  async dataset() { return atual(); },
+  async dataset(v) { return atual(v); },
   /** Os dados sempre pela data da compra, qualquer que seja a chave Pagamento/Compra. */
   async datasetCompra() { return load(); },
   /** 'pagamento' (vencimento da fatura) ou 'compra' (dia da compra). */

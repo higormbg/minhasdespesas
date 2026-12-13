@@ -1,15 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.25.0';
+import { api } from './api.js?v=1.25.1';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
   donutSel, donutLimpa,
-} from './ui.js?v=1.25.0';
-import { porque } from './porque.js?v=1.25.0';
+} from './ui.js?v=1.25.1';
+import { porque } from './porque.js?v=1.25.1';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.25.0';
+} from './nucleo.js?v=1.25.1';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -197,11 +197,6 @@ export function metasCard(r, month, { compacto = false } = {}) {
     <p class="fine">${comoConta} A chave "Cartão pela data de", no topo de Relatórios, troca entre os dois jeitos. Reembolsos do mês: ${fmtMoney(r.reembolsos)}. Para mudar um valor, edite a aba Metas da planilha (ou me peça).</p>`;
 }
 
-export function insightItem(i) {
-  const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão', termometro: 'Termômetro do dia' }[i.tipo] || 'Insight';
-  return `<li class="insight insight-${esc(i.tipo)}">${icon('bulb', 'ico ico-sm')}<div><span class="insight-tag">${esc(tag)}</span><strong>${esc(maskText(i.titulo))}</strong><p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(i.texto))}</p></div></li>`;
-}
-
 /** "hoje 12:25", "ontem 18:25" ou "30/11 18:25", no fuso do aparelho. */
 function quandoSinc(isoTs) {
   if (!isoTs) return '';
@@ -272,41 +267,13 @@ export function txItem(t, { showDate = false } = {}) {
     <span class="row-end"><span class="row-value ${pos ? 'pos' : ''}">${pqt(`${pos ? '+' : ''}${fmtMoney(rec ? t.v : -t.v)}`)}</span>${lapis(t)}</span></li>`;
 }
 
-/** Linha de fechamento das categorias: reembolsos recebidos abatem o gasto. */
-export function abatLinha(abat, liquido) {
-  return `<div class="abat"><span>Reembolsos recebidos</span><span class="pos">−${fmtMoney(abat)}</span></div>
-    <div class="abat abat-total"><span>Gasto líquido</span><strong>${fmtMoney(liquido)}</strong></div>`;
-}
-
-/** Despesas | Receitas (links) e o seletor de ordem das listas de categorias. */
-export function tipoCatSeg(tipo, href) {
-  return `<nav class="seg seg-sub" aria-label="Despesas ou receitas">${[['Despesa', 'Despesas'], ['Receita', 'Receitas']].map(([v, l]) => `<a href="${href(v)}" class="${tipo === v ? 'is-active' : ''}" ${tipo === v ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
-}
-
-export function ordemCatSel(comVariacao) {
-  const ops = [['valor', 'Maior valor'], ['nome', 'Nome (A–Z)'], ...(comVariacao ? [['variacao', 'Maior alta']] : [])];
-  const cur = ops.some(([v]) => v === state.catOrdem) ? state.catOrdem : 'valor';
-  return `<select class="sel sel-mini" data-action="cat-ordem" aria-label="Ordenar categorias">${ops.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-}
-
-/** Ordena mantendo a cor de cada categoria (a cor segue a categoria, não a posição). */
-export function ordenarCats(lista, valor, variacao) {
-  const cor = new Map([...lista].sort((a, b) => valor(b) - valor(a)).map((c, i) => [c, i < 8 ? i : 9]));
-  const ord = state.catOrdem;
-  const out = [...lista];
-  if (ord === 'nome') out.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  else if (ord === 'variacao' && variacao) out.sort((a, b) => (variacao(b) ?? -Infinity) - (variacao(a) ?? -Infinity) || valor(b) - valor(a));
-  else out.sort((a, b) => valor(b) - valor(a));
-  return out.map((c) => ({ ...c, cor: cor.get(c) }));
-}
-
 export const setOF = (x) => { OF_INFO = x; };
 
 registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.25.0').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.25.1').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
