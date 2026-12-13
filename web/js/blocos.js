@@ -1,15 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.24.0';
+import { api } from './api.js?v=1.25.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
   donutSel, donutLimpa,
-} from './ui.js?v=1.24.0';
-import { porque } from './porque.js?v=1.24.0';
+} from './ui.js?v=1.25.0';
+import { porque } from './porque.js?v=1.25.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.24.0';
+} from './nucleo.js?v=1.25.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -306,7 +306,7 @@ registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.24.0').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.25.0').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
@@ -382,13 +382,27 @@ export function objetivosCard(lista, { compacto = false } = {}) {
  * A frase do dia sobre o ritmo das metas, com a carinha (😎 🙂 😬 😟 😱 💀). A rotina escreve uma
  * por dia na aba Insights; o toque leva às metas do mês.
  */
+// Selo "novo": o termômetro mudou desde a última vez que este aparelho o mostrou.
+// Guarda só a data e a carinha+título (nada de valores), e só neste aparelho.
+const TERMO_VISTO = 'md_termo_visto';
+export function termoNovo(t, store = globalThis.localStorage) {
+  const chave = `${t.ate || ''}|${t.titulo || ''}`;
+  try {
+    const visto = store.getItem(TERMO_VISTO);
+    if (visto === chave) return false;
+    store.setItem(TERMO_VISTO, chave);
+    return visto !== null; // primeira vez no aparelho: sem selo
+  } catch { return false; }
+}
+
 export function termometroCard(t) {
   if (!t) return '';
   const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*/u.exec(t.titulo || '');
   const face = m ? m[1] : '🌡️';
   const titulo = m ? t.titulo.slice(m[0].length) : t.titulo;
-  return `<section class="card termo"><a class="termo-in" href="#/relatorios/metas" aria-label="Termômetro do dia: ${esc(titulo)}">
+  const novo = termoNovo(t);
+  return `<section class="card termo${novo ? ' is-novo' : ''}"><a class="termo-in" href="#/relatorios/metas" aria-label="Termômetro do dia${novo ? ' (novo)' : ''}: ${esc(titulo)}">
     <span class="termo-face" aria-hidden="true">${esc(face)}</span>
-    <div class="termo-txt"><span class="insight-tag">Termômetro do dia</span><strong>${esc(maskText(titulo))}</strong>
+    <div class="termo-txt"><span class="insight-tag">Termômetro do dia</span>${novo ? ' <span class="termo-novo">novo</span>' : ''}<strong>${esc(maskText(titulo))}</strong>
     <p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(t.texto))}</p></div></a></section>`;
 }

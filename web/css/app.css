@@ -1016,3 +1016,7 @@ html.pq-aberto { overflow: hidden; }
 .termo-txt { min-width: 0; }
 .termo-txt strong { display: block; font-size: 15.5px; margin: 2px 0 4px; }
 .termo-txt p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.termo-novo { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent, #2563eb); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.termo.is-novo { box-shadow: 0 0 0 2px var(--accent, #2563eb); animation: termo-pulso 1.2s ease-out 2; }
+@keyframes termo-pulso { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .55); } 100% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0); } }
+@media (prefers-reduced-motion: reduce) { .termo.is-novo { animation: none; } }
