@@ -1,14 +1,14 @@
 // Tela Relatórios: categorias, metas, balanço, por dia e o detalhe de uma categoria.
 
-import { api } from './api.js?v=1.28.0';
+import { api } from './api.js?v=1.28.1';
 import {
   esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, fmtNum, isHidden,
-} from './ui.js?v=1.28.0';
-import { vBars, dayBars, stacked, donut, gBars } from './graficos.js?v=1.28.0';
-import { porque } from './porque.js?v=1.28.0';
-import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar, pqLinks } from './nucleo.js?v=1.28.0';
-import { metasCard, txItem } from './blocos.js?v=1.28.0';
-import { periodoHtml, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './relatorio-ano.js?v=1.28.0';
+} from './ui.js?v=1.28.1';
+import { vBars, dayBars, stacked, donut, gBars } from './graficos.js?v=1.28.1';
+import { porque } from './porque.js?v=1.28.1';
+import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar, pqLinks } from './nucleo.js?v=1.28.1';
+import { metasCard, txItem } from './blocos.js?v=1.28.1';
+import { periodoHtml, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './relatorio-ano.js?v=1.28.1';
 
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },
@@ -52,6 +52,13 @@ export async function viewRelatorios(param) {
   return mount(segBar(cur) + categoriasHtml(cats, tipo, abat) + porUso);
 }
 
+/** Variação contra a média, legível: média quase zero vira "novo"; de 3× para cima, "4,2× a média". */
+export function vsMedia(c) {
+  if (c.media < 10) return c.total > c.media ? 'novo no mês' : `${fmtPct(c.variacao)} vs média`;
+  if (c.variacao >= 2) return `${(c.total / c.media).toFixed(1).replace('.', ',')}× a média`;
+  return `${c.variacao > 0 ? '+' : ''}${fmtPct(c.variacao)} vs média`;
+}
+
 /** Categorias: rosca com as 8 maiores (+ Outras) e lista com valor, % e variação. */
 function categoriasHtml(cats, tipo = 'Despesa', abat = 0) {
   const rec = tipo === 'Receita';
@@ -62,14 +69,15 @@ function categoriasHtml(cats, tipo = 'Despesa', abat = 0) {
   const top = cats.slice(0, 8).map((c, i) => ({ ...c, cor: i }));
   const resto = cats.slice(8);
   const partes = resto.length ? [...top, { categoria: 'Outras', total: resto.reduce((s, c) => s + c.total, 0), cor: 8, outras: true }] : top;
-  const lista = ordenarCats(cats.map((c) => ({ ...c, nome: c.categoria })), (c) => c.total, (c) => c.variacao);
+  // "Maior alta" em reais: categoria quase zerada antes (IPVA, anual) não salta para o topo com +6.000.000%.
+  const lista = ordenarCats(cats.map((c) => ({ ...c, nome: c.categoria })), (c) => c.total, (c) => (c.variacao == null ? null : c.total - c.media));
   const href = (c) => (rec ? lancHref({ tipo: 'Receita', cat: c.categoria }) : `#/gastos/${encodeURIComponent(c.categoria)}`);
   // "Outras" junta as categorias menores: abre os lançamentos só delas.
   const outrasHref = resto.length ? lancHref({ tipo, cats: resto.map((c) => c.categoria).join(';'), grupo: `Outras ${rec ? 'receitas' : 'categorias'} (${resto.length})` }) : null;
   const linha = (c) => {
     const alta = rec ? c.variacao < -0.1 : c.variacao > 0.1;
     const baixa = rec ? c.variacao > 0.1 : c.variacao < -0.1;
-    const delta = c.variacao == null ? '' : ` · <span class="delta ${alta ? 'up' : baixa ? 'down' : ''}">${c.variacao > 0 ? '+' : ''}${fmtPct(c.variacao)} vs média</span>`;
+    const delta = c.variacao == null ? '' : ` · <span class="delta ${alta ? 'up' : baixa ? 'down' : ''}">${vsMedia(c)}</span>`;
     return `<li><a class="cat-row" href="${href(c)}"><span class="dot c${c.cor}"></span>
       <span class="cat-name">${esc(c.categoria)}</span>
       <span class="cat-val"><span>${porque(fmtMoney(c.total), async () => explicar('categoria', c, { d: await api.dataset(), month: state.month, uso: state.uso, tipo, total, links: { cat: href(c) } }))}</span><em>${fmtPct(c.total / total)}${delta}</em></span>${icon('right')}</a></li>`;
