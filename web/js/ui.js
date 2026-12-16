@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.26.2';
+import { CONFIG } from './config.js?v=1.26.3';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -140,11 +140,11 @@ export function applyDims(root) {
 // Ícone do site de cada banco, buscado na hora (o repositório não guarda logotipos), sobre o
 // monograma do app, que fica se o ícone não carregar.
 const BANKS = [
-  [/^ita[uú]/i, 'IT', 'p', ''], [/^nubank/i, 'NU', 1, 'nubank.com.br'],
+  [/^ita[uú]/i, 'IT', 0, 'itau.com.br'], [/^nubank/i, 'NU', 1, 'nubank.com.br'],
   [/^(mercado ?pago|mp\b)/i, 'MP', 3, 'mercadopago.com.br'], [/^xp\b/i, 'XP', 5, 'xpi.com.br'], [/^tesouro/i, 'TD', 4, 'tesourodireto.com.br'],
   [/^c6/i, 'C6', 8, 'c6bank.com.br'], [/^caixa/i, 'CX', 4, 'caixa.gov.br'], [/^sicredi/i, 'SI', 2, 'www.sicredi.com.br/site/home/ sicredi.com.br'],
   [/^wise/i, 'WS', 7, 'wise.com'], [/^avenue/i, 'AV', 6, 'avenue.us'], [/^amazon/i, 'AZ', 9, 'amazon.com.br'],
-  [/^rai[oô]/i, 'RA', 7, ''], [/^wiipo/i, 'WP', 2, 'wiipo.com.br'],
+  [/^rai[oô]/i, 'RA', 7, 'raiobeneficios.com www.raiobeneficios.com'], [/^wiipo/i, 'WP', 2, 'wiipo.com.br'],
   [/^ticket/i, 'TK', 6, 'ticket.com.br'], [/^fgts/i, 'FG', 9, 'caixa.gov.br'],
   [/^(bourbon|zaffari)/i, 'BO', 2, 'zaffaricard.com.br grupozaffaricard.com.br zaffari.com.br'],
 ];

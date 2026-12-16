@@ -1,7 +1,7 @@
 // Gráficos das telas de detalhe (Relatórios, Investir, Previsto, Análise): colunas por mês e por
 // dia, rosca, entradas x saídas e barra empilhada. Ficam fora do ui.js para não pesar na abertura.
 
-import { esc, fmtMoney, fmtPct, fmtCompact } from './ui.js?v=1.26.2';
+import { esc, fmtMoney, fmtPct, fmtCompact } from './ui.js?v=1.26.3';
 
 // Colunas verticais (tendência mensal). Com href, cada coluna vira link.
 /**

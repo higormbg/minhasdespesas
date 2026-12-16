@@ -1,15 +1,15 @@
 // Tela Investir: carteira, alertas, vencimentos, rendimentos por mês, rentabilidade e liquidez.
 
-import { api } from './api.js?v=1.26.2';
+import { api } from './api.js?v=1.26.3';
 import {
   esc, fmtMoney, fmtPct, fmtMonthShort, fmtDate, daysBetween, badge, bankAvatar,
-} from './ui.js?v=1.26.2';
-import { vBars, stacked } from './graficos.js?v=1.26.2';
-import { prazoResgate } from './analise.js?v=1.26.2';
-import { calcularRentabilidade, rentabilidadeCard, rendimentosCard, estimativaRendimentoMes } from './rentabilidade.js?v=1.26.2';
-import { porque } from './porque.js?v=1.26.2';
-import { objetivosCard } from './blocos.js?v=1.26.2';
-import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.26.2';
+} from './ui.js?v=1.26.3';
+import { vBars, stacked } from './graficos.js?v=1.26.3';
+import { prazoResgate } from './analise.js?v=1.26.3';
+import { calcularRentabilidade, rentabilidadeCard, rendimentosCard, estimativaRendimentoMes } from './rentabilidade.js?v=1.26.3';
+import { porque } from './porque.js?v=1.26.3';
+import { objetivosCard } from './blocos.js?v=1.26.3';
+import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.26.3';
 
 function liquidezHtml(itens) {
   const valor = (i) => (i.liquidoHoje != null ? i.liquidoHoje : i.saldo || 0);
