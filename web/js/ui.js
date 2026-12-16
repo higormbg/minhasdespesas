@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.26.0';
+import { CONFIG } from './config.js?v=1.26.1';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -140,14 +140,15 @@ export function applyDims(root) {
 // Ícone do site de cada banco, buscado na hora (o repositório não guarda logotipos), sobre o
 // monograma do app, que fica se o ícone não carregar.
 const BANKS = [
-  [/^ita[uú]/i, 'IT', 0, 'itau.com.br'], [/^nubank/i, 'NU', 1, 'nubank.com.br'], [/^(mercado ?pago|mp\b)/i, 'MP', 3, 'mercadopago.com.br'],
-  [/^xp\b/i, 'XP', 5, 'xpi.com.br'], [/^tesouro/i, 'TD', 4, 'tesourodireto.com.br'], [/^c6/i, 'C6', 8, 'c6bank.com.br'],
-  [/^caixa/i, 'CX', 4, 'caixa.gov.br'], [/^sicredi/i, 'SI', 2, 'sicredi.com.br'], [/^wise/i, 'WS', 7, 'wise.com'],
-  [/^avenue/i, 'AV', 6, 'avenue.us'], [/^amazon/i, 'AZ', 9, 'amazon.com.br'], [/^rai[oô]/i, 'RA', 7, ''],
-  [/^wiipo/i, 'WP', 2, 'wiipo.com.br'], [/^ticket/i, 'TK', 6, 'ticket.com.br'], [/^fgts/i, 'FG', 9, 'caixa.gov.br'],
-  [/^bourbon/i, 'BO', 2, ''],
+  [/^ita[uú]/i, 'IT', 0, 'www.itau.com.br/personnalite/ personnalite.com.br itau.com.br'], [/^nubank/i, 'NU', 1, 'nubank.com.br'],
+  [/^(mercado ?pago|mp\b)/i, 'MP', 3, 'mercadopago.com.br'], [/^xp\b/i, 'XP', 5, 'xpi.com.br'], [/^tesouro/i, 'TD', 4, 'tesourodireto.com.br'],
+  [/^c6/i, 'C6', 8, 'c6bank.com.br'], [/^caixa/i, 'CX', 4, 'caixa.gov.br'], [/^sicredi/i, 'SI', 2, 'www.sicredi.com.br/site/home/ sicredi.com.br'],
+  [/^wise/i, 'WS', 7, 'wise.com'], [/^avenue/i, 'AV', 6, 'avenue.us'], [/^amazon/i, 'AZ', 9, 'amazon.com.br'],
+  [/^rai[oô]/i, 'RA', 7, 'raiobeneficios.com.br www.raiobeneficios.com.br raio.com.br'], [/^wiipo/i, 'WP', 2, 'wiipo.com.br'],
+  [/^ticket/i, 'TK', 6, 'ticket.com.br'], [/^fgts/i, 'FG', 9, 'caixa.gov.br'],
+  [/^(bourbon|zaffari)/i, 'BO', 2, 'zaffaricard.com.br grupozaffaricard.com.br zaffari.com.br'],
 ];
-const iconeDe = (dominio) => `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=64&url=https://${dominio}`;
+const iconeDe = (site) => `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=64&url=https://${site}`;
 
 export function bankAvatar(banco, nome) {
   const alvo = [banco, nome].filter((x) => x && x !== '—');
@@ -155,8 +156,10 @@ export function bankAvatar(banco, nome) {
   for (const txt of alvo) {
     const hit = BANKS.find(([re]) => re.test(txt));
     if (hit) {
-      const logo = hit[3] ? `<img class="av-logo" src="${iconeDe(hit[3])}" alt="" loading="lazy" referrerpolicy="no-referrer" width="32" height="32">` : '';
-      return `<span class="av av${hit[2]}${logo ? ' has-logo' : ''}" aria-hidden="true">${hit[1]}${logo}</span>`;
+      // Vários endereços por banco: se um não tiver ícone, tenta o próximo.
+      const [site, ...outros] = hit[3].split(' ');
+      const logo = `<img class="av-logo" src="${iconeDe(site)}" data-alt="${outros.join(' ')}" alt="" loading="lazy" referrerpolicy="no-referrer" width="32" height="32">`;
+      return `<span class="av av${hit[2]} has-logo" aria-hidden="true">${hit[1]}${logo}</span>`;
     }
   }
   const base = alvo[alvo.length - 1] || '?';
@@ -165,11 +168,14 @@ export function bankAvatar(banco, nome) {
   return `<span class="av av${cor}" aria-hidden="true">${esc(sigla)}</span>`;
 }
 
-// Ícone que falhou, ou o globo genérico (16 px) de quando o banco não tem ícone: sai.
+// Ícone que falhou, ou o globo genérico (16 px) de quando o site não tem ícone: tenta o próximo
+// endereço do banco; sem mais nenhum, sai e fica o monograma.
 if (typeof document !== 'undefined') {
   const tira = (e) => {
     const img = e.target;
-    if (!img?.classList?.contains('av-logo') || (e.type === 'load' && img.naturalWidth >= 24)) return;
+    if (!img?.classList?.contains('av-logo') || (e.type === 'load' && img.naturalWidth > 16)) return;
+    const [prox, ...resto] = (img.dataset.alt || '').split(' ').filter(Boolean);
+    if (prox) { img.dataset.alt = resto.join(' '); img.src = iconeDe(prox); return; }
     img.parentElement?.classList.remove('has-logo');
     img.remove();
   };

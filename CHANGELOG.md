@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.26.1 · 16/12/2026
+
+- Ícones: Itaú tenta primeiro o ícone do Personnalité; Raiô, Bourbon (Zaffari Card) e Sicredi ganharam endereços. Cada banco tem mais de um endereço e o app tenta o próximo quando o site não publica ícone.
+
 ## 1.26.0 · 16/12/2026
 
 - **Ícone de cada banco** nas contas, cartões e investimentos: o próprio ícone do site do banco (Itaú, Nubank, Mercado Pago, XP, C6, Caixa, Sicredi, Wise, Avenue, Amazon, Wiipo, Ticket, Tesouro), buscado na hora pelo serviço de ícones do Google. O repositório não guarda logotipos. Sem internet, ou para banco sem ícone (Raiô, Bourbon), continua o monograma colorido.
