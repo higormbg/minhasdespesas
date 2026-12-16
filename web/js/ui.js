@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.25.1';
+import { CONFIG } from './config.js?v=1.26.0';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -95,69 +95,6 @@ export function parseValor(txt) {
 
 export const icon = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
-// Colunas verticais (tendência mensal). Com href, cada coluna vira link.
-/**
- * Colunas por mês. `href(p)` vira link; `attrs(p)` acrescenta atributos à coluna (ex.: o toque do
- * "Por que esse número?", que a tela registra e passa pronto).
- */
-export function vBars(points, { highlight, href, attrs } = {}) {
-  const max = Math.max(...points.map((p) => p.valor), 1);
-  const dense = points.length > 8;
-  return `<div class="vbars ${dense ? 'is-dense' : ''}" role="img" aria-label="Evolução mensal">${points.map((p) => {
-    const h = Math.max(3, (p.valor / max) * 100);
-    const inner = `<span class="vbar-value">${fmtCompact(p.valor)}</span>
-      <div class="vbar-track"><div class="vbar-fill" data-h="${h.toFixed(1)}"></div></div>
-      <span class="vbar-label">${esc(p.label)}</span>`;
-    const cls = `vbar ${p.key === highlight ? 'is-current' : ''} ${p.partial ? 'is-partial' : ''}`;
-    if (href) return `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: ${fmtMoney(p.valor)}">${inner}</a>`;
-    return attrs ? `<div class="${cls} vbar-toque" ${attrs(p)} aria-label="${esc(p.label)}: ${fmtMoney(p.valor)}">${inner}</div>` : `<div class="${cls}">${inner}</div>`;
-  }).join('')}</div>`;
-}
-
-// Colunas finas por dia do mês. Rótulos só em alguns dias para não embolar.
-export function dayBars(days, { highlight } = {}) {
-  const max = Math.max(...days.map((d) => d.total), 1);
-  const n = days.length;
-  const showLabel = (i) => i === 0 || i === n - 1 || (i + 1) % 5 === 0;
-  return `<div class="daybars" role="img" aria-label="Despesas por dia">${days.map((d, i) => {
-    const h = d.total > 0 ? Math.max(2, (d.total / max) * 100) : 0;
-    return `<div class="daybar ${d.dia === highlight ? 'is-current' : ''}" title="${esc(d.dia.slice(8))}: ${fmtMoney(d.total)}">
-      <div class="daybar-track">${h ? `<div class="daybar-fill" data-h="${h.toFixed(1)}"></div>` : ''}</div>
-      <span class="daybar-label">${showLabel(i) ? Number(d.dia.slice(8)) : ''}</span></div>`;
-  }).join('')}</div>`;
-}
-
-// Rosca (participação de cada categoria). Segmentos via stroke-dasharray; cores por classe (CSP sem inline).
-// Com `nome` nas partes, cada fatia fica tocável (o centro mostra nome, valor e % e o segundo toque
-// abre os lançamentos) e as fatias de 7% ou mais mostram o percentual em cima delas.
-export function donut(parts, { total, label = 'Total' } = {}) {
-  const sum = total ?? parts.reduce((s, p) => s + p.valor, 0);
-  const r = 80;
-  const C = 2 * Math.PI * r;
-  const toque = parts.some((p) => p.nome);
-  let off = 0;
-  let textos = '';
-  const segs = parts.map((p, i) => {
-    const frac = sum ? p.valor / sum : 0;
-    const len = frac * C;
-    const gap = parts.length > 1 ? Math.min(2, len / 3) : 0;
-    const dados = toque ? ` data-action="donut-sel" data-i="${i}" data-nome="${esc(p.nome || '')}" data-valor="${esc(fmtMoney(p.valor))}" data-pct="${esc(fmtPct(frac))}"${p.href ? ` data-href="${esc(p.href)}"` : ''}` : '';
-    const el = `<circle class="c${p.cor ?? i % 10}${toque ? ' donut-seg' : ''}" r="${r}" cx="100" cy="100" stroke-dasharray="${Math.max(len - gap, 0).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"${dados}/>`;
-    if (toque && frac >= 0.07) {
-      // Meio da fatia, começando no topo e girando no sentido horário.
-      const ang = ((off + len / 2) / C) * 2 * Math.PI - Math.PI / 2;
-      textos += `<text class="donut-pct" x="${(100 + r * Math.cos(ang)).toFixed(1)}" y="${(100 + r * Math.sin(ang)).toFixed(1)}">${esc(fmtPct(frac))}</text>`;
-    }
-    off += len;
-    return el;
-  }).join('');
-  const resumo = toque ? parts.filter((p) => p.nome).map((p) => `${p.nome} ${fmtPct(sum ? p.valor / sum : 0)}`).join(', ') : '';
-  return `<div class="donut-wrap${toque ? ' is-toque' : ''}" data-l="${esc(label)}" data-v="${esc(fmtMoney(sum))}">
-    <svg class="donut" viewBox="0 0 200 200"${toque ? ' data-action="donut-limpa"' : ''} role="img" aria-label="Participação por categoria${resumo ? `: ${esc(resumo)}` : ''}">
-    <g transform="rotate(-90 100 100)"><circle class="track" r="${r}" cx="100" cy="100"/>${segs}</g>${textos}</svg>
-    <div class="donut-center"><span class="dc-l">${esc(label)}</span><strong class="dc-v">${fmtMoney(sum)}</strong>${toque ? '<em class="dc-p" hidden></em><a class="dc-a" hidden>ver lançamentos ›</a><em class="dc-dica">Toque numa cor</em>' : ''}</div></div>`;
-}
-
 /** Toque numa fatia da rosca: 1º toque destaca e mostra no centro; 2º abre os lançamentos. */
 export function donutSel(seg) {
   const wrap = seg.closest('.donut-wrap');
@@ -192,36 +129,6 @@ export function donutLimpa(wrap) {
   wrap.querySelector('.dc-a').hidden = true;
 }
 
-// Entradas x Saídas: duas colunas por mês. Com href, cada mês vira link.
-export function gBars(points, { highlight, href } = {}) {
-  // prevEntradas/prevSaidas (opcionais): o mês com o que ainda está previsto. A parte já realizada
-  // fica cheia e o previsto aparece mais claro em cima.
-  const max = Math.max(...points.flatMap((p) => [p.entradas, p.saidas, p.prevEntradas || 0, p.prevSaidas || 0]), 1);
-  const h = (v) => (v > 0 ? Math.max(2, (v / max) * 100).toFixed(1) : '0');
-  const col = (cls, real, prev) => (prev > real + 0.004
-    ? `<div class="${cls} has-prev" data-h="${h(prev)}"><div class="gbar-real" data-h="${((real / prev) * 100).toFixed(1)}"></div></div>`
-    : `<div class="${cls}" data-h="${h(real)}"></div>`);
-  return `<div class="gbars" role="img" aria-label="Entradas e saídas por mês">${points.map((p) => {
-    const inner = `<div class="gbar-cols">${col('gbar-in', p.entradas, p.prevEntradas || 0)}${col('gbar-out', p.saidas, p.prevSaidas || 0)}</div>
-      <span class="gbar-label">${esc(p.label)}</span>`;
-    const cls = `gbar ${p.key === highlight ? 'is-current' : ''}`;
-    return href ? `<a class="${cls}" href="${href(p)}" aria-label="${esc(p.label)}: entradas ${fmtMoney(p.entradas)}, saídas ${fmtMoney(p.saidas)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`;
-  }).join('')}</div>`;
-}
-
-// Barra empilhada (divisão por uso)
-const SEG = { Comum: 's0', Higor: 's1', 'Ângela': 's2' };
-const ORDER = ['Comum', 'Higor', 'Ângela'];
-export function stacked(input, { href } = {}) {
-  const parts = [...input].sort((a, b) => (ORDER.indexOf(a.label) + 99 * (ORDER.indexOf(a.label) < 0)) - (ORDER.indexOf(b.label) + 99 * (ORDER.indexOf(b.label) < 0)));
-  const total = parts.reduce((s, p) => s + p.valor, 0) || 1;
-  return `<div class="stacked" role="img" aria-label="Divisão por uso">${parts.map((p, i) =>
-    `<div class="stacked-seg ${SEG[p.label] || `s${i}`}" data-w="${((p.valor / total) * 100).toFixed(1)}"></div>`).join('')}</div>
-    <ul class="legend">${parts.map((p, i) => {
-      const inner = `<span class="dot ${SEG[p.label] || `s${i}`}"></span>${esc(p.label)}<strong>${fmtMoney(p.valor)}</strong><em>${fmtPct(p.valor / total)}</em>`;
-      return `<li>${href ? `<a class="legend-link" href="${href(p)}">${inner}</a>` : inner}</li>`;
-    }).join('')}</ul>`;
-}
 
 // Aplica larguras/alturas via CSSOM (permitido pela CSP sem 'unsafe-inline').
 export function applyDims(root) {
@@ -230,23 +137,44 @@ export function applyDims(root) {
   root.querySelectorAll('[data-l]').forEach((el) => { el.style.left = `${el.dataset.l}%`; });
 }
 
-// Monograma de cada banco: sigla + cor própria do app (não reproduz logotipos das marcas).
+// Ícone do site de cada banco, buscado na hora (o repositório não guarda logotipos), sobre o
+// monograma do app, que fica se o ícone não carregar.
 const BANKS = [
-  [/^ita[uú]/i, 'IT', 0], [/^nubank/i, 'NU', 1], [/^(mercado ?pago|mp\b)/i, 'MP', 3], [/^xp\b/i, 'XP', 5], [/^tesouro/i, 'TD', 4],
-  [/^c6/i, 'C6', 8], [/^caixa/i, 'CX', 4], [/^sicredi/i, 'SI', 2], [/^wise/i, 'WS', 7], [/^avenue/i, 'AV', 6],
-  [/^amazon/i, 'AZ', 9], [/^rai[oô]/i, 'RA', 7], [/^wiipo/i, 'WP', 2], [/^ticket/i, 'TK', 6], [/^fgts/i, 'FG', 9],
+  [/^ita[uú]/i, 'IT', 0, 'itau.com.br'], [/^nubank/i, 'NU', 1, 'nubank.com.br'], [/^(mercado ?pago|mp\b)/i, 'MP', 3, 'mercadopago.com.br'],
+  [/^xp\b/i, 'XP', 5, 'xpi.com.br'], [/^tesouro/i, 'TD', 4, 'tesourodireto.com.br'], [/^c6/i, 'C6', 8, 'c6bank.com.br'],
+  [/^caixa/i, 'CX', 4, 'caixa.gov.br'], [/^sicredi/i, 'SI', 2, 'sicredi.com.br'], [/^wise/i, 'WS', 7, 'wise.com'],
+  [/^avenue/i, 'AV', 6, 'avenue.us'], [/^amazon/i, 'AZ', 9, 'amazon.com.br'], [/^rai[oô]/i, 'RA', 7, ''],
+  [/^wiipo/i, 'WP', 2, 'wiipo.com.br'], [/^ticket/i, 'TK', 6, 'ticket.com.br'], [/^fgts/i, 'FG', 9, 'caixa.gov.br'],
+  [/^bourbon/i, 'BO', 2, ''],
 ];
+const iconeDe = (dominio) => `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=64&url=https://${dominio}`;
+
 export function bankAvatar(banco, nome) {
   const alvo = [banco, nome].filter((x) => x && x !== '—');
   if (/^carteira/i.test(nome || '')) return `<span class="av av0" aria-hidden="true">${icon('wallet', 'ico ico-sm')}</span>`;
   for (const txt of alvo) {
     const hit = BANKS.find(([re]) => re.test(txt));
-    if (hit) return `<span class="av av${hit[2]}" aria-hidden="true">${hit[1]}</span>`;
+    if (hit) {
+      const logo = hit[3] ? `<img class="av-logo" src="${iconeDe(hit[3])}" alt="" loading="lazy" referrerpolicy="no-referrer" width="32" height="32">` : '';
+      return `<span class="av av${hit[2]}${logo ? ' has-logo' : ''}" aria-hidden="true">${hit[1]}${logo}</span>`;
+    }
   }
   const base = alvo[alvo.length - 1] || '?';
   const sigla = base.split(/\s+/).filter((w) => /^[\p{L}\d]/u.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
   const cor = [...base].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 10;
   return `<span class="av av${cor}" aria-hidden="true">${esc(sigla)}</span>`;
+}
+
+// Ícone que falhou, ou o globo genérico (16 px) de quando o banco não tem ícone: sai.
+if (typeof document !== 'undefined') {
+  const tira = (e) => {
+    const img = e.target;
+    if (!img?.classList?.contains('av-logo') || (e.type === 'load' && img.naturalWidth >= 24)) return;
+    img.parentElement?.classList.remove('has-logo');
+    img.remove();
+  };
+  document.addEventListener('error', tira, true);
+  document.addEventListener('load', tira, true);
 }
 
 export const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;

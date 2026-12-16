@@ -1,14 +1,15 @@
 // Tela Investir: carteira, alertas, vencimentos, rendimentos por mês, rentabilidade e liquidez.
 
-import { api } from './api.js?v=1.25.1';
+import { api } from './api.js?v=1.26.0';
 import {
-  esc, fmtMoney, fmtPct, fmtMonthShort, fmtDate, daysBetween, vBars, stacked, badge, bankAvatar,
-} from './ui.js?v=1.25.1';
-import { prazoResgate } from './analise.js?v=1.25.1';
-import { calcularRentabilidade, rentabilidadeCard, rendimentosCard, estimativaRendimentoMes } from './rentabilidade.js?v=1.25.1';
-import { porque } from './porque.js?v=1.25.1';
-import { objetivosCard } from './blocos.js?v=1.25.1';
-import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.25.1';
+  esc, fmtMoney, fmtPct, fmtMonthShort, fmtDate, daysBetween, badge, bankAvatar,
+} from './ui.js?v=1.26.0';
+import { vBars, stacked } from './graficos.js?v=1.26.0';
+import { prazoResgate } from './analise.js?v=1.26.0';
+import { calcularRentabilidade, rentabilidadeCard, rendimentosCard, estimativaRendimentoMes } from './rentabilidade.js?v=1.26.0';
+import { porque } from './porque.js?v=1.26.0';
+import { objetivosCard } from './blocos.js?v=1.26.0';
+import { state, renderTopbar, mount, card, registrarAcoes, redesenhar, explicar } from './nucleo.js?v=1.26.0';
 
 function liquidezHtml(itens) {
   const valor = (i) => (i.liquidoHoje != null ? i.liquidoHoje : i.saldo || 0);
