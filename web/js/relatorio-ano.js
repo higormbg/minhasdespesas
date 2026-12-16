@@ -1,11 +1,11 @@
 // Relatórios › Ano: o período inteiro (ano, semestre ou 12 meses), um mês compensando o outro.
 
-import { txDoMes } from './api.js?v=1.28.0';
+import { txDoMes } from './api.js?v=1.28.1';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonthShort, fmtDate, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.28.0';
-import { porque } from './porque.js?v=1.28.0';
-import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.28.0';
+} from './ui.js?v=1.28.1';
+import { porque } from './porque.js?v=1.28.1';
+import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.28.1';
 
 // Listas de categorias (Relatórios e relatório do período).
 /** Linha de fechamento das categorias: reembolsos recebidos abatem o gasto. */

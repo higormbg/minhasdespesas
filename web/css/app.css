@@ -150,7 +150,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 
 /* KPIs */
 .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 2px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
 .kpi > span { font-size: 12.5px; color: var(--muted); }
 .kpi strong { font-size: 19px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 
@@ -460,6 +460,8 @@ a { color: var(--accent); }
   background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0, 50, 120, .3), 0 0 2px rgba(0, 0, 0, .2); }
 .fab .ico { width: 26px; height: 26px; stroke-width: 2.2; }
 .fab[hidden] { display: none; }
+.fab { transition: transform .2s ease, opacity .2s ease; }
+body.fab-recolhe .fab { transform: translateY(24px) scale(.8); opacity: 0; pointer-events: none; }
 @media (prefers-color-scheme: dark) { .fab { color: #00203f; } }
 .form { display: grid; gap: 14px; }
 
@@ -618,6 +620,7 @@ body.has-fab .view { padding-bottom: 88px; }
   .fab-label { display: inline; }
   .fab:hover { background: var(--accent-strong); }
   body.has-fab .view { padding-bottom: 24px; }
+  body.fab-recolhe .fab { transform: none; opacity: 1; pointer-events: auto; }
   .toast { bottom: 24px; left: calc(50% + var(--side-w) / 2); }
 
   /* Barra superior numa linha: título · filtros · mês */
@@ -777,7 +780,8 @@ html.pq-aberto { overflow: hidden; }
 .mr-col { display: grid; gap: 3px; color: inherit; text-decoration: none; min-width: 0; }
 .mr-rot { font-size: 12px; color: var(--muted); font-weight: 500; }
 .mr-val { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-fim { font-style: normal; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-fim { font-style: normal; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.mr-fim b { display: block; font-weight: 600; color: var(--text); white-space: nowrap; }
 /* Metas no Início: só as que pedem atenção, barra fina */
 .meta-list.is-compacta .meta-bar { height: 5px; }
 .mais-link { display: block; padding-top: 8px; font-size: 14px; }

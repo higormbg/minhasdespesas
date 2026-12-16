@@ -2,17 +2,17 @@
 // prevista do mês, patrimônio), o termômetro do casal (a frase do dia com carinha), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.28.0';
+import { api } from './api.js?v=1.28.1';
 import {
   esc, fmtMoney, fmtMoneyShort, fmtPct, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, toast, shiftMonth, diasNoMes, centavos, spark,
-} from './ui.js?v=1.28.0';
-import { porque } from './porque.js?v=1.28.0';
+} from './ui.js?v=1.28.1';
+import { porque } from './porque.js?v=1.28.1';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.28.0';
+} from './nucleo.js?v=1.28.1';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, termometroCard, setOF, txItem,
-} from './blocos.js?v=1.28.0';
+} from './blocos.js?v=1.28.1';
 
 const billsByKey = new Map();
 
@@ -157,7 +157,7 @@ export async function viewHome() {
   const pk = (tipo, html) => porque(html, async () => explicar('mes', tipo, await pqMes(state.month, V)));
   const pf = (tipo, html) => porque(html, () => explicar('mesFim', tipo, { sum, pend: prevMes.itens, month: state.month, futuro: state.month > state.today.slice(0, 7), links: pqLinks() }));
   // O mês em uma linha: o que já entrou e saiu, e como deve fechar (o saldo está no destaque do topo).
-  const col = (href, rot, html, fimHtml, cls = '') => `<a class="mr-col" href="${href}"><span class="mr-rot">${rot}</span><strong class="mr-val ${cls}">${html}</strong>${fimHtml ? `<em class="mr-fim">${rotFim}: ${fimHtml}</em>` : ''}</a>`;
+  const col = (href, rot, html, fimHtml, cls = '') => `<a class="mr-col" href="${href}"><span class="mr-rot">${rot}</span><strong class="mr-val ${cls}">${html}</strong>${fimHtml ? `<em class="mr-fim">${rotFim}<b>${fimHtml}</b></em>` : ''}</a>`;
   const kpis = `<section class="card mes-resumo">
     ${col(lancHref({ tipo: 'Receita' }), 'Receitas', pk('receitas', centavos(fmtMoney(sum.receitas))), falta && recFim !== sum.receitas ? pf('receitas', fmtMoneyShort(recFim)) : '', 'pos')}
     ${col(lancHref({ tipo: 'Despesa' }), 'Despesas', pk('despesas', centavos(fmtMoney(sum.despesas))), falta && Math.abs(despFim - sum.despesas) > 0.004 ? pf('despesas', fmtMoneyShort(despFim)) : '')}
