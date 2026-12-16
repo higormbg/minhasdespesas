@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.26.4 · 16/12/2026
+
+- Carteira com desenho próprio (carteira verde com um cartão aparecendo).
+- Ícones: quando o Google não acha o ícone do banco (ex.: Sicredi), o app tenta o .ico do próprio site, pelo serviço do DuckDuckGo, antes de voltar à sigla.
+
 ## 1.26.3 · 16/12/2026
 
 - Itaú volta ao ícone do site do banco. Raiô passa a usar o ícone do site oficial (raiobeneficios.com).

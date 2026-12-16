@@ -1,11 +1,11 @@
 // Tela Lançamentos: a lista filtrada, destino de todo número que leva aos lançamentos.
 
-import { api } from './api.js?v=1.26.3';
-import { esc, fmtMoney, fmtDate, applyDims } from './ui.js?v=1.26.3';
+import { api } from './api.js?v=1.26.4';
+import { esc, fmtMoney, fmtDate, applyDims } from './ui.js?v=1.26.4';
 import {
   parseRoute, USOS, prefSet, state, renderTopbar, mount, card, lancHref, fmtDay, TIPOS_SEG, registrarAcoes,
-} from './nucleo.js?v=1.26.3';
-import { txItem } from './blocos.js?v=1.26.3';
+} from './nucleo.js?v=1.26.4';
+import { txItem } from './blocos.js?v=1.26.4';
 
 let lancCtx = null; // filtros da tela aberta, para a busca não recarregar tudo
 
