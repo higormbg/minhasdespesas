@@ -4,8 +4,9 @@
 // sozinho, e por quantos meses a reserva aguenta se uma das rendas parar.
 
 import {
-  esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonthShort, icon, vBars, stacked, badge,
-} from './ui.js?v=1.25.1';
+  esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonthShort, icon, badge,
+} from './ui.js?v=1.26.0';
+import { vBars, stacked } from './graficos.js?v=1.26.0';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 
