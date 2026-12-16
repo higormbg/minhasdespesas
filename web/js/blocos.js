@@ -1,15 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.26.4';
+import { api } from './api.js?v=1.27.0';
 import {
-  esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText,
+  esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText, centavos,
   donutSel, donutLimpa,
-} from './ui.js?v=1.26.4';
-import { porque } from './porque.js?v=1.26.4';
+} from './ui.js?v=1.27.0';
+import { porque } from './porque.js?v=1.27.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.26.4';
+} from './nucleo.js?v=1.27.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -77,7 +77,7 @@ export function grupoSaldos(g, accounts, { tudo = false } = {}) {
   const item = (a) => accountItem(a, { compact: true });
   const resto = xs.slice(n);
   return `<section class="saldo-grupo"><header class="saldo-grupo-head"><h3>${esc(g.titulo)}</h3>
-      <span class="row-value ${total < 0 ? 'neg' : ''}" title="${esc(g.rotuloTotal || 'total')}">${porque(fmtMoney(total), () => explicar('grupoContas', g, xs, { links: pqLinks() }))}</span></header>
+      <span class="row-value ${total < 0 ? 'neg' : ''}" title="${esc(g.rotuloTotal || 'total')}">${porque(centavos(fmtMoney(total)), () => explicar('grupoContas', g, xs, { links: pqLinks() }))}</span></header>
     <ul class="list">${xs.slice(0, n).map(item).join('')}</ul>
     ${resto.length ? `<details class="more"><summary><span>Mais ${resto.length} ${resto.length > 1 ? 'contas' : 'conta'}</span></summary><ul class="list">${resto.map(item).join('')}</ul></details>` : ''}
   </section>`;
@@ -89,7 +89,7 @@ export function linhaOpenFinance(accounts) {
   if (!n || !OF_INFO || !OF_INFO.sinc) return '';
   const bancos = Object.entries(OF_INFO.bancos || {}).map(([b, t]) => `${esc(b)} ${quandoSinc(t)}`).join(' · ');
   const banco = bancos ? ` · dados do banco: ${bancos}` : OF_INFO.banco ? ` · dados do banco de ${quandoSinc(OF_INFO.banco)}` : '';
-  return `<p class="fine of-linha"><span class="tag-of">sinc</span> Open Finance em ${n} ${n > 1 ? 'contas' : 'conta'} · última importação ${quandoSinc(OF_INFO.sinc)}${banco}</p>`;
+  return `<p class="fine of-linha">${icon('check', 'ico ico-sm')} Open Finance em ${n} ${n > 1 ? 'contas' : 'conta'} · última importação ${quandoSinc(OF_INFO.sinc)}${banco}</p>`;
 }
 
 /** Fração do mês já passada: 1 para meses fechados, 0 para futuros. */
@@ -210,28 +210,31 @@ function quandoSinc(isoTs) {
 
 let OF_INFO = null; // preenchido ao montar Início e Contas
 
-function accountItem(a, { compact = false } = {}) {
+// Situação da conta, discreta: bolinha + texto curto. Cor forte só no que pede ação.
+function situacao(a, sinc) {
   const f = freshness(a.saldoEm, state.today);
-  const valor = porque(fmtMoney(a.saldo), async () => explicar('conta', a, { d: await api.dataset(), today: state.today, of: OF_INFO, sinc: quandoSinc, links: { conta: lancHref({ conta: a.nome }) } }));
+  const dm = (iso) => fmtDate(iso).slice(0, 5);
+  if (a.faturaPaga) return { cls: 'warn', txt: `fatura paga em ${dm(a.faturaPaga)} · falta a próxima` };
+  if (sinc) return { cls: 'ok', txt: sinc };
+  if (!a.saldoEm) return { cls: 'bad', txt: 'sem extrato conferido' };
+  if (f.cls === 'ok') return { cls: 'ok', txt: `extrato de ${dm(a.saldoEm)}` };
+  return { cls: f.cls, txt: `atualizar · extrato ${dm(a.saldoEm)}` };
+}
+
+function accountItem(a, { compact = false } = {}) {
+  const valor = porque(centavos(fmtMoney(a.saldo)), async () => explicar('conta', a, { d: await api.dataset(), today: state.today, of: OF_INFO, sinc: quandoSinc, links: { conta: lancHref({ conta: a.nome }) } }));
   const moeda = a.moeda && a.saldoMoeda != null ? ` <span class="muted">(${esc(a.moeda)} ${fmtNum(a.saldoMoeda)})</span>` : '';
   // Hora em que o Meu Pluggy buscou os dados deste banco (se houver); senão, a da última importação.
   const doBanco = OF_INFO && OF_INFO.bancos ? OF_INFO.bancos[`${a.banco} · ${a.titular}`] || OF_INFO.bancos[a.banco] : null;
   const sinc = a.openFinance && OF_INFO && (doBanco || OF_INFO.sinc) ? quandoSinc(doBanco || OF_INFO.sinc) : '';
-  const tagOf = a.openFinance ? '<span class="tag-of" title="Atualizada sozinha pelo Open Finance">sinc</span>' : '';
+  const st = situacao(a, sinc);
+  const selo = `<span class="st st-${st.cls}">${esc(st.txt)}</span>`;
   if (compact) {
-    const quando = sinc ? ` · banco ${sinc}` : a.saldoEm ? ` · extrato até ${fmtDate(a.saldoEm).slice(0, 5)}` : '';
-    const selo = a.faturaPaga
-      ? `<span class="stamp warn">Fatura paga em ${fmtDate(a.faturaPaga).slice(0, 5)} · falta a próxima</span>`
-      : `<span class="stamp ${f.cls}">${esc(f.label)}${quando}</span>`;
-    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}${tagOf}</strong>${selo}</div>
+    return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}<div><strong>${esc(a.nome)}</strong>${selo}</div>
       <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${valor}${moeda}</div></a></li>`;
   }
-  const dm = (iso) => fmtDate(iso).slice(0, 5);
-  const stamp = a.faturaPaga ? `Fatura paga em ${dm(a.faturaPaga)} · falta conferir a próxima`
-    : a.saldoEm ? `${esc(f.label)} · extrato ${dm(a.saldoEm)} · carga ${dm(a.ultimaCarga)}` : `${esc(f.label)} · carga ${dm(a.ultimaCarga)}`;
   return `<li><a class="row row-link" href="${lancHref({ conta: a.nome })}">${bankAvatar(a.banco, a.nome)}
-    <div><strong>${esc(a.nome)}${tagOf}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}${sinc ? ` · Open Finance, dados do banco ${sinc}` : ''}</span>
-      <span class="stamp ${a.faturaPaga ? 'warn' : f.cls}">${stamp}</span></div>
+    <div><strong>${esc(a.nome)}</strong><span class="sub">${esc(a.tipo)} · ${esc(a.titular)}${a.conferido === false ? ' · saldo calculado' : ''}${a.openFinance ? ' · Open Finance' : ''}</span>${selo}</div>
     <div class="row-value ${a.saldo < 0 ? 'neg' : ''}">${valor}${moeda}</div></a></li>`;
 }
 
@@ -273,7 +276,7 @@ registrarAcoes('click', {
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.26.4').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.27.0').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
@@ -362,6 +365,14 @@ export function termoNovo(t, store = globalThis.localStorage) {
   } catch { return false; }
 }
 
+// A recomendação de Pix ou cartão (a última frase, que começa com ⚡, 💳, 🛑 ou "Tanto faz") ganha linha própria.
+function termoTexto(texto) {
+  const txt = maskText(texto || '');
+  const i = txt.search(/(⚡|💳|🛑|Tanto faz)[^⚡💳🛑]*$/u);
+  if (i <= 0) return `<p>${esc(txt)}</p>`;
+  return `<p>${esc(txt.slice(0, i).trim())}</p><p class="termo-rec">${esc(txt.slice(i).trim())}</p>`;
+}
+
 export function termometroCard(t) {
   if (!t) return '';
   const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*/u.exec(t.titulo || '');
@@ -371,5 +382,5 @@ export function termometroCard(t) {
   return `<section class="card termo${novo ? ' is-novo' : ''}"><a class="termo-in" href="#/relatorios/metas" aria-label="Termômetro do dia${novo ? ' (novo)' : ''}: ${esc(titulo)}">
     <span class="termo-face" aria-hidden="true">${esc(face)}</span>
     <div class="termo-txt"><span class="insight-tag">Termômetro do dia</span>${novo ? ' <span class="termo-novo">novo</span>' : ''}<strong>${esc(maskText(titulo))}</strong>
-    <p>${isHidden() ? 'Detalhes ocultos no modo privado.' : esc(maskText(t.texto))}</p></div></a></section>`;
+    ${isHidden() ? '<p>Detalhes ocultos no modo privado.</p>' : termoTexto(t.texto)}</div></a></section>`;
 }

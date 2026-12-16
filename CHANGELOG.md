@@ -3,6 +3,16 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.27.0 · 16/12/2026
+
+Visual executivo (aprovado na maquete de antes e depois):
+- **Início:** o "Deve sobrar no mês" virou o número de destaque, comparado com o que sobrou no mês passado. Abaixo, 4 indicadores com ▲/▼ contra o mês anterior e uma linha dos últimos 6 meses (gasto e receitas).
+- **Status discreto nas contas:** bolinha + texto curto ("ontem 19:09", "extrato de 05/12"); laranja só para "atualizar". O selo "sinc" de cada conta saiu (o rodapé continua dizendo o que vem pelo Open Finance).
+- **Sem sublinhado pontilhado** nos valores: o toque continua abrindo o "por que esse número?".
+- **Números alinhados** (algarismos de largura fixa) e centavos menores nos valores de destaque.
+- **Fonte Inter**, hospedada no próprio app (licença OFL em `web/fonts`), e paleta escura mais sóbria.
+- Termômetro: a recomendação de Pix ou cartão ganhou linha própria.
+
 ## 1.26.4 · 16/12/2026
 
 - Carteira com desenho próprio (carteira verde com um cartão aparecendo).
