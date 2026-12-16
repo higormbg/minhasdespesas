@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.27.0';
+import { CONFIG } from './config.js?v=1.28.0';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -31,22 +31,24 @@ export const setHidden = (v) => { hidden = Boolean(v); };
 const MASK = 'R$ •••••';
 // Menos de meio centavo vira zero (evita "-R$ 0,00" em mês ainda sem lançamentos).
 const semZeroNegativo = (v) => (Math.abs(v) < 0.005 ? 0 : v);
-export const fmtMoney = (v) => (v == null ? '—' : hidden ? MASK : money.format(semZeroNegativo(v)));
+// Sinal de menos tipográfico (−), colado ao valor; "-0%" vira "0%".
+const menos = (s) => s.replace(/^-(?=0(?:,0+)?\s?%$)/, '').replace(/^-/, '−');
+export const fmtMoney = (v) => (v == null ? '—' : hidden ? MASK : menos(money.format(semZeroNegativo(v))));
 const plain = new Intl.NumberFormat(CONFIG.LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Número sem "R$" (tabelas estreitas, com a moeda no cabeçalho). */
-export const fmtNum = (v) => (v == null ? '—' : hidden ? '•••' : plain.format(semZeroNegativo(v)));
+export const fmtNum = (v) => (v == null ? '—' : hidden ? '•••' : menos(plain.format(semZeroNegativo(v))));
 const inteiro = new Intl.NumberFormat(CONFIG.LOCALE, { maximumFractionDigits: 0 });
 /** Número inteiro sem "R$" (tabelas com várias colunas). */
-export const fmtInt = (v) => (v == null ? '—' : hidden ? '•••' : inteiro.format(v));
-export const fmtMoneyShort = (v) => (v == null ? '—' : hidden ? MASK : moneyShort.format(v));
+export const fmtInt = (v) => (v == null ? '—' : hidden ? '•••' : menos(inteiro.format(v)));
+export const fmtMoneyShort = (v) => (v == null ? '—' : hidden ? MASK : menos(moneyShort.format(v)));
 // Texto livre com valores (insights, observações): no modo privacidade, troca cada quantia pela máscara.
 const QUANTIA = /(?:R\$|US\$|U\$|€|\$)\s?-?\d+(?:[.,]\d+)*(?:\s?(?:mil|mi|milhão|milhões|bi)\b)?/gi;
 export const maskText = (s) => (hidden ? String(s ?? '').replace(QUANTIA, MASK) : String(s ?? ''));
-export const fmtCompact = (v) => (v == null ? '—' : hidden ? '•••' : compact.format(v));
+export const fmtCompact = (v) => (v == null ? '—' : hidden ? '•••' : menos(compact.format(v)));
 /** Percentual dos números de vocês (poupança, % da meta, participação): some no modo privado. */
-export const fmtPct = (v) => (v == null ? '—' : hidden ? '••%' : pct.format(v));
+export const fmtPct = (v) => (v == null ? '—' : hidden ? '••%' : menos(pct.format(v)));
 /** Percentual de referência (CDI, meta de 20%, IBGE, retorno esperado): sempre visível. */
-export const fmtPctRef = (v) => (v == null ? '—' : pct.format(v));
+export const fmtPctRef = (v) => (v == null ? '—' : menos(pct.format(v)));
 export const isHidden = () => hidden;
 /**
  * Descrição (lançamento, conta prevista, reembolso): no modo privado vira um rótulo genérico,
@@ -88,7 +90,7 @@ export const ICONS = {
 };
 /** "1.234,56" / "1234.56" / "35" → número (NaN se não for valor). */
 export function parseValor(txt) {
-  const t = String(txt || '').replace(/[^\d,.-]/g, '');
+  const t = String(txt || '').replace(/−/g, '-').replace(/[^\d,.-]/g, '');
   const n = t.includes(',') ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 }

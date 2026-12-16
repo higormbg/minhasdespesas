@@ -2,17 +2,17 @@
 // prevista do mês, patrimônio), o termômetro do casal (a frase do dia com carinha), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.27.0';
+import { api } from './api.js?v=1.28.0';
 import {
   esc, fmtMoney, fmtMoneyShort, fmtPct, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, toast, shiftMonth, diasNoMes, centavos, spark,
-} from './ui.js?v=1.27.0';
-import { porque } from './porque.js?v=1.27.0';
+} from './ui.js?v=1.28.0';
+import { porque } from './porque.js?v=1.28.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.27.0';
+} from './nucleo.js?v=1.28.0';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, termometroCard, setOF, txItem,
-} from './blocos.js?v=1.27.0';
+} from './blocos.js?v=1.28.0';
 
 const billsByKey = new Map();
 
@@ -36,11 +36,11 @@ function aPagarCard(list) {
     const valor = b.valor != null ? porque(fmtMoney(b.valor), () => explicar('conta_a_pagar', b)) : '<span class="muted">ver fatura</span>';
     return `<li class="bill ${b.pago ? 'is-paid' : ''}">
       <span class="prev-dia ${q.cls && !b.pago ? `is-${q.cls}` : ''}"><strong>${dia}</strong><em>${WEEKDAYS[new Date(`${b.data}T12:00:00Z`).getUTCDay()]}</em></span>
-      <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${esc(b.conta || '')}${b.pago ? ` · pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' || b.pagoPor === 'banco' ? b.pagoPor : b.pagoPor.split('@')[0])})` : ''}` : ` · <span class="bill-when ${q.cls}">${q.txt}</span>`}</span>${!b.pago && b.lembrete && b.lembrete.como && !isHidden() ? `<span class="fine lemb-como is-clamp">${esc(b.lembrete.como)}</span>` : ''}</div>
+      <div><strong>${esc(b.fatura ? b.descricao : maskDesc(b.descricao, b.categoria || 'Conta prevista'))}</strong><span class="sub">${[b.conta ? esc(b.conta) : '', b.pago ? `pago${b.pagoPor ? ` (${esc(b.pagoPor === 'extrato' || b.pagoPor === 'banco' ? b.pagoPor : b.pagoPor.split('@')[0])})` : ''}` : `<span class="bill-when ${q.cls}">${q.txt}</span>`].filter(Boolean).join(' · ')}</span>${!b.pago && b.lembrete && b.lembrete.como && !isHidden() ? `<span class="fine lemb-como is-clamp">${esc(b.lembrete.como)}</span>` : ''}</div>
       <div class="bill-right"><span class="row-value">${valor}</span>
         ${b.realizado ? '' : b.pago
     ? `<button class="link-btn" data-action="despagar" data-key="${esc(b.key)}">Desfazer</button>`
-    : `<button class="btn-pay" data-action="pagar" data-key="${esc(b.key)}">${icon('check', 'ico ico-sm')}Paguei</button>`}</div></li>`;
+    : `<button class="btn-pay" data-action="pagar" data-key="${esc(b.key)}" aria-label="Paguei: ${esc(b.descricao)}">${icon('check', 'ico ico-sm')}</button>`}</div></li>`;
   };
   const atrasadas = abertas.filter((b) => b.dias < 0).length;
   const titulo = abertas.length ? `A pagar · ${abertas.length}${atrasadas ? ` · ${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}` : ''}` : 'A pagar · tudo em dia';
@@ -55,7 +55,8 @@ function lembretesCard(list) {
   list.forEach((l) => lembretesById.set(l.id, l));
   const abertos = list.filter((l) => l.pendente);
   const feitos = list.filter((l) => l.feitoRecente && !l.pendente);
-  if (!abertos.length && !feitos.length) return '';
+  // Sem nada vencendo, o cartão some (os feitos continuam em Mais › Lembretes).
+  if (!abertos.length) return '';
   const atrasados = abertos.filter((l) => l.dias < 0).length;
   const titulo = abertos.length ? `Lembretes · ${abertos.length}${atrasados ? ` · ${atrasados} vencido${atrasados > 1 ? 's' : ''}` : ''}` : 'Lembretes · em dia';
   return `<section class="card bills ${atrasados ? 'has-late' : ''}"><header class="card-head"><h2>${esc(titulo)}</h2><a class="link" href="#/mais/lembretes">Todos</a></header>
@@ -155,12 +156,13 @@ export async function viewHome() {
   const rotFim = state.month > state.today.slice(0, 7) ? 'com o previsto' : 'fim do mês';
   const pk = (tipo, html) => porque(html, async () => explicar('mes', tipo, await pqMes(state.month, V)));
   const pf = (tipo, html) => porque(html, () => explicar('mesFim', tipo, { sum, pend: prevMes.itens, month: state.month, futuro: state.month > state.today.slice(0, 7), links: pqLinks() }));
-  const kpis = `<div class="kpis">
-    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Receita' })}"><span>Receitas</span><strong class="pos">${pk('receitas', fmtMoney(sum.receitas))}</strong>${falta && recFim !== sum.receitas ? `<em class="kpi-hint">${rotFim}: <b class="pos">${pf('receitas', fmtMoney(recFim))}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${lancHref({ tipo: 'Despesa' })}"><span>Despesas</span><strong>${pk('despesas', fmtMoney(sum.despesas))}</strong>${falta && Math.abs(despFim - sum.despesas) > 0.004 ? `<em class="kpi-hint">${rotFim}: <b>${pf('despesas', fmtMoney(despFim))}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${falta ? '#/previsto' : lancHref({})}"><span>Saldo do mês</span><strong class="${sum.saldo >= 0 ? 'pos' : 'neg'}">${pk('saldo', fmtMoney(sum.saldo))}</strong>${falta ? `<em class="kpi-hint">${rotFim}: <b class="${sum.saldo + falta >= 0 ? 'pos' : 'neg'}">${pf('saldo', fmtMoney(sum.saldo + falta))}</b></em>` : ''}</a>
-    <a class="kpi kpi-link" href="${lancHref({})}"><span>Taxa de poupança</span><strong>${pk('poupanca', fmtPct(sum.poupanca))}</strong>${taxaFim !== null ? `<em class="kpi-hint">${rotFim}: <b class="${taxaFim >= 0 ? 'pos' : 'neg'}">${pf('poupanca', fmtPct(taxaFim))}</b></em>` : ''}</a>
-  </div>`;
+  // O mês em uma linha: o que já entrou e saiu, e como deve fechar (o saldo está no destaque do topo).
+  const col = (href, rot, html, fimHtml, cls = '') => `<a class="mr-col" href="${href}"><span class="mr-rot">${rot}</span><strong class="mr-val ${cls}">${html}</strong>${fimHtml ? `<em class="mr-fim">${rotFim}: ${fimHtml}</em>` : ''}</a>`;
+  const kpis = `<section class="card mes-resumo">
+    ${col(lancHref({ tipo: 'Receita' }), 'Receitas', pk('receitas', centavos(fmtMoney(sum.receitas))), falta && recFim !== sum.receitas ? pf('receitas', fmtMoneyShort(recFim)) : '', 'pos')}
+    ${col(lancHref({ tipo: 'Despesa' }), 'Despesas', pk('despesas', centavos(fmtMoney(sum.despesas))), falta && Math.abs(despFim - sum.despesas) > 0.004 ? pf('despesas', fmtMoneyShort(despFim)) : '')}
+    ${col(lancHref({}), 'Poupança', pk('poupanca', fmtPct(sum.poupanca)), taxaFim !== null ? pf('poupanca', fmtPct(taxaFim)) : '', sum.poupanca >= 0 ? '' : 'neg')}
+  </section>`;
   // Lembrete que também é conta do Previsto (IPVA, por exemplo): quando a conta entra em A pagar,
   // aparece só lá, com a instrução do lembrete; "Paguei" marca os dois.
   const emAPagar = new Map(contas.map((b) => [b.key, b]));

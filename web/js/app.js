@@ -1,15 +1,15 @@
 // Casco do app: login, bloqueio, roteador (carrega cada tela sob demanda) e eventos globais.
 // As telas ficam em tela-*.js; o que é compartilhado, em nucleo.js e blocos.js.
 
-import { CONFIG } from './config.js?v=1.27.0';
-import { api } from './api.js?v=1.27.0';
-import { lock } from './lock.js?v=1.27.0';
-import { esc, icon, toast, setHidden } from './ui.js?v=1.27.0';
-import { ligarPorque } from './porque.js?v=1.27.0';
+import { CONFIG } from './config.js?v=1.28.0';
+import { api } from './api.js?v=1.28.0';
+import { lock } from './lock.js?v=1.28.0';
+import { esc, icon, toast, setHidden } from './ui.js?v=1.28.0';
+import { ligarPorque } from './porque.js?v=1.28.0';
 import {
   parseRoute, PRIVACY_KEY, prefSet, hojeLocal, state, $view, $topbar, $tabbar, renderTopbar, mount, card, skeleton, registrarAcoes, acaoDe, nav,
-} from './nucleo.js?v=1.27.0';
-import { iniciarVersao } from './versao.js?v=1.27.0';
+} from './nucleo.js?v=1.28.0';
+import { iniciarVersao } from './versao.js?v=1.28.0';
 
 // Plataforma: o layout vem do CSS (tamanho da tela e tipo de toque). Estas classes só ajustam
 // detalhes do iPhone/iPad (Safari) e do app instalado na tela de início.
@@ -18,6 +18,13 @@ import { iniciarVersao } from './versao.js?v=1.27.0';
   const instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   document.documentElement.classList.toggle('is-ios', ios);
   document.documentElement.classList.toggle('is-standalone', instalado);
+})();
+// Estilos das telas de detalhe (css/telas.css): chegam logo depois da abertura, sem travar o Início.
+(() => {
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = `css/telas.css?v=${CONFIG.VERSION}`;
+  document.head.appendChild(l);
 })();
 const $banner = document.getElementById('banner');
 
@@ -98,14 +105,14 @@ function initGoogleSignIn() {
 // ---------- Telas (cada uma num arquivo, carregada na primeira vez que abre) ----------
 
 const TELAS = {
-  inicio: () => import('./tela-inicio.js?v=1.27.0'),
-  relatorios: () => import('./tela-relatorios.js?v=1.27.0'),
-  lancamentos: () => import('./tela-lancamentos.js?v=1.27.0'),
-  investimentos: () => import('./tela-investimentos.js?v=1.27.0'),
-  previsto: () => import('./tela-previsto.js?v=1.27.0'),
-  analise: () => import('./tela-analise.js?v=1.27.0'),
-  novo: () => import('./tela-novo.js?v=1.27.0'),
-  mais: () => import('./tela-mais.js?v=1.27.0'),
+  inicio: () => import('./tela-inicio.js?v=1.28.0'),
+  relatorios: () => import('./tela-relatorios.js?v=1.28.0'),
+  lancamentos: () => import('./tela-lancamentos.js?v=1.28.0'),
+  investimentos: () => import('./tela-investimentos.js?v=1.28.0'),
+  previsto: () => import('./tela-previsto.js?v=1.28.0'),
+  analise: () => import('./tela-analise.js?v=1.28.0'),
+  novo: () => import('./tela-novo.js?v=1.28.0'),
+  mais: () => import('./tela-mais.js?v=1.28.0'),
 };
 
 /** Depois da primeira tela, baixa as outras em segundo plano: trocar de aba fica instantâneo. */

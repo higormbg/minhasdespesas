@@ -2,12 +2,13 @@
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
 // Mantenha igual a CONFIG.VERSION (js/config.js). Mudar este valor publica uma versão nova.
-const VERSION = 'md-1.27.0';
+const VERSION = 'md-1.28.0';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
+  './css/telas.css',
   './fonts/inter.woff2',
   './js/app.js',
   './js/nucleo.js',
