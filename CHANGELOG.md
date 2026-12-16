@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.26.2 · 16/12/2026
+
+- Itaú com monograma azul-marinho (tom do Personnalité), já que o site do banco só publica o ícone laranja. Raiô volta para o monograma.
+
 ## 1.26.1 · 16/12/2026
 
 - Ícones: Itaú tenta primeiro o ícone do Personnalité; Raiô, Bourbon (Zaffari Card) e Sicredi ganharam endereços. Cada banco tem mais de um endereço e o app tenta o próximo quando o site não publica ícone.
