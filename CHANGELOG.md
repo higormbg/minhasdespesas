@@ -3,6 +3,14 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.28.0 · 16/12/2026
+
+- **Sinal de menos** tipográfico (−) colado ao valor; "−0%" virou "0%".
+- **Início:** a linha dos 6 meses não vaza mais do cartão; o mês virou uma linha só (Receitas · Despesas · Poupança, com o fim do mês embaixo); metas mostram só as 3 que pedem atenção, com barra fina; lembretes só aparecem quando há algo vencendo; termômetro em 3 linhas com "ver mais", e a recomendação de Pix ou cartão sempre visível.
+- **A pagar e lembretes:** botão de pagar/feito compacto (check), nome da conta em até 2 linhas, sem o "·" sobrando quando a conta não tem banco.
+- **Cabeçalho enxuto:** filtros em pílulas pequenas sobre o fundo da página.
+- **Abertura mais leve:** os estilos das telas de detalhe saíram para `css/telas.css`, carregado logo depois do Início (a abertura caiu de 69,7 para 67,1 KB).
+
 ## 1.27.0 · 16/12/2026
 
 Visual executivo (aprovado na maquete de antes e depois):

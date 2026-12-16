@@ -1,15 +1,15 @@
 // Peças usadas em mais de uma tela: patrimônio, saldos das contas, lembretes, metas, linha de
 // lançamento e listas de categorias.
 
-import { api } from './api.js?v=1.27.0';
+import { api } from './api.js?v=1.28.0';
 import {
   esc, pad2, diasNoMes, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, freshness, icon, toast, bankAvatar, fmtNum, maskText, centavos,
   donutSel, donutLimpa,
-} from './ui.js?v=1.27.0';
-import { porque } from './porque.js?v=1.27.0';
+} from './ui.js?v=1.28.0';
+import { porque } from './porque.js?v=1.28.0';
 import {
   prefSet, state, card, lancHref, pqLinks, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.27.0';
+} from './nucleo.js?v=1.28.0';
 
 const TIPOS_INVEST = new Set(['Investimento', 'Conta de investimento']);
 
@@ -50,7 +50,7 @@ export function lembreteLinha(l, { completo = false } = {}) {
   const botao = feito
     ? `<button class="link-btn" data-action="lemb-desfazer" data-id="${esc(l.id)}">Desfazer</button>`
     : (l.pendente || completo) && !(!l.repete && l.feitoEm)
-      ? `<button class="btn-pay" data-action="lemb-feito" data-id="${esc(l.id)}" aria-label="Já fiz: ${esc(nome)}">${icon('check', 'ico ico-sm')}Já fiz</button>` : '';
+      ? `<button class="btn-pay" data-action="lemb-feito" data-id="${esc(l.id)}" aria-label="Já fiz: ${esc(nome)}">${icon('check', 'ico ico-sm')}</button>` : '';
   return `<li class="bill lemb${completo ? ' is-full' : ''} ${feito ? 'is-paid' : ''}">
     <span class="prev-dia ${l.pendente && q.cls ? `is-${q.cls}` : ''}"><strong>${data.slice(8, 10)}</strong><em>${MESES_ABREV[Number(data.slice(5, 7)) - 1]}</em></span>
     <div><strong>${esc(nome)}</strong><span class="sub">${sub}</span>${como}</div>
@@ -182,9 +182,14 @@ export function metasCard(r, month, { compacto = false } = {}) {
     ? 'Pela data de pagamento: compra no cartão conta no mês em que a fatura vence. O que você compra agora no cartão já aparece como "já no cartão" para o mês seguinte.'
     : 'Pela data da compra: cada compra conta no mês em que foi feita. A linha fina na barra é o ritmo do mês: se a barra passa dela, o gasto está andando mais rápido que o mês.';
   if (compacto) {
-    const destaque = [...casal].sort((a, b) => ordem[statusMeta(a, ritmo, modo)] - ordem[statusMeta(b, ritmo, modo)] || (b.valor ? b.gasto / b.valor : 0) - (a.valor ? a.gasto / a.valor : 0)).slice(0, 4);
+    // Início: só as 3 que mais pedem atenção (as que mais passaram, depois as perto do limite).
+    const comMeta = [...pessoais, ...casal].filter((m) => m.valor > 0);
+    const destaque = comMeta.filter((m) => statusMeta(m, ritmo, modo) !== 'dentro')
+      .sort((a, b) => ordem[statusMeta(a, ritmo, modo)] - ordem[statusMeta(b, ritmo, modo)] || (b.gasto - b.valor) - (a.gasto - a.valor)).slice(0, 3);
+    const resto = visiveis.length - destaque.length;
     return card(titulo, `${resumo}${avisoSim}
-      <ul class="meta-list">${pessoais.map(row).join('')}${destaque.map(row).join('')}${semDono.map(row).join('')}</ul>`,
+      ${destaque.length ? `<ul class="meta-list is-compacta">${destaque.map(row).join('')}</ul>` : '<p class="muted">Todas as metas dentro do ritmo. 👏</p>'}
+      ${resto > 0 ? `<a class="link mais-link" href="#/relatorios/metas">Ver as outras ${resto}</a>` : ''}`,
     '<a class="link" href="#/relatorios/metas">Todas</a>');
   }
   const foraCats = Object.entries(r.foraCats).filter(([, v]) => Math.abs(v) > 0.004).sort((a, b) => b[1] - a[1]);
@@ -273,10 +278,16 @@ export function txItem(t, { showDate = false } = {}) {
 export const setOF = (x) => { OF_INFO = x; };
 
 registrarAcoes('click', {
+  // Termômetro: o texto aparece em 3 linhas; "ver mais" abre o resto.
+  'termo-mais': (el) => {
+    const aberto = el.closest('.termo').classList.toggle('is-aberto');
+    el.setAttribute('aria-expanded', String(aberto));
+    el.textContent = aberto ? 'ver menos' : 'ver mais';
+  },
   // O formulário de edição só é baixado no primeiro toque no lápis.
   'tx-editar': (el) => {
     const t = txPorLinha.get(Number(el.dataset.l));
-    if (t) import('./edita.js?v=1.27.0').then((m) => m.abrirEdicao(t, el));
+    if (t) import('./edita.js?v=1.28.0').then((m) => m.abrirEdicao(t, el));
   },
   'lemb-feito': (el) => marcarLembrete(el, true),
   'lemb-desfazer': (el) => marcarLembrete(el, false),
@@ -369,8 +380,8 @@ export function termoNovo(t, store = globalThis.localStorage) {
 function termoTexto(texto) {
   const txt = maskText(texto || '');
   const i = txt.search(/(⚡|💳|🛑|Tanto faz)[^⚡💳🛑]*$/u);
-  if (i <= 0) return `<p>${esc(txt)}</p>`;
-  return `<p>${esc(txt.slice(0, i).trim())}</p><p class="termo-rec">${esc(txt.slice(i).trim())}</p>`;
+  if (i <= 0) return `<p class="termo-corpo">${esc(txt)}</p>`;
+  return `<p class="termo-corpo">${esc(txt.slice(0, i).trim())}</p><p class="termo-rec">${esc(txt.slice(i).trim())}</p>`;
 }
 
 export function termometroCard(t) {
@@ -379,8 +390,9 @@ export function termometroCard(t) {
   const face = m ? m[1] : '🌡️';
   const titulo = m ? t.titulo.slice(m[0].length) : t.titulo;
   const novo = termoNovo(t);
-  return `<section class="card termo${novo ? ' is-novo' : ''}"><a class="termo-in" href="#/relatorios/metas" aria-label="Termômetro do dia${novo ? ' (novo)' : ''}: ${esc(titulo)}">
+  return `<section class="card termo${novo ? ' is-novo' : ''}"><div class="termo-in">
     <span class="termo-face" aria-hidden="true">${esc(face)}</span>
     <div class="termo-txt"><span class="insight-tag">Termômetro do dia</span>${novo ? ' <span class="termo-novo">novo</span>' : ''}<strong>${esc(maskText(titulo))}</strong>
-    ${isHidden() ? '<p>Detalhes ocultos no modo privado.</p>' : termoTexto(t.texto)}</div></a></section>`;
+    ${isHidden() ? '<p>Detalhes ocultos no modo privado.</p>' : termoTexto(t.texto)}
+    <span class="termo-acoes"><button type="button" class="link-btn" data-action="termo-mais" aria-expanded="false">ver mais</button><a class="link" href="#/relatorios/metas">metas ›</a></span></div></div></section>`;
 }
