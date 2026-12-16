@@ -1,5 +1,8 @@
 /* Minhas Despesas: mobile-first, tema claro e escuro, sem dependências. */
 
+@font-face { font-family: "Inter"; src: url("../fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+2215; }
+
 :root {
   /* Design system inspirado no SAP Fiori Horizon (claro de dia, "Evening" à noite). */
   --bg: #f5f6f7;
@@ -29,25 +32,25 @@
   --radius-sm: 8px;
   --shadow: 0 0 2px rgba(34, 53, 72, .16), 0 2px 8px rgba(34, 53, 72, .12);
   --shell-shadow: 0 0 2px rgba(34, 53, 72, .2), 0 2px 4px rgba(34, 53, 72, .08);
-  --font: "72", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --tabbar-h: 64px;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12171c;
-    --surface: #1d232a;
-    --surface-2: #29313a;
-    --text: #eaecee;
-    --muted: #a9b4be;
-    --border: #34404b;
-    --accent: #4db1ff;
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1d232b;
+    --text: #e8ecf1;
+    --muted: #8b97a6;
+    --border: #222a33;
+    --accent: #4da3ff;
     --accent-strong: #70c0ff;
     --accent-soft: #0d2a45;
-    --pos: #6dd37f;
-    --neg: #ff8888;
-    --warn: #ffab4d;
+    --pos: #4cc38a;
+    --neg: #ff7a7a;
+    --warn: #f0a34a;
     --warn-soft: #3a2a0c;
     --bad-soft: #3d1420;
     --ok-soft: #13301b;
@@ -59,8 +62,8 @@
     --out: #ff7070;
     --c0: #4db1ff; --c1: #e6a03a; --c2: #a1c43a; --c3: #ff6fb5; --c4: #b28df0;
     --c5: #2fd1c9; --c6: #70c0ff; --c7: #e86bf2; --c8: #a8b8a6; --c9: #ff9a9a;
-    --shadow: 0 0 0 1px #2a333d;
-    --shell-shadow: 0 1px 0 #2a333d;
+    --shadow: none;
+    --shell-shadow: 0 1px 0 #1f2630;
   }
 }
 
@@ -71,6 +74,8 @@ body {
   font-family: var(--font);
   font-size: 16px;
   line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
   background: var(--bg);
   color: var(--text);
   padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
@@ -189,10 +194,6 @@ h1, h2 { margin: 0; font-weight: 600; }
 .row > .row-value, .row > .badge { flex: none; }
 .sub { font-size: 12.5px; color: var(--muted); }
 .row-value { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-.stamp { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; width: fit-content; margin-top: 2px; }
-.stamp.ok { background: var(--ok-soft); color: var(--pos); }
-.stamp.warn { background: var(--warn-soft); color: var(--warn); }
-.stamp.bad { background: var(--bad-soft); color: var(--neg); }
 
 /* Insights */
 .insights { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -422,12 +423,6 @@ body.is-syncing .topbar::after { opacity: .9; animation: sync 1.1s ease-in-out i
 .btn-retry { margin-top: 14px; }
 
 /* 1.4.0 · Patrimônio na tela inicial */
-.networth { display: grid; gap: 4px; color: inherit; text-decoration: none; }
-.networth-label { font-size: 12.5px; color: var(--muted); }
-.networth-total { font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.networth-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
-.networth-grid dt { font-size: 11.5px; color: var(--muted); }
-.networth-grid dd { margin: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 
 /* 1.4.0 · Alertas da carteira */
 .alert-row > div { display: grid; gap: 2px; }
@@ -484,8 +479,6 @@ a { color: var(--accent); }
 .kpi strong { font-size: 22px; font-weight: 400; letter-spacing: -.01em; }
 .kpi strong.pos { color: var(--pos); }
 .kpi strong.neg { color: var(--neg); }
-.networth { border-left: 4px solid var(--accent); }
-.networth-total { font-weight: 400; font-size: 30px; }
 .badge { border-radius: 4px; font-weight: 600; }
 .verdict, .alert-txt { border-radius: var(--radius-sm); }
 .btn { border-radius: var(--radius-sm); }
@@ -914,25 +907,16 @@ body.has-fab .view { padding-bottom: 88px; }
 .saldo-grupo-head h3 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 
 /* 1.12.1 · Etiqueta Open Finance */
-.tag-of { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 16px; vertical-align: 2px; color: var(--accent); background: var(--accent-soft); text-transform: lowercase; }
 .of-linha { margin: 12px 0 0; }
-.of-linha .tag-of { margin: 0 4px 0 0; }
 
 /* 1.13.0 · Dinheiro livre para investir */
 .hero-num { margin: 2px 0 4px; font-size: 30px; font-weight: 400; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 
 /* ---------- Por que esse número? (tocar num valor explica) ---------- */
-.pq {
-  cursor: pointer; border-radius: 4px;
-  text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px;
-  text-decoration-color: rgba(127, 127, 127, .55);
-  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
-  -webkit-tap-highlight-color: transparent;
-}
-.pq:hover { text-decoration-color: currentColor; }
+.pq { cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+.pq:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 .pq:active { background: var(--accent-soft); }
 .pq:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.hero-num .pq, .networth-total .pq { text-decoration-thickness: 2px; text-underline-offset: 5px; }
 html.pq-aberto { overflow: hidden; }
 .pq-sheet {
   border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; overflow: hidden;
@@ -987,14 +971,7 @@ html.pq-aberto { overflow: hidden; }
 .vbar-toque:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ================= 1.22.0 · Início executivo ================= */
-.painel .card-head { margin-bottom: 4px; }
-.painel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pn { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: inherit; text-decoration: none; min-width: 0; }
-.pn-rot { font-size: 12.5px; color: var(--muted); font-weight: 600; }
-.pn-val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Valores de 7 dígitos (R$ 1.031.890,12) cabem sem cortar. */
-.pn-val.pn-longo { font-size: 17px; letter-spacing: -.01em; }
-.pn-sub { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sec-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 4px 6px; }
 .sec-nota { margin: -4px 4px 8px; font-size: 12px; }
 
@@ -1026,3 +1003,34 @@ html.pq-aberto { overflow: hidden; }
 .termo.is-novo { box-shadow: 0 0 0 2px var(--accent, #2563eb); animation: termo-pulso 1.2s ease-out 2; }
 @keyframes termo-pulso { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .55); } 100% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0); } }
 @media (prefers-reduced-motion: reduce) { .termo.is-novo { animation: none; } }
+
+/* ---------- Visual executivo (1.27) ---------- */
+.cents { font-size: .72em; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.neg .cents, .pos .cents { color: inherit; opacity: .75; }
+.st { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 2px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pos); }
+.st-warn { color: var(--warn); } .st-warn::before { background: var(--warn); }
+.st-bad { color: var(--neg); } .st-bad::before { background: var(--neg); }
+.of-linha { display: flex; gap: 6px; align-items: flex-start; }
+.of-linha .ico { color: var(--pos); flex: none; margin-top: 2px; }
+.painel { display: grid; gap: 14px; }
+.hero { display: grid; gap: 4px; color: inherit; text-decoration: none; }
+.hero-rot, .kx-rot { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.kx-rot { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.hero-linha { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hero-val { font-size: 38px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.hero-chip { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 7px; background: var(--ok-soft); white-space: nowrap; }
+.hero-chip.neg { background: var(--bad-soft); }
+.hero-sub { font-style: normal; font-size: 13px; color: var(--muted); }
+.kx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kx { display: grid; gap: 4px; padding: 12px; border-radius: 12px; background: var(--surface-2); color: inherit; text-decoration: none; min-width: 0; }
+.kx-val { font-size: 19px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kx-val.kx-longo { font-size: 16.5px; }
+.kx-pe { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 20px; }
+.dl { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl.pos { color: var(--pos); } .dl.neg { color: var(--neg); }
+.spark { width: 52px; height: 18px; flex: none; color: var(--accent); }
+.spark polyline { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.kx-nota { margin: 0; }
+.termo-rec { margin-top: 6px !important; color: var(--text) !important; font-weight: 600; }
+.row-value { font-variant-numeric: tabular-nums; }

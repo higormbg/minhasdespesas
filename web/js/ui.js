@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.26.4';
+import { CONFIG } from './config.js?v=1.27.0';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -189,6 +189,19 @@ if (typeof document !== 'undefined') {
   };
   document.addEventListener('error', tira, true);
   document.addEventListener('load', tira, true);
+}
+
+/** Centavos menores nos valores de destaque: "R$ 12.871,91" → "R$ 12.871<span class=cents>,91</span>". */
+export const centavos = (txt) => String(txt).replace(/(,\d{2})(?=[^\d]*$)/, '<span class="cents">$1</span>');
+
+/** Linha dos últimos meses (mini gráfico). A cor vem do CSS (currentColor). */
+export function spark(vals) {
+  const xs = vals.filter((v) => Number.isFinite(v));
+  if (xs.length < 2) return '';
+  const min = Math.min(...xs);
+  const max = Math.max(...xs);
+  const pts = xs.map((v, i) => `${((i / (xs.length - 1)) * 60 + 2).toFixed(1)},${(18 - (max > min ? (v - min) / (max - min) : 0.5) * 16).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 64 20" aria-hidden="true"><polyline points="${pts}"/></svg>`;
 }
 
 export const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;

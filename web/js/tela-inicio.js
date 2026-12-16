@@ -2,15 +2,17 @@
 // prevista do mês, patrimônio), o termômetro do casal (a frase do dia com carinha), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.26.4';
-import { esc, fmtMoney, fmtPct, isHidden, maskDesc, fmtMonth, fmtDate, icon, toast, shiftMonth, diasNoMes } from './ui.js?v=1.26.4';
-import { porque } from './porque.js?v=1.26.4';
+import { api } from './api.js?v=1.27.0';
+import {
+  esc, fmtMoney, fmtMoneyShort, fmtPct, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, toast, shiftMonth, diasNoMes, centavos, spark,
+} from './ui.js?v=1.27.0';
+import { porque } from './porque.js?v=1.27.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.26.4';
+} from './nucleo.js?v=1.27.0';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, termometroCard, setOF, txItem,
-} from './blocos.js?v=1.26.4';
+} from './blocos.js?v=1.27.0';
 
 const billsByKey = new Map();
 
@@ -72,7 +74,18 @@ function saldosCard(accounts) {
  * data da compra, comparado com o mesmo período do mês passado), quanto deve sobrar no mês e o
  * patrimônio. Cada valor abre a explicação; cada bloco leva ao detalhe.
  */
-function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf }) {
+const nomeMes = (m) => fmtMonth(m).split(' ')[0].toLowerCase();
+
+// Variação contra o mês anterior: ▲/▼ e a cor de "bom" ou "ruim" (gasto que cai é bom).
+function variacao(atual, antes, { bomQuandoCai = false } = {}) {
+  if (!(antes > 0) || atual == null) return '';
+  const r = atual / antes - 1;
+  if (Math.abs(r) < 0.005) return '<span class="dl">= mês passado</span>';
+  const bom = bomQuandoCai ? r < 0 : r > 0;
+  return `<span class="dl ${bom ? 'pos' : 'neg'}">${r > 0 ? '▲' : '▼'} ${fmtPct(Math.abs(r))}</span>`;
+}
+
+function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf, serie, recFim }) {
   // Gasto do mês até hoje, pela data da compra (o Open Finance traz as compras com atraso, então
   // "gasto de hoje" quase sempre ficava zerado). Compara com o mesmo pedaço do mês passado.
   const mes = state.today.slice(0, 7);
@@ -91,19 +104,28 @@ function painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf })
   const pat = patrimonioTotal(accounts, invest);
   const caixa = livre ? livre.caixa : null;
   const fim = sum.saldo + falta;
-  const cel = (href, rot, valor, sub, cls = '') => `<a class="pn" href="${href}"><span class="pn-rot">${rot}</span><strong class="pn-val ${cls}">${valor}</strong>${sub ? `<em class="pn-sub">${sub}</em>` : ''}</a>`;
-  const dia = `${WEEKDAYS[new Date(`${state.today}T12:00:00Z`).getUTCDay()]} ${fmtDate(state.today).slice(0, 5)}`;
-  return `<section class="card painel"><header class="card-head"><h2>Hoje · ${esc(dia)}</h2></header><div class="painel-grid">
-    ${caixa != null ? cel('#/mais/contas', 'Nas contas agora', porque(fmtMoney(caixa), () => explicar('lista', 'Nas contas agora',
+  const ant = serie[serie.length - 2];
+  // Destaque: quanto deve sobrar no mês, comparado com o que sobrou no mês passado.
+  const difAnt = ant ? fim - ant.saldo : null;
+  const chip = difAnt != null && Math.abs(difAnt) >= 1
+    ? `<span class="hero-chip ${difAnt >= 0 ? 'pos' : 'neg'}">${difAnt >= 0 ? '▲' : '▼'} ${fmtMoneyShort(Math.abs(difAnt))} vs ${esc(fmtMonthShort(mesAnt).split('/')[0])}</span>` : '';
+  const valFim = falta ? pf('saldo', centavos(fmtMoney(fim))) : pk('saldo', centavos(fmtMoney(sum.saldo)));
+  const hero = `<a class="hero" href="${falta ? '#/previsto' : lancHref({})}"><span class="hero-rot">${falta ? `Deve sobrar em ${esc(nomeMes(mes))}` : 'Sobra do mês'}</span>
+    <span class="hero-linha"><strong class="hero-val ${(falta ? fim : sum.saldo) >= 0 ? 'pos' : 'neg'}">${valFim}</strong>${chip}</span>
+    <em class="hero-sub">${falta && prevMes ? `até hoje ${fmtMoney(sum.saldo)} · previsto até o fim ${fmtMoney(falta)}` : 'receitas − despesas do mês'}</em></a>`;
+  const kpi = (href, rot, valor, rodape, linha = '', cls = '') => `<a class="kx" href="${href}"><span class="kx-rot">${rot}</span><strong class="kx-val ${cls}">${valor}</strong><span class="kx-pe">${rodape}${linha}</span></a>`;
+  const despSerie = serie.map((x) => x.despesas);
+  const recSerie = serie.map((x, i) => (i === serie.length - 1 ? recFim : x.receitas));
+  return `<section class="card painel">${hero}<div class="kx-grid">
+    ${caixa != null ? kpi('#/mais/contas', 'Nas contas agora', porque(centavos(fmtMoney(caixa)), () => explicar('lista', 'Nas contas agora',
     'Saldo das contas correntes e da carteira, pelo último saldo que chegou de cada banco. Ficam de fora Wise e Avenue, vales e aplicações.',
-    livre.contas.map((c) => ({ rot: c.nome, v: c.saldo })), caixa, 'Aba Contas (saldo conferido pelo Open Finance ou pelos extratos).')), 'contas correntes', caixa < 0 ? 'neg' : '') : ''}
-    ${cel(lancHref({ mes, tipo: 'Despesa' }), 'Gasto até hoje', porque(fmtMoney(gasto), () => explicar('lista', `Gasto até hoje (${fmtDate(state.today).slice(0, 5)})`,
+    livre.contas.map((c) => ({ rot: c.nome, v: c.saldo })), caixa, 'Aba Contas (saldo conferido pelo Open Finance ou pelos extratos).')), '<span class="dl">contas correntes</span>', '', caixa < 0 ? 'neg' : '') : ''}
+    ${kpi(lancHref({ mes, tipo: 'Despesa' }), 'Gasto até hoje', porque(centavos(fmtMoney(gasto)), () => explicar('lista', `Gasto até hoje (${fmtDate(state.today).slice(0, 5)})`,
     `Despesas de ${fmtMonth(mes)} com data de compra até hoje, por categoria. É o que já foi gasto, mesmo que a fatura do cartão vença depois. Compras dos últimos dias podem levar até 2 dias para chegar pelo Open Finance. No mesmo período do mês passado (até ${fmtDate(ateAnt).slice(0, 5)}): ${fmtMoney(gastoAnt)}.`,
-    passosCat, gasto, 'Aba Lancamentos (despesas pela data da compra).')), gastoAnt > 0 ? `até ${fmtDate(ateAnt).slice(0, 5)}: ${fmtMoney(gastoAnt)}` : '', gastoAnt > 0 && gasto > gastoAnt * 1.1 ? 'neg' : '')}
-    ${cel(falta ? '#/previsto' : lancHref({}), falta ? 'Deve sobrar no mês' : 'Sobra do mês', falta ? pf('saldo', fmtMoney(fim)) : pk('saldo', fmtMoney(sum.saldo)),
-    falta && prevMes ? `até hoje: ${fmtMoney(sum.saldo)}` : 'receitas − despesas', (falta ? fim : sum.saldo) >= 0 ? 'pos' : 'neg')}
-    ${cel('#/investimentos', 'Patrimônio', porque(fmtMoney(pat.total), () => explicar('patrimonio', 'total', { accounts, invest, p: pat, links: pqLinks() })), `investido ${fmtMoney(pat.investido)}`, Math.abs(pat.total) >= 1e6 ? 'pn-longo' : '')}
-  </div></section>`;
+    passosCat, gasto, 'Aba Lancamentos (despesas pela data da compra).')), variacao(gasto, gastoAnt, { bomQuandoCai: true }), spark(despSerie))}
+    ${kpi(lancHref({ tipo: 'Receita' }), 'Receitas do mês', pk('receitas', centavos(fmtMoney(sum.receitas))), recFim > sum.receitas + 0.004 ? `<span class="dl">previsto ${fmtMoneyShort(recFim)}</span>` : variacao(sum.receitas, ant && ant.receitas), spark(recSerie))}
+    ${kpi('#/investimentos', 'Patrimônio', porque(centavos(fmtMoney(pat.total)), () => explicar('patrimonio', 'total', { accounts, invest, p: pat, links: pqLinks() })), `<span class="dl">investido ${fmtMoneyShort(pat.investido)}</span>`, '', Math.abs(pat.total) >= 1e6 ? 'kx-longo' : '')}
+  </div><p class="fine kx-nota">▲▼ contra ${esc(nomeMes(mesAnt))} · linha: últimos 6 meses</p></section>`;
 }
 
 export async function viewHome() {
@@ -148,8 +170,9 @@ export async function viewHome() {
     return !b;
   });
   const hoje = state.uso === 'Todos' && state.month === state.today.slice(0, 7);
+  const serie = hoje ? await Promise.all([-5, -4, -3, -2, -1, 0].map((k) => api.summary(shiftMonth(state.month, k), 'Todos', V))) : [];
   mount(`
-    ${hoje ? painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf }) : ''}
+    ${hoje ? painelHoje({ livre, d, sum, falta, prevMes, accounts, invest, pk, pf, serie, recFim }) : ''}
     ${hoje ? termometroCard(termo) : ''}
     ${aPagarCard(contas)}
     ${revisarCard(revisar)}
