@@ -1,7 +1,7 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.26.1';
+import { CONFIG } from './config.js?v=1.26.2';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
@@ -140,11 +140,11 @@ export function applyDims(root) {
 // Ícone do site de cada banco, buscado na hora (o repositório não guarda logotipos), sobre o
 // monograma do app, que fica se o ícone não carregar.
 const BANKS = [
-  [/^ita[uú]/i, 'IT', 0, 'www.itau.com.br/personnalite/ personnalite.com.br itau.com.br'], [/^nubank/i, 'NU', 1, 'nubank.com.br'],
+  [/^ita[uú]/i, 'IT', 'p', ''], [/^nubank/i, 'NU', 1, 'nubank.com.br'],
   [/^(mercado ?pago|mp\b)/i, 'MP', 3, 'mercadopago.com.br'], [/^xp\b/i, 'XP', 5, 'xpi.com.br'], [/^tesouro/i, 'TD', 4, 'tesourodireto.com.br'],
   [/^c6/i, 'C6', 8, 'c6bank.com.br'], [/^caixa/i, 'CX', 4, 'caixa.gov.br'], [/^sicredi/i, 'SI', 2, 'www.sicredi.com.br/site/home/ sicredi.com.br'],
   [/^wise/i, 'WS', 7, 'wise.com'], [/^avenue/i, 'AV', 6, 'avenue.us'], [/^amazon/i, 'AZ', 9, 'amazon.com.br'],
-  [/^rai[oô]/i, 'RA', 7, 'raiobeneficios.com.br www.raiobeneficios.com.br raio.com.br'], [/^wiipo/i, 'WP', 2, 'wiipo.com.br'],
+  [/^rai[oô]/i, 'RA', 7, ''], [/^wiipo/i, 'WP', 2, 'wiipo.com.br'],
   [/^ticket/i, 'TK', 6, 'ticket.com.br'], [/^fgts/i, 'FG', 9, 'caixa.gov.br'],
   [/^(bourbon|zaffari)/i, 'BO', 2, 'zaffaricard.com.br grupozaffaricard.com.br zaffari.com.br'],
 ];
@@ -156,7 +156,8 @@ export function bankAvatar(banco, nome) {
   for (const txt of alvo) {
     const hit = BANKS.find(([re]) => re.test(txt));
     if (hit) {
-      // Vários endereços por banco: se um não tiver ícone, tenta o próximo.
+      // Sem endereço, fica o monograma. Com vários, se um não tiver ícone, tenta o próximo.
+      if (!hit[3]) return `<span class="av av${hit[2]}" aria-hidden="true">${hit[1]}</span>`;
       const [site, ...outros] = hit[3].split(' ');
       const logo = `<img class="av-logo" src="${iconeDe(site)}" data-alt="${outros.join(' ')}" alt="" loading="lazy" referrerpolicy="no-referrer" width="32" height="32">`;
       return `<span class="av av${hit[2]} has-logo" aria-hidden="true">${hit[1]}${logo}</span>`;

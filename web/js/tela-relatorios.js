@@ -1,14 +1,14 @@
 // Tela Relatórios: categorias, metas, balanço, por dia e o detalhe de uma categoria.
 
-import { api } from './api.js?v=1.26.1';
+import { api } from './api.js?v=1.26.2';
 import {
   esc, fmtMoney, fmtPct, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, fmtNum, isHidden,
-} from './ui.js?v=1.26.1';
-import { vBars, dayBars, stacked, donut, gBars } from './graficos.js?v=1.26.1';
-import { porque } from './porque.js?v=1.26.1';
-import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar, pqLinks } from './nucleo.js?v=1.26.1';
-import { metasCard, txItem } from './blocos.js?v=1.26.1';
-import { periodoHtml, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './relatorio-ano.js?v=1.26.1';
+} from './ui.js?v=1.26.2';
+import { vBars, dayBars, stacked, donut, gBars } from './graficos.js?v=1.26.2';
+import { porque } from './porque.js?v=1.26.2';
+import { state, renderTopbar, mount, card, lancHref, pqMes, fmtDay, explicar, pqLinks } from './nucleo.js?v=1.26.2';
+import { metasCard, txItem } from './blocos.js?v=1.26.2';
+import { periodoHtml, abatLinha, tipoCatSeg, ordemCatSel, ordenarCats } from './relatorio-ano.js?v=1.26.2';
 
 const SEGS = [
   { id: 'categorias', label: 'Categorias' },
