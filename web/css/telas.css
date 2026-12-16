@@ -286,3 +286,6 @@ a.vbar:active { background: var(--surface-2); }
 .rd-legend .rd-sw.rd-est { background: repeating-linear-gradient(45deg, var(--c0) 0 2px, transparent 2px 5px); border: 1px solid var(--c0); }
 .rd-legend .rd-sw.rd-media { width: 14px; height: 0; border-top: 1px dashed var(--text); border-radius: 0; opacity: .7; }
 .rd-agora { margin-top: 6px; }
+
+/* Previsto: no mês atual, quanto ainda falta (é o que mexe no patrimônio) */
+.tbl .tbl-sub { display: block; font-size: 11px; font-weight: 400; color: var(--muted); white-space: nowrap; }

@@ -3,6 +3,9 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.28.2
+- Previsto: a linha do mês atual mostra quanto ainda falta, que é o que soma ao patrimônio de hoje.
+
 ## 1.28.1
 - Início: o valor de fim do mês aparece inteiro, em linha própria.
 - Relatórios: variação contra uma média quase zero vira "novo no mês"; de 3× para cima mostra "N× a média". "Maior alta" ordena pelo aumento em reais.

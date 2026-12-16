@@ -1,15 +1,15 @@
 // Tela Previsto: fechamento do mês, patrimônio projetado e os itens dos próximos 12 meses.
 
-import { api } from './api.js?v=1.28.1';
+import { api } from './api.js?v=1.28.2';
 import {
   esc, shiftMonth, fmtMoney, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtNum, fmtInt,
-} from './ui.js?v=1.28.1';
-import { vBars } from './graficos.js?v=1.28.1';
-import { porque, pqAttrs } from './porque.js?v=1.28.1';
+} from './ui.js?v=1.28.2';
+import { vBars } from './graficos.js?v=1.28.2';
+import { porque, pqAttrs } from './porque.js?v=1.28.2';
 import {
   state, renderTopbar, mount, card, WEEKDAYS, TIPOS_SEG, registrarAcoes, redesenhar, explicar,
-} from './nucleo.js?v=1.28.1';
-import { patrimonioTotal } from './blocos.js?v=1.28.1';
+} from './nucleo.js?v=1.28.2';
+import { patrimonioTotal } from './blocos.js?v=1.28.2';
 
 // Salário, adiantamento e 13º: quando o dia cai no fim de semana, a empresa paga na sexta antes.
 const PAGAMENTO_SALARIO = /sal[áa]rio|adiantamento|13º|d[ée]cimo/i;
@@ -90,7 +90,7 @@ function saldoAcumuladoCard(data, atual, real, media, mediaRend, pat) {
   const conta = (l) => () => explicar('patrimonioMes', l, { modo, media, mediaRend, pat: pat.total });
   const tabela = `<div class="scroll-x"><table class="tbl"><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Patrimônio</th></tr></thead><tbody>
     <tr><td>hoje</td><td></td><td></td><td></td><td><strong>${fmtInt(pat.total)}</strong></td></tr>
-    ${linhas.map((l) => `<tr class="${l.ehAtual ? 'is-current' : ''}"><td>${esc(fmtMonthShort(l.mes))}</td><td>${fmtInt(l.rec)}</td><td>${fmtInt(l.desp)}</td><td class="${cls(l.saldo)}">${fmtInt(l.saldo)}</td><td class="${cls(l.acc)}"><strong>${porque(fmtInt(l.acc), conta(l))}</strong></td></tr>`).join('')}
+    ${linhas.map((l) => `<tr class="${l.ehAtual ? 'is-current' : ''}"><td>${esc(fmtMonthShort(l.mes))}</td><td>${fmtInt(l.rec)}</td><td>${fmtInt(l.desp)}</td><td class="${cls(l.saldo)}">${fmtInt(l.saldo)}${l.ehAtual ? `<small class="tbl-sub">falta ${l.soma > 0 ? '+' : ''}${fmtInt(l.soma)}</small>` : ''}</td><td class="${cls(l.acc)}"><strong>${porque(fmtInt(l.acc), conta(l))}</strong></td></tr>`).join('')}
     </tbody></table></div>`;
   const toggle = media ? `<div class="seg seg-btn" role="radiogroup">
       <button type="button" class="${modo === 'media' ? 'is-active' : ''}" data-action="prev-modo" data-value="media" aria-checked="${modo === 'media'}">Com gasto médio</button>
@@ -101,7 +101,7 @@ function saldoAcumuladoCard(data, atual, real, media, mediaRend, pat) {
     ${vBars(linhas.map((l) => ({ key: l.mes, label: fmtMonthShort(l.mes).slice(0, 3), valor: Math.max(l.acc, 0), l })), { highlight: ultimo?.mes, attrs: (p) => pqAttrs(conta(p.l)) })}
     <p class="fine">Em 12 meses: <b class="${variacao >= 0 ? 'pos' : 'neg'}">${variacao >= 0 ? '+' : ''}${fmtMoney(variacao)}</b> sobre o patrimônio de hoje.</p>
     ${tabela}
-    <p class="fine">Em R$, sem centavos. Toque numa coluna ou no patrimônio para ver a conta do mês. Parte do patrimônio conferido hoje (investimentos + contas − faturas, dos dois) e soma o saldo de cada mês${atual ? `; de ${esc(fmtMonth(atual.mes).toLowerCase())} só entra o que ainda falta` : ''}.
+    <p class="fine">Em R$, sem centavos. Toque numa coluna ou no patrimônio para ver a conta do mês. Parte do patrimônio conferido hoje (investimentos + contas − faturas, dos dois) e soma o saldo de cada mês${atual ? `; de ${esc(fmtMonth(atual.mes).toLowerCase())} só entra o que ainda falta (o que já entrou e saiu já está no patrimônio de hoje)` : ''}.
     ${modo === 'media' ? `"Com gasto médio": despesas = contas fixas previstas ou a média real dos últimos 3 meses (${fmtMoney(media)}), o que for maior, porque o gasto do dia a dia não está no Previsto; receitas = previstas + rendimentos médios dos investimentos (${fmtMoney(mediaRend)}/mês).` : '"Só o previsto": só contas fixas, parcelas e salários cadastrados, sem gasto do dia a dia e sem rendimentos.'}</p>`,
     `<span class="fine">${ultimo ? `${esc(fmtMonthShort(ultimo.mes))}: <b class="${cls(ultimo.acc) === 'in' ? 'pos' : 'neg'}">${fmtMoney(ultimo.acc)}</b>` : ''}</span>`);
 }
