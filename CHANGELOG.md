@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.26.3 · 16/12/2026
+
+- Itaú volta ao ícone do site do banco. Raiô passa a usar o ícone do site oficial (raiobeneficios.com).
+
 ## 1.26.2 · 16/12/2026
 
 - Itaú com monograma azul-marinho (tom do Personnalité), já que o site do banco só publica o ícone laranja. Raiô volta para o monograma.
