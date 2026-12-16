@@ -395,6 +395,7 @@ body.is-syncing .topbar::after { opacity: .9; animation: sync 1.1s ease-in-out i
 }
 /* Ícone do banco por cima do monograma; se não carregar, o monograma fica. */
 .av-logo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 4px; background: #fff; }
+.av-art { width: 30px; height: 30px; }
 .av.has-logo { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
 .av0 { --av-bg: #e1f2ec; --av-fg: #0f6e56; }
 .av1 { --av-bg: #e7f1fb; --av-fg: #1d5fa8; }

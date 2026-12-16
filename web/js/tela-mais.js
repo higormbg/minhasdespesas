@@ -1,14 +1,14 @@
 // Tela Mais: lembretes, reembolsos, contas, insights, segurança (Face ID) e sobre.
 
-import { CONFIG } from './config.js?v=1.26.3';
-import { api } from './api.js?v=1.26.3';
-import { lock } from './lock.js?v=1.26.3';
-import { esc, fmtMoney, maskDesc, maskText, isHidden, fmtDate, icon, badge, toast } from './ui.js?v=1.26.3';
-import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.26.3';
+import { CONFIG } from './config.js?v=1.26.4';
+import { api } from './api.js?v=1.26.4';
+import { lock } from './lock.js?v=1.26.4';
+import { esc, fmtMoney, maskDesc, maskText, isHidden, fmtDate, icon, badge, toast } from './ui.js?v=1.26.4';
+import { state, renderTopbar, mount, card, lancHref, fmtStamp, registrarAcoes } from './nucleo.js?v=1.26.4';
 import {
   lembretesById, lembreteLinha, GRUPOS_SALDO, GRUPO_INVEST, grupoSaldos, linhaOpenFinance, setOF,
-} from './blocos.js?v=1.26.3';
-import { conferirVersao } from './versao.js?v=1.26.3';
+} from './blocos.js?v=1.26.4';
+import { conferirVersao } from './versao.js?v=1.26.4';
 
 function insightItem(i) {
   const tag = { economia: 'Economia', 'dinheiro-parado': 'Dinheiro parado', vencimento: 'Vencimento', reembolso: 'Reembolso', vazamento: 'Vazamento', previsao: 'Previsão', termometro: 'Termômetro do dia' }[i.tipo] || 'Insight';
