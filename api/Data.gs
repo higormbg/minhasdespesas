@@ -4,7 +4,7 @@
  */
 
 var TZ = 'America/Sao_Paulo';
-var API_CODE_VERSION = '1.14.0'; // subir a cada mudança na API
+var API_CODE_VERSION = '1.15.0'; // subir a cada mudança na API
 
 /** A planilha, aberta uma vez por requisição (antes cada aba abria a planilha de novo). */
 var SS_ = null;
@@ -425,6 +425,33 @@ function handleAportes_() {
   return Object.keys(porMes).sort().slice(-24).map(function (m) { return { mes: m, valor: Math.round(porMes[m] * 100) / 100 }; });
 }
 
+/**
+ * Transferências, aplicações, resgates e ajustes de saldo dos últimos 13 meses (o snapshot só
+ * manda receitas e despesas em tx). Servem só para a folha de cada conta: últimos movimentos e
+ * saldo no começo de cada mês (base do rendimento x CDI). Formato: { t: [tipos], a: [contas],
+ * rows: [[data, descrição, valor, tipo, conta]] }.
+ */
+function movimentosContas_() {
+  var hoje = new Date();
+  var desde = new Date(hoje.getFullYear(), hoje.getMonth() - 13, 1);
+  var dict = { t: [], a: [] }, idx = { t: {}, a: {} };
+  function id(k, v) {
+    if (!(v in idx[k])) { idx[k][v] = dict[k].length; dict[k].push(v); }
+    return idx[k][v];
+  }
+  var rows = [];
+  lancamentos_().forEach(function (r) {
+    var tipo = str_(r['Tipo']);
+    if (!tipo || tipo === 'Receita' || tipo === 'Despesa' || r['Data'] < desde) return;
+    var conta = str_(r['Conta']);
+    if (!conta) return;
+    var v = numOrNull_(r['Valor liquido']);
+    if (v === null) v = num_(r['Valor']);
+    rows.push([iso_(r['Data']), str_(r['Descricao']), Math.round(v * 100) / 100, id('t', tipo), id('a', conta)]);
+  });
+  return { t: dict.t, a: dict.a, rows: rows };
+}
+
 /** Lançamentos sempre no formato compacto (o app pede fmt 2 desde a 1.3.0). */
 function buildSnapshot_() {
   var m = handleMonths_();
@@ -449,6 +476,7 @@ function buildSnapshot_() {
     faturas: faturasOpenFinance_(),
     aportes: handleAportes_(),
     objetivos: handleObjetivos_(),
+    mov: movimentosContas_(),
   };
 }
 
