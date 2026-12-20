@@ -5,7 +5,7 @@
 // desenhar a tela). Segurança: todo texto passa por esc(); o HTML da folha não usa estilo inline
 // (a CSP só aceita o CSS do app) e os ids são números gerados aqui, nunca dados da planilha.
 
-import { esc, fmtMoney, icon } from './ui.js?v=1.28.2';
+import { esc, fmtMoney, icon } from './ui.js?v=1.29.0';
 
 const REG = new Map();
 let seq = 0;
@@ -13,7 +13,7 @@ let seq = 0;
 /**
  * Envolve o HTML de um número com o toque que explica. `fn` devolve (ou promete) a explicação:
  * { titulo, valor, oque, passos: [{ rot, sub, v, txt, total, cls }], passosTitulo,
- *   lista: { titulo, itens: [{ rot, sub, v, txt }] }, fonte, notas: [], link: { href, rotulo } }.
+ *   lista: { titulo, itens: [{ rot, sub, v, txt }] }, listas: [mais listas, mesmo formato], fonte, notas: [], link: { href, rotulo } }.
  * `rot` e `sub` são texto puro; `v` é número formatado em R$ (ou `txt`, já formatado).
  */
 export function porque(html, fn) {
@@ -88,13 +88,13 @@ function linha(x) {
 
 function render(i) {
   const passos = (i.passos || []).filter(Boolean);
-  const lista = i.lista && i.lista.itens && i.lista.itens.length ? i.lista : null;
+  const listas = [i.lista, ...(i.listas || [])].filter((l) => l && l.itens && l.itens.length);
   return `<header class="pq-head"><div><span class="pq-eyebrow">Por que esse número?</span><h2 id="pq-titulo">${esc(i.titulo)}</h2></div>
       <button type="button" class="icon-btn" data-pq-fechar aria-label="Fechar">${icon('close')}</button></header>
     ${i.valor != null ? `<p class="pq-valor">${esc(i.valor)}</p>` : ''}
     ${i.oque ? `<p class="pq-oque">${esc(i.oque)}</p>` : ''}
     ${passos.length ? `<section><h3>${esc(i.passosTitulo || 'Como chegou nesse valor')}</h3><ul class="pq-conta">${passos.map(linha).join('')}</ul></section>` : ''}
-    ${lista ? `<section><h3>${esc(lista.titulo)}</h3><ul class="pq-conta">${lista.itens.map(linha).join('')}</ul></section>` : ''}
+    ${listas.map((l) => `<section><h3>${esc(l.titulo)}</h3><ul class="pq-conta">${l.itens.map(linha).join('')}</ul></section>`).join('')}
     ${i.fonte ? `<section><h3>De onde vem</h3><p class="pq-txt">${esc(i.fonte)}</p></section>` : ''}
     ${(i.notas || []).filter(Boolean).map((n) => `<p class="fine">${esc(n)}</p>`).join('')}
     ${i.link && i.link.href !== location.hash ? `<a class="btn btn-primary pq-link" href="${esc(i.link.href)}">${esc(i.link.rotulo || 'Ver os lançamentos')}</a>` : ''}`;

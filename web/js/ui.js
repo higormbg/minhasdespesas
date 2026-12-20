@@ -1,11 +1,12 @@
 // Componentes de interface e gráficos leves (CSS/SVG), sem bibliotecas externas.
 // Todo texto vindo de dados passa por esc() antes de ir para o HTML.
 
-import { CONFIG } from './config.js?v=1.28.2';
+import { CONFIG } from './config.js?v=1.29.0';
 
 const money = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY });
 const moneyShort = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.CURRENCY, maximumFractionDigits: 0 });
 const pct = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'percent', maximumFractionDigits: 0 });
+const pct2 = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat(CONFIG.LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
 const MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MONTHS_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -49,6 +50,8 @@ export const fmtCompact = (v) => (v == null ? '—' : hidden ? '•••' : men
 export const fmtPct = (v) => (v == null ? '—' : hidden ? '••%' : menos(pct.format(v)));
 /** Percentual de referência (CDI, meta de 20%, IBGE, retorno esperado): sempre visível. */
 export const fmtPctRef = (v) => (v == null ? '—' : menos(pct.format(v)));
+/** Percentual com 2 casas (rendimento do mês, CDI do mês). */
+export const fmtPct2 = (v) => (v == null ? '—' : hidden ? '••%' : menos(pct2.format(v)));
 export const isHidden = () => hidden;
 /**
  * Descrição (lançamento, conta prevista, reembolso): no modo privado vira um rótulo genérico,

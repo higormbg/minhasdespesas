@@ -6,8 +6,8 @@
 // ou é revogada. Fica no armazenamento do próprio site (isolado por origem) e protegido
 // pela criptografia do aparelho. O front-end nunca decide acesso: quem autoriza é a API.
 
-import { CONFIG } from './config.js?v=1.28.2';
-import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.28.2';
+import { CONFIG } from './config.js?v=1.29.0';
+import { pad2, diasNoMes, shiftMonth } from './ui.js?v=1.29.0';
 
 const SESSION_KEY = 'md_session';
 const CACHE_KEY = 'snapshot';
@@ -187,6 +187,9 @@ export function expand(raw) {
   } else if (Array.isArray(raw.tx)) {
     d.tx = raw.tx.map((t) => normalizaTx({ ...t, x: t.x === 1 ? 'E' : t.x === 2 ? 'A' : '' }));
   }
+  // Transferências e ajustes (API 1.15.0): só para a folha de cada conta. API antiga: lista vazia.
+  const mv = raw.mov;
+  d.mov = mv && Array.isArray(mv.rows) ? mv.rows.map((r) => ({ d: r[0], s: r[1], v: r[2], t: mv.t[r[3]], a: mv.a[r[4]] })) : [];
   return d;
 }
 
@@ -251,7 +254,7 @@ async function load() {
   if (!loading) {
     loading = (async () => {
       // Os dados fictícios só são baixados no modo demonstração.
-      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.28.2'));
+      if (DEMO) return demoDataset(await import('./mock-data.js?v=1.29.0'));
       const cached = sessionValid() ? await idb.get(CACHE_KEY) : null;
       if (cached && cached.raw) {
         Object.assign(meta, { savedAt: cached.savedAt, checkedAt: cached.checkedAt || cached.savedAt, version: cached.raw.version || null });
@@ -675,6 +678,36 @@ export function rendimentosMensais(d, today, n = 12) {
     const l = porMes[m];
     return { ...l, total: l.conta + l.aplic, atual: m === mesAtual, contas: Object.values(l.contas).sort((a, b) => b.v - a.v) };
   });
+}
+
+/**
+ * Folha de uma conta: rendimento de cada mês fechado (últimos n) e quanto ele foi do saldo no
+ * começo do mês, comparado com o CDI. Saldo no começo = saldo de hoje menos tudo o que entrou e
+ * saiu da conta desde o dia 1º daquele mês (receitas, despesas, transferências e ajustes).
+ * Só entram meses com lançamento de rendimento na conta.
+ */
+export function rendimentoDaConta(d, conta, saldoHoje, today, n = 6) {
+  const mesAtual = today.slice(0, 7);
+  const movs = [...(d.tx || []), ...(d.mov || [])].filter((t) => t.a === conta);
+  const cdi = Object.fromEntries(((d.investments && d.investments.indices) || []).map((x) => [x.mes, x.cdi]));
+  const out = [];
+  for (let k = n; k >= 1; k -= 1) {
+    const m = shiftMonth(mesAtual, -k);
+    const doMes = movs.filter((t) => t.d.slice(0, 7) === m && t.t === 'Receita' && t.c === 'Rendimentos');
+    if (!doMes.length) continue;
+    const v = doMes.reduce((s, t) => s + t.v, 0);
+    const ini = saldoHoje == null ? null : saldoHoje - movs.filter((t) => t.d >= `${m}-01`).reduce((s, t) => s + t.v, 0);
+    const pct = ini != null && ini > 1 ? v / ini : null;
+    const c = cdi[m] ?? null;
+    out.push({ mes: m, v, ini, pct, cdi: c, doCdi: pct != null && c ? pct / c : null });
+  }
+  return out;
+}
+
+/** Últimos movimentos de uma conta, com transferências e ajustes (a lista de lançamentos só tem receitas e despesas). */
+export function ultimosDaConta(d, conta, n = 8) {
+  return [...(d.tx || []), ...(d.mov || [])].filter((t) => t.a === conta)
+    .sort((x, y) => (y.dc || y.d).localeCompare(x.dc || x.d)).slice(0, n);
 }
 
 // ---------- Objetivos (viagem, reserva, troca de carro) ----------

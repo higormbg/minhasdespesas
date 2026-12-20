@@ -63,3 +63,34 @@ test('estimativa do mês: só o que rende no patrimônio, pelas taxas contratada
   assert.ok(Math.abs(e.ateHoje - (esperado * 10) / 31) < 0.01);
   assert.equal(estimativaRendimentoMes({ indices: [], itens: inv.itens }, '2026-12-10'), null);
 });
+
+test('folha da conta: rendimento do mês sobre o saldo do começo do mês, comparado com o CDI', async () => {
+  const { rendimentoDaConta, ultimosDaConta, expand } = await import('../../web/js/api.js');
+  const raw = {
+    tx: [
+      { d: '2026-10-31', t: 'Receita', c: 'Rendimentos', a: 'Itaú Aplicação', v: 1000, s: 'Rendimento' },
+      { d: '2026-11-30', t: 'Receita', c: 'Rendimentos', a: 'Itaú Aplicação', v: 1100, s: 'Rendimento' },
+      { d: '2026-12-31', t: 'Receita', c: 'Rendimentos', a: 'Itaú Aplicação', v: 1200, s: 'mês atual: fica de fora' },
+    ],
+    mov: { t: ['Transferência', 'Saldo inicial'], a: ['Itaú Aplicação', 'XP Higor'],
+      rows: [['2026-11-10', 'Aplicação', 10000, 0, 0], ['2026-11-28', 'Ajuste de saldo', 500, 1, 1]] },
+    investments: { indices: [{ mes: '2026-10', cdi: 0.01 }, { mes: '2026-11', cdi: 0.0105 }] },
+  };
+  const d = expand(raw);
+  assert.equal(d.mov.length, 2);
+  assert.equal(d.mov[1].t, 'Saldo inicial');
+  assert.equal(d.mov[1].a, 'XP Higor');
+  const r = rendimentoDaConta(d, 'Itaú Aplicação', 112300, '2026-12-20');
+  assert.deepEqual(r.map((x) => x.mes), ['2026-10', '2026-11'], 'só meses fechados com rendimento');
+  // Começo de novembro: 112.300 − (1.100 + 10.000 + 1.200) = 100.000.
+  assert.equal(r[1].ini, 100000);
+  assert.equal(r[1].pct, 0.011);
+  assert.ok(Math.abs(r[1].doCdi - 0.011 / 0.0105) < 1e-9);
+  // Começo de outubro: 100.000 − 1.000 = 99.000.
+  assert.equal(r[0].ini, 99000);
+  assert.deepEqual(rendimentoDaConta(d, 'Itaú Aplicação', null, '2026-12-20').map((x) => x.pct), [null, null], 'sem saldo: sem %');
+  const ult = ultimosDaConta(d, 'Itaú Aplicação');
+  assert.equal(ult.length, 4, 'transferência entra na lista da conta');
+  assert.equal(ult[0].d, '2026-12-31');
+  assert.deepEqual(expand({ tx: [] }).mov, [], 'API antiga, sem mov: lista vazia');
+});

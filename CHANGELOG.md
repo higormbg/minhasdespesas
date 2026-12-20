@@ -3,6 +3,11 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.29.0 · 20/12/2026
+- **Folha de cada conta** ("Por que esse número?" em Contas): a lista virou **Últimos movimentos** e mostra também transferências, aplicações, resgates e ajustes de saldo, que antes não apareciam (parecia que a conta de investimento não mexia desde outubro).
+- **Rendimento por mês x CDI** nas contas de investimento (e na conta corrente que rende, como a do Mercado Pago): quanto rendeu em cada um dos últimos 6 meses fechados, em R$ e em % do saldo do começo do mês, comparado com o CDI do mês.
+- API 1.15.0: o snapshot traz as transferências e os ajustes dos últimos 13 meses só para essa folha (o app antigo ignora).
+
 ## 1.28.2
 - Previsto: a linha do mês atual mostra quanto ainda falta, que é o que soma ao patrimônio de hoje.
 

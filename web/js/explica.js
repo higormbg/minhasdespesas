@@ -1,8 +1,8 @@
 // Explicações dos números ("Por que esse número?"). Cada função recebe os dados que a tela já
 // tem e devolve o conteúdo da folha (ver porque.js). Só são chamadas quando o número é tocado.
 
-import { txDoMes, naoRenda } from './api.js?v=1.28.2';
-import { fmtMoney, fmtPct, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.28.2';
+import { txDoMes, naoRenda, rendimentoDaConta, ultimosDaConta } from './api.js?v=1.29.0';
+import { fmtMoney, fmtPct, fmtPct2, fmtPctRef, fmtDate, fmtMonth, fmtMonthShort, maskDesc, daysBetween } from './ui.js?v=1.29.0';
 
 const doUso = (uso) => (t) => !uso || uso === 'Todos' || t.u === uso;
 const dm = (iso) => (iso ? fmtDate(iso).slice(0, 5) : '—');
@@ -215,10 +215,22 @@ export function conta(a, { d, today, of, sinc, links }) {
     : a.tipo === 'Benefício' ? 'Saldo do cartão benefício (vale).'
       : TIPOS_INVEST.has(a.tipo) ? 'Saldo da conta de investimento.'
         : `Saldo da conta ${a.tipo === 'Conta internacional' ? 'no exterior' : 'corrente'} no banco.`;
-  // Últimos movimentos pela data real (na visão por pagamento, a compra no cartão tem dc).
-  const ult = (d ? d.tx.filter((t) => t.a === a.nome) : [])
-    .sort((x, y) => (y.dc || y.d).localeCompare(x.dc || x.d)).slice(0, 5)
-    .map((t) => ({ rot: maskDesc(t.s, t.c || 'Lançamento'), sub: `${dm(t.dc || t.d)} · ${t.c || '—'}`, v: t.v, cls: t.v > 0 ? 'pos' : '' }));
+  // Últimos movimentos pela data real (na visão por pagamento, a compra no cartão tem dc), com
+  // transferências e ajustes de saldo: sem eles a lista parecia parada nas contas de investimento.
+  const TIPO_MOV = { 'Transferência': 'transferência', 'Saldo inicial': 'ajuste de saldo', Investimento: 'aplicação', Resgate: 'resgate', Reembolso: 'reembolso' };
+  const ult = (d ? ultimosDaConta(d, a.nome) : [])
+    .map((t) => ({ rot: maskDesc(t.s, TIPO_MOV[t.t] || t.c || 'Lançamento'), sub: `${dm(t.dc || t.d)} · ${TIPO_MOV[t.t] || t.c || '—'}`, v: t.v, cls: t.v > 0 ? 'pos' : '' }));
+  // Rendimento de cada mês fechado x CDI (só quando a conta tem lançamento de rendimento).
+  // Na conta corrente só quando ela mesma rende (ex.: Mercado Pago): proventos e juros que caem
+  // nela (KNCR11, debêntures) não são rendimento do saldo e distorceriam o % do CDI.
+  const rendDaConta = (d ? d.tx : []).filter((t) => t.a === a.nome && t.t === 'Receita' && t.c === 'Rendimentos');
+  const rendeSaldo = TIPOS_INVEST.has(a.tipo) || (rendDaConta.length > 0 && rendDaConta.every((t) => /^rendimento/i.test(t.s || '')));
+  const rend = d && !cartao && rendeSaldo ? rendimentoDaConta(d, a.nome, a.saldo, today) : [];
+  const rendItens = rend.map((r) => ({
+    rot: fmtMonthShort(r.mes),
+    sub: r.pct == null ? 'sem saldo de referência' : `${fmtPct2(r.pct)} no mês${r.doCdi != null ? ` · ${Math.round(r.doCdi * 100)}% do CDI (${fmtPct2(r.cdi)})` : ''}`,
+    v: r.v, cls: r.v > 0 ? 'pos' : '',
+  }));
   return {
     titulo: a.nome, valor: a.saldo == null ? '—' : fmtMoney(a.saldo),
     oque: [oque, venc].filter(Boolean).join(' '),
@@ -229,9 +241,10 @@ export function conta(a, { d, today, of, sinc, links }) {
       { rot: 'Saldo', sub: a.conferido ? `conferido ${dm(a.saldoEm)}` : 'calculado pela planilha', v: a.saldo, total: true },
     ],
     passosTitulo: 'Resumo',
-    lista: { titulo: 'Últimos lançamentos', itens: ult },
+    listas: [rendItens.length ? { titulo: 'Rendimento por mês', itens: rendItens } : null, { titulo: 'Últimos movimentos', itens: ult }],
     fonte,
-    notas: [a.moeda && a.saldoMoeda != null ? `Em ${a.moeda}: ${a.saldoMoeda}. O valor em reais usa a cotação da última carga.` : '',
+    notas: [rendItens.length ? 'Rendimento x CDI: o rendimento lançado no mês dividido pelo saldo no começo dele (saldo de hoje menos o que entrou e saiu desde então). Até novembro de 2026 parte dos rendimentos entrou como ajuste de saldo; desde dezembro entra um lançamento por mês, no dia 1º. Juros, cupons e proventos pagos na conta corrente não entram aqui.' : '',
+      a.moeda && a.saldoMoeda != null ? `Em ${a.moeda}: ${a.saldoMoeda}. O valor em reais usa a cotação da última carga.` : '',
       a.movimentos ? `${plural(a.movimentos, 'movimento', 'movimentos')} nos últimos 90 dias (define a ordem da lista).` : ''],
     link: { href: links.conta, rotulo: 'Ver os lançamentos desta conta' },
   };
