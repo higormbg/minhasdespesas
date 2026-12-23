@@ -142,6 +142,25 @@ function backupMensal() {
   DriveApp.getFileById(cfg.sheetId).makeCopy(nome, pasta);
 }
 
+/** Já passou uma semana (ou nunca houve cópia)? Datas em AAAA-MM-DD. */
+function backupVencido_(ultimo, hoje) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ultimo || '')) return true;
+  return Math.round((Date.parse(hoje + 'T00:00:00Z') - Date.parse(ultimo + 'T00:00:00Z')) / 86400000) >= 7;
+}
+
+/**
+ * Cópia semanal em 03 - Backups (nome AAAA-MM-DD_...). Pega carona em verificarLembretes, que já
+ * roda todo dia, então não precisa de gatilho novo. Nada é apagado.
+ */
+function backupSemanal_(cfg, agora, tz, props) {
+  if (!cfg.backupsId) return;
+  var hoje = Utilities.formatDate(agora, tz, 'yyyy-MM-dd');
+  if (!backupVencido_(props.getProperty('backup_semanal'), hoje)) return;
+  DriveApp.getFileById(cfg.sheetId).makeCopy(
+    hoje + '_Minhas Despesas - Base de Dados (backup semanal)', DriveApp.getFolderById(cfg.backupsId));
+  props.setProperty('backup_semanal', hoje);
+}
+
 // ---------- Lembretes ----------
 
 /**
@@ -189,6 +208,9 @@ function verificarLembretes() {
 
   // Contas vencendo e metas perto do limite (Avisos.gs). Falha aqui não atrapalha o resto.
   try { avisosDiarios_(ss, tz, hoje, props); } catch (e) { console.warn('Avisos diários: ' + e); }
+
+  // Por último e sem try: se a cópia falhar, o próprio Google avisa o dono por e-mail.
+  backupSemanal_(cfg, hoje, tz, props);
 }
 
 /** Valor da aba Parametros pelo começo do nome na coluna D. */
