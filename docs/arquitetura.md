@@ -33,7 +33,7 @@ flowchart TD
   E -->|lê arquivos| C
   C -->|grava + Auditoria + versão| S
   R -->|move os processados| P
-  R -->|backup dia 1| K
+  R -->|backup semanal e dia 1| K
   S --> R
   A <-->|lê / grava| S
   U -->|POST + sessão| A

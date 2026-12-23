@@ -34,7 +34,7 @@
 | `Minhas Despesas/` | Raiz, com a planilha "Minhas Despesas - Base de Dados" |
 | `01 - Entrada` | Arquivos novos a processar |
 | `02 - Processados` | Arquivos já carregados, por mês |
-| `03 - Backups` | Cópia mensal da planilha |
+| `03 - Backups` | Cópias mensais e semanais da planilha |
 | `04 - Documentação` | Planejamento e guias |
 
 ## Segurança no dia a dia

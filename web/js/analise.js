@@ -5,8 +5,8 @@
 
 import {
   esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonthShort, icon, badge,
-} from './ui.js?v=1.29.0';
-import { vBars, stacked } from './graficos.js?v=1.29.0';
+} from './ui.js?v=1.30.0';
+import { vBars, stacked } from './graficos.js?v=1.30.0';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 
@@ -422,7 +422,7 @@ function termometroCard(a) {
       : taxa < meta
         ? `O salário paga o mês e sobram <b class="pos">${fmtMoney(sobraSal)}</b>. Para chegar a ${fmtPctRef(meta)}, faltam <b>${fmtMoney(meta * a.rendaFixa - sobraSal)}</b> por mês.`
         : `O salário paga o mês e ainda sobram <b class="pos">${fmtMoney(sobraSal)}</b> (${fmtPct(taxa)}), acima da meta de ${fmtPctRef(meta)}.`;
-  return card('Termômetro do mês', `
+  return card('Salário x gastos', `
     <div class="kpis">
       <div class="kpi"><span>Renda do trabalho</span><strong>${fmtMoney(a.rendaFixa)}</strong><em class="kpi-hint">salários e benefícios</em></div>
       <div class="kpi"><span>Mês típico</span><strong>${fmtMoney(a.custo)}</strong><em class="kpi-hint">${fmtMoney(a.essencial)} essencial</em></div>
@@ -677,8 +677,44 @@ function praticasCard() {
     <p class="fine">Referências gerais de educação financeira, não recomendação de investimento.</p>`);
 }
 
-export function analiseHtml(a) {
-  if (!a.janela.length) return card('Análise', '<p class="muted">A análise aparece depois do primeiro mês fechado.</p>');
-  return [termometroCard(a), reservaCard(a), cenariosCard(a), independenciaCard(a), planoCard(a), usufruirCard(a), moradiaCard(a), ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), livreCard(a), praticasCard()].join('');
+/**
+ * Cartões de leitura (planejamento e referência): podem ser marcados como lidos.
+ * conclusao e valor dizem quando o cartão deve voltar (ver lidos.js).
+ */
+export function leiturasDe(a) {
+  const x = a.independencia;
+  const alvo = x.plano.opcoes[1];
+  const guardar = REFS.META_POUPANCA * a.rendaFixa;
+  const teto = a.rendaFixa - a.essencial - guardar;
+  const real = x.plano.aporteReal;
+  const ritmo = real == null || !(alvo.aporte > 0) ? '' : real >= alvo.aporte ? 'na meta' : real >= alvo.aporte / 2 ? 'perto' : 'longe';
+  const m = a.moradia;
+  return [
+    { id: 'parar', html: independenciaCard(a), valor: x.patrimonio * x.retirada / 12 },
+    { id: 'aporte', html: planoCard(a), conclusao: ritmo, valor: alvo.aporte },
+    { id: 'usufruir', html: usufruirCard(a), valor: x.usufruir ? x.usufruir.igual.gasto : null },
+    { id: 'moradia', html: moradiaCard(a), conclusao: m ? (m.custoDono <= m.aluguelAno * 1.1 ? 'revisar' : 'alugar') : '', valor: m ? m.custoDono : null },
+    { id: 'livre', html: livreCard(a), conclusao: teto <= 0 ? 'sem teto' : teto >= a.opcional ? 'folga' : 'acima', valor: teto },
+    // Texto fixo: se o texto mudar, troque o número para o cartão voltar para quem já leu.
+    { id: 'praticas', html: praticasCard(), conclusao: '1' },
+  ].filter((c) => c.html);
 }
 
+/** Rodapé com o botão "Lido" (ou "Mostrar de novo", na lista dos lidos) e o aviso de que mudou. */
+function comLeitura(c, situacao) {
+  const lido = situacao === 'lido';
+  const pe = `<div class="lido-pe">${situacao === 'mudou' ? '<span>Mudou desde que você leu</span>' : ''}<button type="button" class="link-btn" data-action="${lido ? 'lido-desfaz' : 'lido-marca'}" data-id="${c.id}">${lido ? 'Mostrar de novo' : 'Lido'}</button></div>`;
+  return c.html.replace(/<\/section>$/, `${pe}</section>`);
+}
+
+/** situacaoDe(cartao) diz se este aparelho já leu o cartão: 'novo', 'lido' ou 'mudou'. */
+export function analiseHtml(a, situacaoDe = () => 'novo') {
+  if (!a.janela.length) return card('Análise', '<p class="muted">A análise aparece depois do primeiro mês fechado.</p>');
+  const ls = leiturasDe(a).map((c) => ({ ...c, situacao: situacaoDe(c) }));
+  const visivel = (...ids) => ls.filter((c) => ids.includes(c.id) && c.situacao !== 'lido').map((c) => comLeitura(c, c.situacao)).join('');
+  const lidos = ls.filter((c) => c.situacao === 'lido');
+  return [termometroCard(a), reservaCard(a), cenariosCard(a), visivel('parar', 'aporte', 'usufruir', 'moradia'),
+    ondeVaiCard(a), tendenciaCard(a), oportunidadesCard(a), visivel('livre', 'praticas'),
+    lidos.length ? `<details class="more lidos"><summary><span>Ver lidos (${lidos.length})</span></summary>${lidos.map((c) => comLeitura(c, 'lido')).join('')}</details>` : '',
+  ].join('');
+}

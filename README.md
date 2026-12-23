@@ -83,5 +83,5 @@ remoção de nome, CPF, CNPJ e conta das descrições; e a sessão (assinatura, 
 
 ## Roadmap
 
-- **Feito:** categorias e uso, filtros, reembolsos, previsto de 12 meses, conferência de saldo, contas a pagar (com a fatura exata do cartão), lançamento manual, correção e divisão de lançamentos pelo app, Open Finance só leitura, Face ID, liquidez, análise de saúde financeira e aposentadoria, deploy automático, backup mensal.
+- **Feito:** categorias e uso, filtros, reembolsos, previsto de 12 meses, conferência de saldo, contas a pagar (com a fatura exata do cartão), lançamento manual, correção e divisão de lançamentos pelo app, Open Finance só leitura, Face ID, liquidez, análise de saúde financeira e aposentadoria, deploy automático, backup semanal e mensal.
 - **Próximos:** orçamento por categoria com acompanhamento da meta de aporte, pacote do IR.
