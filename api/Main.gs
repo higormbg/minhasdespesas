@@ -41,14 +41,19 @@ function handlers_() {
 
 function doPost(e) {
   try {
-    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var bruto = (e && e.postData && e.postData.contents) || '{}';
+    if (bruto.length > 64000) throw apiError_('BAD_REQUEST', 'Requisição grande demais.');
+    var body = JSON.parse(bruto);
+    if (!body || typeof body !== 'object') throw apiError_('BAD_REQUEST', 'Requisição inválida.');
     var action = String(body.action || '');
-    var params = body.params || {};
-    var handler = handlers_()[action];
+    var params = body.params && typeof body.params === 'object' ? body.params : {};
+    // Só nomes da lista: "constructor" e outros herdados do objeto não contam como ação.
+    var lista = handlers_();
+    var handler = temChave_(lista, action) ? lista[action] : null;
     if (!handler) throw apiError_('NOT_FOUND', 'Ação desconhecida.');
 
     var email = null, session = null;
-    if (PUBLIC_ACTIONS[action]) {
+    if (temChave_(PUBLIC_ACTIONS, action)) {
       rateLimit_('anon', 30);
     } else {
       session = verifySession_(body.session);
@@ -72,6 +77,8 @@ function doPost(e) {
 function doGet() {
   return json_({ ok: false, error: 'METHOD_NOT_ALLOWED', message: 'Use POST.' });
 }
+
+function temChave_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);

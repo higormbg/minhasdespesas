@@ -3,6 +3,10 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## API 1.15.1 · 23/12/2026 (segurança)
+- A API só aceita nomes de ação da própria lista (nomes herdados do JavaScript, como "constructor", passavam pela porta sem login; não devolviam dado nenhum) e recusa pedidos acima de 64 KB.
+- A ferramenta que publica o Apps Script (clasp) passa a ter todas as dependências travadas.
+
 ## 1.30.0 · 23/12/2026
 - **"Lido" na Análise:** os cartões de leitura (Quando dá para parar, Meta de aporte, Fase de usufruir, Alugar ou comprar, Livre para aproveitar e Boas práticas) podem ser marcados como lidos e somem só naquele aparelho. Voltam sozinhos, com aviso, se a conclusão mudar ou se o número principal mudar mais de 10%. "Ver lidos", no fim da tela, abre os que foram marcados.
 - "Termômetro do mês" virou **"Salário x gastos"**, para não confundir com o termômetro do dia.

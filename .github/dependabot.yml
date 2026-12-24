@@ -8,3 +8,7 @@ updates:
     directory: /tools/lint
     schedule:
       interval: monthly
+  - package-ecosystem: npm
+    directory: /tools/clasp
+    schedule:
+      interval: monthly
