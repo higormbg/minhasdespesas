@@ -5,8 +5,8 @@
 
 import {
   esc, fmtMoney as fmtCent, fmtMoneyShort as fmtMoney, fmtPct, fmtPctRef, isHidden, maskDesc, fmtMonthShort, icon, badge,
-} from './ui.js?v=1.30.0';
-import { vBars, stacked } from './graficos.js?v=1.30.0';
+} from './ui.js?v=1.30.1';
+import { vBars, stacked } from './graficos.js?v=1.30.1';
 
 // ---------- Parâmetros (referências de mercado; ajustáveis aqui) ----------
 

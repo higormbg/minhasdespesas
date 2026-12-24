@@ -3,6 +3,9 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.30.1 · 23/12/2026
+- **Botão do Google no login** volta a aparecer normal: o Google precisa saber de qual site vem o pedido. Vai só o endereço do site, nunca a tela nem dados (mesmo ajuste do Meus Voos).
+
 ## API 1.15.1 · 23/12/2026 (segurança)
 - A API só aceita nomes de ação da própria lista (nomes herdados do JavaScript, como "constructor", passavam pela porta sem login; não devolviam dado nenhum) e recusa pedidos acima de 64 KB.
 - A ferramenta que publica o Apps Script (clasp) passa a ter todas as dependências travadas.
