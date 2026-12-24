@@ -105,7 +105,9 @@ let achados = 0;
 rastreados.forEach((f) => {
   proibidos.forEach(([re, nome]) => { if (re.test(f)) { falhas.push(`${f}: ${nome} no repositório`); achados++; } });
   if (f.startsWith('tools/checks/')) return; // este arquivo contém os próprios padrões
-  const txt = readFileSync(path.join(raiz, f), 'utf8');
+  let txt = readFileSync(path.join(raiz, f), 'utf8');
+  // Único e-mail liberado: contato público do autor de uma biblioteca do npm, na lista de dependências.
+  if (f === 'tools/clasp/package-lock.json') txt = txt.replaceAll('i@izs.me', '');
   conteudo.forEach(([re, nome]) => { const m = txt.match(re); if (m) { falhas.push(`${f}: ${nome} (${m[0].slice(0, 12)}…)`); achados++; } });
 });
 linha(!achados, `Repositório público: ${achados ? `${achados} achado(s)` : 'sem e-mails, IDs, segredos ou tokens'}`);

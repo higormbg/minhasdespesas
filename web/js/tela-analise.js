@@ -1,10 +1,10 @@
 // Tela Análise (saúde financeira). As simulações ficam em analise.js.
 
-import { api } from './api.js?v=1.30.0';
-import { analisar, analiseHtml, leiturasDe } from './analise.js?v=1.30.0';
-import { lerLidos, gravarLido, situacaoLeitura } from './lidos.js?v=1.30.0';
-import { toast } from './ui.js?v=1.30.0';
-import { state, renderTopbar, mount, registrarAcoes, redesenhar } from './nucleo.js?v=1.30.0';
+import { api } from './api.js?v=1.30.1';
+import { analisar, analiseHtml, leiturasDe } from './analise.js?v=1.30.1';
+import { lerLidos, gravarLido, situacaoLeitura } from './lidos.js?v=1.30.1';
+import { toast } from './ui.js?v=1.30.1';
+import { state, renderTopbar, mount, registrarAcoes, redesenhar } from './nucleo.js?v=1.30.1';
 
 // A análise roda simulações; com os mesmos dados e o mesmo dia, reaproveita o resultado.
 const analiseCache = new WeakMap();
