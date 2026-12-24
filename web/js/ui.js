@@ -196,7 +196,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('load', tira, true);
 }
 
-/** Centavos menores nos valores de destaque: "R$ 1.234,56" → "R$ 1.234<span class=cents>,91</span>". */
+/** Centavos menores nos valores de destaque: "R$ 1.234,56" → "R$ 1.234<span class=cents>,56</span>". */
 export const centavos = (txt) => String(txt).replace(/(,\d{2})(?=[^\d]*$)/, '<span class="cents">$1</span>');
 
 /** Linha dos últimos meses (mini gráfico). A cor vem do CSS (currentColor). */

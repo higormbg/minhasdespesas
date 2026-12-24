@@ -725,7 +725,7 @@ html.pq-aberto { overflow: hidden; }
 .tag-revisar { color: var(--warn); font-weight: 600; }
 
 /* ================= 1.22.0 · Início executivo ================= */
-/* Valores de 7 dígitos (R$ 1.234.567,89) cabem sem cortar. */
+/* Valores de 7 dígitos cabem sem cortar. */
 .sec-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 4px 6px; }
 .sec-nota { margin: -4px 4px 8px; font-size: 12px; }
 
