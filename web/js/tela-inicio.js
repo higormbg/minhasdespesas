@@ -2,17 +2,17 @@
 // prevista do mês, patrimônio), o termômetro do casal (a frase do dia com carinha), o que pede atenção (a pagar, revisar, lembretes) e depois o mês
 // (receitas e despesas, metas, objetivos), os saldos de cada conta e o dinheiro livre para investir.
 
-import { api } from './api.js?v=1.30.1';
+import { api } from './api.js?v=1.31.0';
 import {
   esc, fmtMoney, fmtMoneyShort, fmtPct, isHidden, maskDesc, fmtMonth, fmtMonthShort, fmtDate, icon, toast, shiftMonth, diasNoMes, centavos, spark,
-} from './ui.js?v=1.30.1';
-import { porque } from './porque.js?v=1.30.1';
+} from './ui.js?v=1.31.0';
+import { porque } from './porque.js?v=1.31.0';
 import {
   prefGet, prefSet, state, renderTopbar, mount, card, lancHref, pqLinks, pqMes, WEEKDAYS, registrarAcoes, explicar,
-} from './nucleo.js?v=1.30.1';
+} from './nucleo.js?v=1.31.0';
 import {
   patrimonioTotal, lembretesById, lembreteLinha, GRUPOS_SALDO, grupoSaldos, linhaOpenFinance, metasCard, objetivosCard, termometroCard, setOF, txItem,
-} from './blocos.js?v=1.30.1';
+} from './blocos.js?v=1.31.0';
 
 const billsByKey = new Map();
 

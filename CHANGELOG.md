@@ -3,6 +3,9 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.31.0 · 25/12/2026
+- **Gastos x inflação** em Relatórios › Ano: na comparação com o período anterior, aparece o IPCA (Banco Central) do intervalo e quanto vocês gastaram a mais ou a menos já descontada a inflação. Só quando o período anterior está completo.
+
 ## 1.30.1 · 23/12/2026
 - **Botão do Google no login** volta a aparecer normal: o Google precisa saber de qual site vem o pedido. Vai só o endereço do site, nunca a tela nem dados (mesmo ajuste do Meus Voos).
 

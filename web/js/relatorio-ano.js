@@ -1,11 +1,11 @@
 // Relatórios › Ano: o período inteiro (ano, semestre ou 12 meses), um mês compensando o outro.
 
-import { txDoMes } from './api.js?v=1.30.1';
+import { txDoMes } from './api.js?v=1.31.0';
 import {
   esc, diasNoMes, shiftMonth, fmtMoney, fmtPct, fmtPctRef, isHidden, fmtMonthShort, fmtDate, fmtInt, fmtCompact, fmtMoneyShort,
-} from './ui.js?v=1.30.1';
-import { porque } from './porque.js?v=1.30.1';
-import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.30.1';
+} from './ui.js?v=1.31.0';
+import { porque } from './porque.js?v=1.31.0';
+import { state, card, lancHref, pqLinks, explicar } from './nucleo.js?v=1.31.0';
 
 // Listas de categorias (Relatórios e relatório do período).
 /** Linha de fechamento das categorias: reembolsos recebidos abatem o gasto. */
@@ -52,6 +52,26 @@ function periodos(months, today) {
   });
   out.push({ id: '12m', label: '12 meses', nome: 'os últimos 12 meses', de: shiftMonth(atual, -11), ate: atual });
   return out;
+}
+
+/**
+ * Inflação (IPCA) entre dois períodos: preço médio dos meses de um contra o do outro. O IPCA dos
+ * últimos meses pode não ter saído; até 2 sem dado, conta como preço parado. Faltando mais, null.
+ */
+export function inflacaoEntre(indices, mesesAntes, mesesAgora) {
+  const ipca = Object.fromEntries((indices || []).map((x) => [x.mes, x.ipca]));
+  const fim = mesesAgora[mesesAgora.length - 1];
+  if (!mesesAntes.length || !fim) return null;
+  const nivel = {};
+  let preco = 1, faltando = 0;
+  for (let m = mesesAntes[0]; m <= fim; m = shiftMonth(m, 1)) {
+    if (ipca[m] == null) faltando += 1;
+    else { if (faltando) return null; preco *= 1 + ipca[m]; } // buraco no meio da série
+    nivel[m] = preco;
+  }
+  if (faltando > 2) return null;
+  const media = (ms) => ms.reduce((s, m) => s + nivel[m], 0) / ms.length;
+  return media(mesesAgora) / media(mesesAntes) - 1;
 }
 
 /** Totais de um mês: entradas (sem venda de imóvel), rendimentos, saídas e despesas por categoria. */
@@ -141,8 +161,8 @@ function periodoDados(d, p, uso, today) {
       Object.entries(t.cats).forEach(([k, v]) => { c[k] = (c[k] || 0) + v; });
       Object.entries(t.recs).forEach(([k, v]) => { r[k] = (r[k] || 0) + v; });
     });
-    anterior = { n: antMeses.length, saidas: soma(ts, (t) => t.saidas), resultado: soma(ts, (t) => t.entradas - t.saidas), cats: c, recs: r,
-      nome: tam === 6 ? `semestre anterior` : tam === 12 ? '12 meses anteriores' : 'período anterior' };
+    anterior = { n: antMeses.length, meses: antMeses, saidas: soma(ts, (t) => t.saidas), resultado: soma(ts, (t) => t.entradas - t.saidas), cats: c, recs: r,
+      nome: tam === 6 ? 'o semestre anterior' : tam === 12 ? 'os 12 meses anteriores' : 'o período anterior' };
   }
 
   // O que puxou o pior e o melhor mês, comparando com a média dos outros meses fechados.
@@ -267,7 +287,10 @@ export function periodoHtml(d, sel, tipoCat = 'Despesa') {
     const gMes = tot.saidas / (n || 1), gAnt = ant.saidas / ant.n;
     const sMes = tot.resultado / (n || 1), sAnt = ant.resultado / ant.n;
     const v = (gMes - gAnt) / (gAnt || 1);
-    return `<p class="fine">Comparando com o ${esc(ant.nome)}: gastos de ${fmtMoneyShort(gMes)} por mês (${v > 0 ? '+' : ''}${fmtPct(v)}) e sobra de ${fmtMoneyShort(sMes)} por mês (antes ${fmtMoneyShort(sAnt)}).</p>`;
+    const inf = inflacaoEntre(d.investments?.indices, ant.meses, a.reais.map((l) => l.mes));
+    const real = inf == null || !gAnt ? null : (1 + v) / (1 + inf) - 1;
+    const semInf = real == null ? '' : ` A inflação nesse meio-tempo foi de ${fmtPctRef(inf)}: descontando, vocês gastaram ${Math.abs(real) < 0.01 ? 'praticamente o mesmo' : `${fmtPct(Math.abs(real))} a ${real > 0 ? 'mais' : 'menos'}`}.`;
+    return `<p class="fine">Comparando com ${esc(ant.nome)}: gastos de ${fmtMoneyShort(gMes)} por mês (${v > 0 ? '+' : ''}${fmtPct(v)}) e sobra de ${fmtMoneyShort(sMes)} por mês (antes ${fmtMoneyShort(sAnt)}).${semInf}</p>`;
   })() : '';
 
   // Para onde foi (despesas) ou de onde veio (receitas) o dinheiro.
@@ -297,7 +320,7 @@ export function periodoHtml(d, sel, tipoCat = 'Despesa') {
   const cats = card(rec ? 'De onde veio' : 'Para onde foi', `${segCat}<div class="list-tools">${ordemCatSel(Boolean(ant))}</div>
     ${lista.length ? `<ul class="cat-list">${topo}</ul>${resto ? `<details class="more"><summary>Ver as outras ${lista.length - 8}</summary><ul class="cat-list">${resto}</ul></details>` : ''}` : `<p class="muted">Nenhuma ${rec ? 'receita' : 'despesa'} no período.</p>`}
     ${abatPeriodo >= 0.5 ? abatLinha(abatPeriodo, tot.saidas) : ''}
-    ${ant ? `<p class="fine">A variação compara a média por mês com o ${esc(ant.nome)}.</p>` : ''}`,
+    ${ant ? `<p class="fine">A variação compara a média por mês com ${esc(ant.nome)}.</p>` : ''}`,
   `<span class="fine">${lista.length} categorias</span>`);
 
   // Mês a mês com acumulado.

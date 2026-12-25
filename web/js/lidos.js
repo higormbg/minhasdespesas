@@ -2,7 +2,7 @@
 // Ele volta sozinho se a conclusão mudar ou se o número principal mudar mais de 10%.
 // Cada um usa o próprio celular, então a marca de um não esconde o cartão do outro.
 
-import { prefGet, prefSet } from './nucleo.js?v=1.30.1';
+import { prefGet, prefSet } from './nucleo.js?v=1.31.0';
 
 const CHAVE = 'md_lidos';
 const VOLTA = 10; // passos de 10% até a posição repetir
