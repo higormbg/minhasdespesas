@@ -3,6 +3,9 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## 1.31.1 · 26/12/2026
+- Ao se atualizar, o app apaga só as próprias cópias antigas. Antes apagava também as dos outros apps do mesmo endereço (Meu Painel, Meus Voos e Meus Idiomas), que podiam não abrir sem internet.
+
 ## 1.31.0 · 25/12/2026
 - **Gastos x inflação** em Relatórios › Ano: na comparação com o período anterior, aparece o IPCA (Banco Central) do intervalo e quanto vocês gastaram a mais ou a menos já descontada a inflação. Só quando o período anterior está completo.
 

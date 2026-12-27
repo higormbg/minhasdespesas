@@ -2,9 +2,9 @@
 // sai versão nova, o app descobre sozinho (ao abrir, ao voltar para ele e a cada 30 min) e mostra
 // a barra "Atualizar"; o toque baixa a versão nova e recarrega, sem fechar e abrir o app.
 
-import { CONFIG } from './config.js?v=1.31.0';
-import { toast } from './ui.js?v=1.31.0';
-import { registrarAcoes } from './nucleo.js?v=1.31.0';
+import { CONFIG } from './config.js?v=1.31.1';
+import { toast } from './ui.js?v=1.31.1';
+import { registrarAcoes } from './nucleo.js?v=1.31.1';
 
 /** Versão publicada no site, lida do sw.js direto do servidor (o ?t= fura o cache da CDN). */
 async function versaoPublicada() {
@@ -104,8 +104,8 @@ async function atualizarVersao(alvo) {
       if (!tentou && (!alvo || (await versaoDoSW()) === alvo)) { location.reload(); return; }
     }
   } catch { /* cai no plano B */ }
-  // 2) Plano B: apaga o casco guardado e baixa tudo de novo do servidor.
-  try { for (const k of await caches.keys()) await caches.delete(k); } catch { /* sem cache */ }
+  // 2) Plano B: apaga o casco guardado (só o deste app) e baixa tudo de novo do servidor.
+  try { for (const k of await caches.keys()) if (k.startsWith('md-')) await caches.delete(k); } catch { /* sem cache */ }
   try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.unregister(); } catch { /* sem SW */ }
   location.replace(`${location.pathname}?v=${encodeURIComponent(alvo || Date.now())}${location.hash}`);
 }

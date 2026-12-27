@@ -2,7 +2,7 @@
 // Nunca guarda respostas da API: dados financeiros não ficam em cache no aparelho.
 
 // Mantenha igual a CONFIG.VERSION (js/config.js). Mudar este valor publica uma versão nova.
-const VERSION = 'md-1.31.0';
+const VERSION = 'md-1.31.1';
 const SHELL = [
   './',
   './index.html',
@@ -65,10 +65,11 @@ self.addEventListener('message', (event) => {
   if (event.data === 'version' && event.source) event.source.postMessage({ version: VERSION });
 });
 
+// Os outros apps moram no mesmo endereço e dividem este espaço: só apaga o que é deste app (md-).
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('md-') && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
