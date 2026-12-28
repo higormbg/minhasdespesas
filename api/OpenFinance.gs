@@ -5,7 +5,8 @@
  * chamada do app ou da internet alcança estas funções, e o app nunca fala com a Pluggy.
  *
  * O que faz: busca as transações das contas autorizadas no Meu Pluggy e grava na aba Importados
- * (área de espera). Não mexe em Lancamentos: a tarefa agendada do Claude categoriza, confere
+ * (área de espera); grava também a foto do dia (Posicoes OF: saldos, reservas, investimentos,
+ * cartões e empréstimos), as faturas (Faturas OF) e os movimentos dos investimentos (Movimentos OF). Não mexe em Lancamentos: a tarefa agendada do Claude categoriza, confere
  * duplicidade com o que já existe e lança. Guarda só o necessário (data, descrição, valor,
  * parcela e a conta do app); nada de CPF, agência, número de conta ou nome do titular.
  *
@@ -28,7 +29,10 @@
 var PLUGGY_API = 'https://api.pluggy.ai';
 var ABA_IMPORTADOS = 'Importados';
 var IMP_CABECALHO = ['ID', 'Data', 'Descricao', 'Valor', 'Conta', 'Situacao banco', 'Parcela', 'Data compra',
-  'Importado em', 'Situacao', 'Linha', 'Observacao', 'Forma', 'MCC'];
+  'Importado em', 'Situacao', 'Linha', 'Observacao', 'Forma', 'MCC',
+  // Cartão: vencimento da fatura em que o banco diz que a compra cai. Todas: categoria que a Pluggy
+  // deu (só ajuda a categorizar; a categoria do app continua sendo escolhida pela rotina).
+  'Vencimento fatura', 'Categoria banco'];
 var IMP_RELER_DIAS = 10; // compras pendentes no cartão viram definitivas alguns dias depois
 
 // Nome de cada pessoa como aparece no app (as propriedades usam a forma sem acento).
@@ -106,6 +110,84 @@ function pluggyInvestimentos_(itemId, chave) {
     pagina += 1;
   }
   return out;
+}
+
+// ---------- Movimentos dos investimentos ----------
+// Aba "Movimentos OF", reescrita a cada importação: aplicações, resgates, juros, cupons,
+// amortizações e impostos de cada investimento nos últimos MOV_DIAS dias. Com ela a rotina sabe
+// quanto entrou e saiu de cada aplicação no mês (aporte x rendimento) sem extrato nem print.
+var ABA_MOVIMENTOS = 'Movimentos OF';
+var MOV_CABECALHO = ['Atualizado em', 'Data', 'Conta', 'Investimento', 'ID investimento', 'Tipo', 'Sentido',
+  'Descricao', 'Valor', 'Valor liquido', 'IR', 'IOF', 'Quantidade', 'ID'];
+var MOV_DIAS = 400;
+
+/** Movimentos de um investimento (paginação por página), só os dos últimos MOV_DIAS dias. */
+function pluggyMovimentos_(invId, chave, hoje) {
+  var out = [], pagina = 1, total = 1;
+  var limite = hoje.getTime() - MOV_DIAS * 86400000;
+  while (pagina <= total && pagina <= 10) {
+    var r = pluggyGet_('/investments/' + encodeURIComponent(invId) + '/transactions?pageSize=500&page=' + pagina, chave);
+    out = out.concat(r.results || []);
+    total = r.totalPages || 1;
+    pagina += 1;
+  }
+  return out.filter(function (m) { var d = dataOuVazio_(m.date || m.tradeDate); return d && d.getTime() >= limite; });
+}
+
+/** Uma linha da aba Movimentos OF. Valor sempre positivo; o Sentido (Entrada ou Saída do investimento) diz a direção. */
+function linhaMovimento_(m, v, conta, hoje) {
+  var exp = m.expenses || {};
+  var sentido = m.movementType === 'CREDIT' ? 'Entrada' : m.movementType === 'DEBIT' ? 'Saída' : String(m.movementType || '');
+  return [hoje, dataOuVazio_(m.date || m.tradeDate), conta, String(v.name || '').slice(0, 120), v.id,
+    String(m.type || ''), sentido, descricaoSegura_(m.description || '', ''),
+    numOuVazio_(Math.abs(Number(m.amount != null ? m.amount : m.value) || 0)), numOuVazio_(m.netAmount != null ? Math.abs(m.netAmount) : ''),
+    numOuVazio_(exp.incomeTax), numOuVazio_(exp.iof), numOuVazio_(m.quantity), m.id];
+}
+
+function gravarMovimentos_(linhas) {
+  var sh = ss_().getSheetByName(ABA_MOVIMENTOS) || ss_().insertSheet(ABA_MOVIMENTOS);
+  sh.clearContents();
+  sh.getRange(1, 1, 1, MOV_CABECALHO.length).setValues([MOV_CABECALHO]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (!linhas.length) return;
+  linhas.sort(function (a, b) { return (b[1] || 0) - (a[1] || 0); });
+  sh.getRange(2, 1, linhas.length, MOV_CABECALHO.length).setValues(linhas);
+  sh.getRange(2, 1, linhas.length, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  sh.getRange(2, 2, linhas.length, 1).setNumberFormat('dd/MM/yyyy');
+  sh.getRange(2, 9, linhas.length, 4).setNumberFormat('#,##0.00');
+}
+
+/**
+ * Saldos guardados à parte dentro da conta (cofrinhos/reservas do Mercado Pago, aplicação
+ * automática do Itaú): viram linhas próprias na posição, para a rotina não depender de print.
+ * O formato das reservas varia por banco: aceita nome/descrição e valor/saldo.
+ */
+function linhasReservas_(a, nome, hoje) {
+  var bd = a.bankData || {}, out = [];
+  var linha = function (registro, titulo, valor) {
+    return [hoje, registro, nome, String(titulo || '').slice(0, 120), a.subtype || a.type || '', '', '', '', '', numOuVazio_(valor), '', '', a.id,
+      '', '', '', '', '', '', '', '', ''];
+  };
+  (Array.isArray(bd.reservedBalances) ? bd.reservedBalances : []).forEach(function (r, i) {
+    if (!r || typeof r !== 'object') return;
+    var valor = [r.amount, r.balance, r.value, r.availableAmount].filter(function (x) { return typeof x === 'number'; })[0];
+    if (typeof valor !== 'number') return;
+    out.push(linha('Reserva', r.name || r.description || r.type || 'Reserva ' + (i + 1), valor));
+  });
+  if (typeof bd.automaticallyInvestedBalance === 'number' && bd.automaticallyInvestedBalance > 0) {
+    out.push(linha('Aplicação automática', 'Saldo aplicado automaticamente', bd.automaticallyInvestedBalance));
+  }
+  return out;
+}
+
+/** Empréstimos e financiamentos do item (quando o banco manda): saldo devedor na posição. */
+function linhaEmprestimo_(l, conta, hoje) {
+  var devedor = [l.outstandingBalance, l.contractOutstandingBalance, l.balance, l.contractAmount]
+    .filter(function (x) { return typeof x === 'number'; })[0];
+  return [hoje, 'Empréstimo', conta, String(l.productName || l.type || l.productType || 'Empréstimo').slice(0, 120), l.type || l.productType || '',
+    '', l.CET != null ? 'CET ' + l.CET + '%' : '', dataOuVazio_(l.dueDate || l.contractDueDate),
+    numOuVazio_(l.contractAmount), typeof devedor === 'number' ? -Math.abs(devedor) : '', '', l.status || '', l.id,
+    '', '', '', dataOuVazio_(l.contractDate), '', '', '', '', ''];
 }
 
 /**
@@ -380,6 +462,7 @@ function importarOpenFinance() {
     var fazerCenso = hoje.getTime() - ultimoCenso >= 7 * 86400000 - 3600000;
     var censo = {};
     var faturas = [];
+    var movimentos = [];
     var falhas = [];
 
     // Um banco (ou uma pessoa) com problema não impede a importação dos outros.
@@ -428,6 +511,10 @@ function importarOpenFinance() {
               '', a.type === 'CREDIT' ? -Math.abs(a.balance) : a.balance, '', '', a.id,
               '', '', '', '', '',
               numOuVazio_(cd.creditLimit), numOuVazio_(cd.availableCreditLimit), dataOuVazio_(cd.balanceDueDate), numOuVazio_(cd.minimumPayment)]);
+            if (a.type === 'BANK') {
+              posicoes = posicoes.concat(linhasReservas_(a, nome, hoje));
+              if (fazerCenso && a.bankData && Array.isArray(a.bankData.reservedBalances)) contarCampos_(censo, 'Reserva da conta', a.bankData.reservedBalances);
+            }
           }
           // Faturas do cartão (fechadas e a aberta, quando o banco manda): valor exato de cada vencimento.
           var fatsCartao = [];
@@ -464,6 +551,7 @@ function importarOpenFinance() {
               // Forma (Pix, TED, boleto) e o código do ramo da loja (MCC) ajudam a categorizar.
               // Do pagador e do recebedor não se guarda nada (documento, agência, conta).
               (t.paymentData && t.paymentData.paymentMethod) || '', m.payeeMCC || '',
+              dataOuVazio_(m.billForecastDate) || '', String(t.category || '').slice(0, 60),
             ]);
             existentes[t.id] = { linha: 0, situacao: situacaoBanco };
           });
@@ -472,14 +560,16 @@ function importarOpenFinance() {
         // impede a importação das transações.
         try {
           var invs = pluggyInvestimentos_(itemId, chave);
-          if (fazerCenso) {
-            contarCampos_(censo, 'Investimento', invs);
-            invs.slice(0, 10).forEach(function (v) {
-              var mov = pluggyLista_('/investments/' + encodeURIComponent(v.id) + '/transactions?pageSize=100', chave);
-              if (mov) contarCampos_(censo, 'Movimento do investimento', mov);
-            });
-          }
+          if (fazerCenso) contarCampos_(censo, 'Investimento', invs);
+          var contaInv = contasDoItem.join(' / ') || '?';
           invs.forEach(function (v) {
+            // Movimentos de todos, inclusive dos resgatados por inteiro (o resgate do mês aparece).
+            var mov = null;
+            try { mov = pluggyMovimentos_(v.id, chave, hoje); } catch (e) { console.warn('Open Finance: movimentos não lidos: ' + e.message); }
+            if (mov) {
+              if (fazerCenso) contarCampos_(censo, 'Movimento do investimento', mov);
+              mov.forEach(function (m) { movimentos.push(linhaMovimento_(m, v, contaInv, hoje)); });
+            }
             if (v.status === 'TOTAL_WITHDRAWAL') return;
             var taxa = v.fixedAnnualRate != null ? (v.rateType ? v.rateType + ' + ' : '') + v.fixedAnnualRate + '%'
               : v.rate != null ? v.rate + '% ' + (v.rateType || '') : '';
@@ -492,6 +582,10 @@ function importarOpenFinance() {
               dataOuVazio_(v.purchaseDate || v.issueDate), dataOuVazio_(v.gracePeriodDate), '', '', '', '']);
           });
         } catch (e) { console.warn('Open Finance: investimentos não lidos: ' + e.message); }
+        // Empréstimos e financiamentos (o Meu Pluggy só manda se o banco tiver e a autorização incluir).
+        var emps = pluggyLista_('/loans?itemId=' + encodeURIComponent(itemId), chave);
+        if (fazerCenso) contarCampos_(censo, emps ? 'Empréstimo' : 'Empréstimo (indisponível)', emps || []);
+        (emps || []).forEach(function (l) { posicoes.push(linhaEmprestimo_(l, contasDoItem.join(' / ') || '?', hoje)); });
        } catch (e) {
         falhas.push(nomePessoa_(c.pessoa) + ', item ' + String(itemId).slice(0, 8) + ': ' + e.message);
         console.warn('Open Finance: item não lido (' + c.pessoa + '): ' + e.message);
@@ -504,6 +598,7 @@ function importarOpenFinance() {
     if (!falhas.length) {
       if (posicoes.length) gravarPosicoes_(posicoes);
       try { gravarFaturas_(faturas); } catch (e) { console.warn('Open Finance: faturas não gravadas: ' + e.message); }
+      try { gravarMovimentos_(movimentos); } catch (e) { console.warn('Open Finance: movimentos não gravados: ' + e.message); }
     }
     if (fazerCenso) {
       try { gravarCampos_(censo); props.setProperty('OF_CENSO_DIA', isoDia_(hoje)); } catch (e) { console.warn('Open Finance: levantamento não gravado: ' + e.message); }
@@ -521,11 +616,15 @@ function importarOpenFinance() {
       sh.getRange(primeira, 2, novos.length, 1).setNumberFormat('dd/MM/yyyy');
       sh.getRange(primeira, 8, novos.length, 2).setNumberFormat('dd/MM/yyyy');
       sh.getRange(primeira, 4, novos.length, 1).setNumberFormat('#,##0.00');
+      sh.getRange(primeira, 15, novos.length, 1).setNumberFormat('dd/MM/yyyy');
     }
     if (usarDesde) props.setProperty('PLUGGY_DESDE_FEITO', desde);
     var faltam = Object.keys(semConta).length;
     resumo = novos.length + ' novas, ' + atualizados + ' atualizadas (' + de + ' a ' + ate + '); ' +
-      posicoes.filter(function (r) { return r[1] === 'Investimento'; }).length + ' investimentos na posição' +
+      posicoes.filter(function (r) { return r[1] === 'Investimento'; }).length + ' investimentos na posição, ' +
+      movimentos.length + ' movimentos de investimento' +
+      (posicoes.some(function (r) { return r[1] === 'Reserva'; }) ? ', ' + posicoes.filter(function (r) { return r[1] === 'Reserva'; }).length + ' reservas' : '') +
+      (posicoes.some(function (r) { return r[1] === 'Empréstimo'; }) ? ', ' + posicoes.filter(function (r) { return r[1] === 'Empréstimo'; }).length + ' empréstimos' : '') +
       // Nome e ID de cada conta sem vínculo: basta colar o ID na coluna ID Open Finance da aba Contas.
       (faltam ? '; ' + faltam + ' conta(s) sem ID Open Finance na aba Contas: ' + Object.keys(semConta).map(function (id) {
         return semConta[id].replace(/\s+/g, ' ') + ' = ' + id;

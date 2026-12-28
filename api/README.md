@@ -9,7 +9,7 @@ Status: **completa para as telas do MVP** (início, gastos, categoria, investime
 - `Data.gs`: leitura da planilha, snapshot com cache e auditoria.
 - `Write.gs`: únicas escritas do app, validadas no servidor: `tx.create` (lançamento manual), `pay.mark` ("Paguei"), `tx.edit` e `tx.split` (lápis: corrigir e dividir).
 - `Lembretes.gs`: aba Lembretes e "Já fiz" (`lembrete.feito`).
-- `OpenFinance.gs`: importação só leitura do Open Finance (Meu Pluggy), por gatilho de tempo: transações na aba Importados, posição em Posicoes OF, faturas em Faturas OF. Credenciais só nas Propriedades do script.
+- `OpenFinance.gs`: importação só leitura do Open Finance (Meu Pluggy), por gatilho de tempo: transações na aba Importados, posição em Posicoes OF (contas, reservas, investimentos, cartões e empréstimos), faturas em Faturas OF e movimentos dos investimentos em Movimentos OF. Credenciais só nas Propriedades do script.
 - `Setup.gs`: `setupCheck()` (confere configuração e pede autorizações) e `revokeAllSessions()` (derruba todas as sessões), `instalarGatilhos()` e `testarAlerta()`.
 - `appsscript.json`: manifesto (fuso, escopos mínimos, Web App).
 

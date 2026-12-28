@@ -100,3 +100,41 @@ test('credenciais: a segunda pessoa usa as da primeira; quem não tem banco fica
   assert.equal(h.nomePessoa_('ANGELA'), 'Ângela');
   assert.equal(h.nomePessoa_('MARIA'), 'Maria');
 });
+
+test('movimento de investimento: sentido, valores positivos, IR e IOF, sem dados pessoais', () => {
+  const l = g.linhaMovimento_({
+    id: 'm1', date: '2026-12-02T00:00:00Z', type: 'INTEREST', movementType: 'CREDIT', description: 'Cupom CPF 123.456.789-09',
+    amount: -1927.05, netAmount: 1700.5, quantity: 1, expenses: { incomeTax: 226.55, iof: 0 },
+  }, { id: 'inv1', name: 'COE Soberano' }, 'Itaú C/C', D('2026-12-28'));
+  assert.equal(iso(l[1]), '2026-12-02');
+  assert.deepEqual(l.slice(2, 8), ['Itaú C/C', 'COE Soberano', 'inv1', 'INTEREST', 'Entrada', 'Cupom CPF •••']);
+  assert.deepEqual(l.slice(8, 13), [1927.05, 1700.5, 226.55, 0, 1]);
+  assert.equal(g.linhaMovimento_({ id: 'm2', date: '2026-12-01', movementType: 'DEBIT', value: 500 }, { id: 'i' }, 'XP', D('2026-12-28'))[6], 'Saída');
+});
+
+test('movimentos: só os dos últimos dias, em todas as páginas', () => {
+  const paginas = { 1: { totalPages: 2, results: [{ id: 'a', date: '2026-12-20' }, { id: 'b', date: '2024-01-01' }] }, 2: { totalPages: 2, results: [{ id: 'c', tradeDate: '2026-11-30' }] } };
+  const h = carregarGs(['OpenFinance.gs'], { TZ: 'America/Sao_Paulo', UrlFetchApp: {
+    fetch: (url) => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(paginas[url.match(/page=(\d+)/)[1]]) }),
+  } });
+  assert.deepEqual(h.pluggyMovimentos_('inv', 'k', D('2026-12-28')).map((m) => m.id), ['a', 'c']);
+});
+
+test('reservas da conta (cofrinhos) e aplicação automática viram linhas da posição', () => {
+  const ls = g.linhasReservas_({ id: 'c1', type: 'BANK', subtype: 'CHECKING_ACCOUNT', bankData: {
+    reservedBalances: [{ name: 'Emergências', amount: 11590.5 }, { description: 'Virada', balance: 5041.09 }, { name: 'sem valor' }, null],
+    automaticallyInvestedBalance: 12.3,
+  } }, 'Mercado Pago C/C', D('2026-12-28'));
+  assert.deepEqual(ls.map((l) => [l[1], l[2], l[3], l[9], l[12]]), [
+    ['Reserva', 'Mercado Pago C/C', 'Emergências', 11590.5, 'c1'],
+    ['Reserva', 'Mercado Pago C/C', 'Virada', 5041.09, 'c1'],
+    ['Aplicação automática', 'Mercado Pago C/C', 'Saldo aplicado automaticamente', 12.3, 'c1'],
+  ]);
+  assert.ok(ls.every((l) => l.length === 22), 'mesmas 22 colunas da posição');
+  assert.deepEqual(g.linhasReservas_({ id: 'c', bankData: { automaticallyInvestedBalance: 0 } }, 'X', D('2026-12-28')), []);
+});
+
+test('empréstimo: saldo devedor negativo na posição', () => {
+  const l = g.linhaEmprestimo_({ id: 'e1', productName: 'Financiamento', contractAmount: 50000, outstandingBalance: 32000, CET: 1.9 }, 'Itaú C/C', D('2026-12-28'));
+  assert.deepEqual([l[1], l[3], l[6], l[8], l[9], l[12], l.length], ['Empréstimo', 'Financiamento', 'CET 1.9%', 50000, -32000, 'e1', 22]);
+});

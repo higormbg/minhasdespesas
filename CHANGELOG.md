@@ -3,6 +3,12 @@
 A versão aparece no app em **Mais › Sobre** e na tela de login.
 A cada publicação, rode `node tools/versao.mjs X.Y.Z`: sobe `VERSION` em `web/js/config.js` e em `web/sw.js` e o `?v=` dos arquivos do app.
 
+## API 1.16.0 · 28/12/2026 (Open Finance completo)
+- **Movimentos dos investimentos** (aba nova Movimentos OF): aplicações, resgates, juros, cupons, amortizações, IR e IOF de cada investimento nos últimos 400 dias. A rotina passa a separar aporte de rendimento sem extrato.
+- **Reservas da conta** (cofrinhos do Mercado Pago, quando o banco manda) e **aplicação automática** (Itaú) entram na posição como linhas próprias.
+- **Empréstimos e financiamentos**, quando o banco manda, entram na posição com o saldo devedor.
+- Aba Importados ganha **Vencimento fatura** (em que fatura do cartão a compra cai, segundo o banco) e **Categoria banco** (a categoria da Pluggy, só para ajudar a categorizar).
+
 ## 1.31.1 · 26/12/2026
 - Ao se atualizar, o app apaga só as próprias cópias antigas. Antes apagava também as dos outros apps do mesmo endereço (Meu Painel, Meus Voos e Meus Idiomas), que podiam não abrir sem internet.
 
