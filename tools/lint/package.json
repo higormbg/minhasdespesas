@@ -4,6 +4,6 @@
   "description": "Só para checagem de código no GitHub (ESLint). Não vai para o app.",
   "devDependencies": {
     "eslint": "10.17.0",
-    "globals": "17.15.0"
+    "globals": "17.15.1"
   }
 }
